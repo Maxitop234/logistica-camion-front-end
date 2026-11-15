@@ -12,6 +12,7 @@ Future<void> showChoferFormDialog(BuildContext context, {Chofer? chofer}) =>
       builder: (BuildContext ctx) => _ChoferFormDialog(chofer: chofer),
     );
 
+/// Diálogo con el formulario del chofer: valida, guarda y muestra errores del API.
 class _ChoferFormDialog extends ConsumerStatefulWidget {
   const _ChoferFormDialog({this.chofer});
 
@@ -104,6 +105,8 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              // Separación entre campos (los campos del tema van rellenos).
+              spacing: 12,
               children: <Widget>[
                 TextFormField(
                   controller: _nombre,

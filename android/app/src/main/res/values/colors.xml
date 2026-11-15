@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo de la pantalla de arranque: verde suave del modo claro. -->
+    <color name="launch_fondo">#EDF8EF</color>
+</resources>

@@ -56,7 +56,8 @@ class CamionesScreen extends ConsumerWidget {
             Expanded(
               child: Text(
                 'Camiones',
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             FilledButton.icon(
@@ -77,8 +78,9 @@ class CamionesScreen extends ConsumerWidget {
             data: (List<Camion> lista) => lista.isEmpty
                 ? const Center(child: Text('No hay camiones registrados.'))
                 : ListView.separated(
+                    padding: const EdgeInsets.only(bottom: 16),
                     itemCount: lista.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (BuildContext context, int i) {
                       final camion = lista[i];
                       return Card(

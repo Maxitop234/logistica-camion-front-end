@@ -58,7 +58,8 @@ class ChoferesScreen extends ConsumerWidget {
             Expanded(
               child: Text(
                 'Choferes',
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             FilledButton.icon(
@@ -79,8 +80,9 @@ class ChoferesScreen extends ConsumerWidget {
             data: (List<Chofer> lista) => lista.isEmpty
                 ? const Center(child: Text('No hay choferes registrados.'))
                 : ListView.separated(
+                    padding: const EdgeInsets.only(bottom: 16),
                     itemCount: lista.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (BuildContext context, int i) {
                       final chofer = lista[i];
                       return Card(

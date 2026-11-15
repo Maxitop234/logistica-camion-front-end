@@ -9,10 +9,13 @@ class ErrorRetry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
+          Icon(Icons.cloud_off_rounded, size: 40, color: scheme.error),
+          const SizedBox(height: 8),
           Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 12),
           OutlinedButton(onPressed: onRetry, child: const Text('Reintentar')),

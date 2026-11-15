@@ -1,127 +1,212 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Paleta de colores y configuración de tema Material 3 para EcoRuta Temuco
-/// (Terranova Trunkay).
+import 'eco_colors.dart';
+
+/// Temas claro y oscuro de EcoRuta Temuco (Terranova Trunkay).
+///
+/// Aquí vive TODA la paleta: los [ColorScheme] de abajo y la extensión
+/// [EcoColors]. Las pantallas solo leen colores desde `Theme.of(context)`
+/// (`colorScheme`) o `context.eco`; no definen colores propios.
 class AppTheme {
   const AppTheme._();
 
-  /// Primary Forest Green (#145A32)
-  static const Color primaryForestGreen = Color(0xFF145A32);
-
-  /// Secondary Eco Leaf Green (#2E7D32)
-  static const Color secondaryEcoLeafGreen = Color(0xFF2E7D32);
-
-  /// Eco Leaf Highlight (#4CAF50)
-  static const Color ecoLeafHighlight = Color(0xFF4CAF50);
-
-  /// Operations Slate Blue (#1F4E78)
-  static const Color operationsSlateBlue = Color(0xFF1F4E78);
-
-  /// Light Surface / Background (#F5F8F5)
-  static const Color lightBackground = Color(0xFFF5F8F5);
-
-  /// Dark Surface Accent (#0F1F17)
-  static const Color darkSurfaceAccent = Color(0xFF0F1F17);
-
-  /// Tema claro institucional (Material 3)
-  static ThemeData get lightTheme {
-    const colorScheme = ColorScheme(
+  /// Tema claro: verdes pastel sobre un degradado verde muy suave.
+  static final ThemeData lightTheme = _construir(
+    const ColorScheme(
       brightness: Brightness.light,
-      primary: primaryForestGreen,
-      onPrimary: Colors.white,
-      primaryContainer: Color(0xFFD4EFDF),
-      onPrimaryContainer: darkSurfaceAccent,
-      secondary: secondaryEcoLeafGreen,
-      onSecondary: Colors.white,
-      secondaryContainer: Color(0xFFC8E6C9),
-      onSecondaryContainer: darkSurfaceAccent,
-      tertiary: operationsSlateBlue,
-      onTertiary: Colors.white,
-      tertiaryContainer: Color(0xFFD6E4F0),
-      onTertiaryContainer: Color(0xFF0D253A),
+      primary: Color(0xFF266B45),
+      onPrimary: Color(0xFFFFFFFF),
+      primaryContainer: Color(0xFFC9EBD4),
+      onPrimaryContainer: Color(0xFF11351F),
+      secondary: Color(0xFF3B7A5E),
+      onSecondary: Color(0xFFFFFFFF),
+      secondaryContainer: Color(0xFFD6EEDD),
+      onSecondaryContainer: Color(0xFF143A27),
+      tertiary: Color(0xFF55781F),
+      onTertiary: Color(0xFFFFFFFF),
+      tertiaryContainer: Color(0xFFE3F1C6),
+      onTertiaryContainer: Color(0xFF2B3D0B),
       error: Color(0xFFB3261E),
-      onError: Colors.white,
-      surface: Colors.white,
-      onSurface: darkSurfaceAccent,
-      surfaceContainerHighest: Color(0xFFE6EFE8),
-      outline: Color(0xFFBDC9C0),
-      outlineVariant: Color(0xFFDCE5DE),
-    );
+      onError: Color(0xFFFFFFFF),
+      errorContainer: Color(0xFFF9DEDC),
+      onErrorContainer: Color(0xFF410E0B),
+      surface: Color(0xFFF1F8F2),
+      onSurface: Color(0xFF15301F),
+      onSurfaceVariant: Color(0xFF40584A),
+      surfaceContainerLowest: Color(0xFFFBFEFB),
+      surfaceContainerLow: Color(0xFFF6FBF6),
+      surfaceContainer: Color(0xFFEAF4EC),
+      surfaceContainerHigh: Color(0xFFE2EFE5),
+      surfaceContainerHighest: Color(0xFFD9E9DD),
+      outline: Color(0xFF6B8574),
+      outlineVariant: Color(0xFFC2D8C8),
+      shadow: Color(0xFF1F4D33),
+      inverseSurface: Color(0xFF254033),
+      onInverseSurface: Color(0xFFE8F5EB),
+      inversePrimary: Color(0xFF8FD3A8),
+    ),
+    EcoColors.claro,
+  );
 
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: lightBackground,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: primaryForestGreen,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        centerTitle: false,
-      ),
-      cardTheme: CardThemeData(
-        color: Colors.white,
-        elevation: 2,
-        shadowColor: primaryForestGreen.withValues(alpha: 0.10),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFFDCE5DE)),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFFC8E6C9)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        labelStyle: const TextStyle(
-          color: darkSurfaceAccent,
-          fontWeight: FontWeight.w600,
-          fontSize: 12.5,
-        ),
-      ),
-    );
-  }
-
-  /// Tema oscuro institucional (Material 3)
-  static ThemeData get darkTheme {
-    const colorScheme = ColorScheme(
+  /// Tema oscuro: verdes profundos con acentos pastel.
+  static final ThemeData darkTheme = _construir(
+    const ColorScheme(
       brightness: Brightness.dark,
-      primary: ecoLeafHighlight,
-      onPrimary: darkSurfaceAccent,
-      primaryContainer: primaryForestGreen,
-      onPrimaryContainer: Colors.white,
-      secondary: secondaryEcoLeafGreen,
-      onSecondary: Colors.white,
-      secondaryContainer: Color(0xFF1E4620),
-      onSecondaryContainer: Color(0xFFC8E6C9),
-      tertiary: Color(0xFF64B5F6),
-      onTertiary: Color(0xFF0D253A),
-      tertiaryContainer: operationsSlateBlue,
-      onTertiaryContainer: Colors.white,
+      primary: Color(0xFF8FD3A8),
+      onPrimary: Color(0xFF0B2A19),
+      primaryContainer: Color(0xFF245C3E),
+      onPrimaryContainer: Color(0xFFD2F1DC),
+      secondary: Color(0xFFA3D4B6),
+      onSecondary: Color(0xFF0F2E1D),
+      secondaryContainer: Color(0xFF2D5A43),
+      onSecondaryContainer: Color(0xFFD3EEDD),
+      tertiary: Color(0xFFC5DE8C),
+      onTertiary: Color(0xFF24340A),
+      tertiaryContainer: Color(0xFF475F1E),
+      onTertiaryContainer: Color(0xFFE3F1C6),
       error: Color(0xFFF2B8B5),
       onError: Color(0xFF601410),
-      surface: darkSurfaceAccent,
-      onSurface: lightBackground,
-      surfaceContainerHighest: Color(0xFF193024),
-      outline: Color(0xFF3A5243),
-      outlineVariant: Color(0xFF253A2D),
+      errorContainer: Color(0xFF8C1D18),
+      onErrorContainer: Color(0xFFF9DEDC),
+      surface: Color(0xFF10231A),
+      onSurface: Color(0xFFE3F2E7),
+      onSurfaceVariant: Color(0xFFB4CBBB),
+      surfaceContainerLowest: Color(0xFF0C1B14),
+      surfaceContainerLow: Color(0xFF173025),
+      surfaceContainer: Color(0xFF1B372B),
+      surfaceContainerHigh: Color(0xFF214035),
+      surfaceContainerHighest: Color(0xFF29493D),
+      outline: Color(0xFF7F9C89),
+      outlineVariant: Color(0xFF35503F),
+      shadow: Color(0xFF000000),
+      inverseSurface: Color(0xFFE3F2E7),
+      onInverseSurface: Color(0xFF1B372B),
+      inversePrimary: Color(0xFF266B45),
+    ),
+    EcoColors.oscuro,
+  );
+
+  /// Radio de las tarjetas y paneles grandes.
+  static const double radioTarjeta = 24;
+
+  /// Radio de campos, botones y chips.
+  static const double radioControl = 16;
+
+  /// Arma un [ThemeData] Material 3 a partir de la paleta recibida.
+  static ThemeData _construir(ColorScheme scheme, EcoColors eco) {
+    final esClaro = scheme.brightness == Brightness.light;
+    final controlRedondeado = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radioControl),
     );
+    OutlineInputBorder borde(Color color, [double ancho = 0]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(radioControl),
+          borderSide: ancho == 0
+              ? BorderSide.none
+              : BorderSide(color: color, width: ancho),
+        );
 
     return ThemeData(
       useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor: darkSurfaceAccent,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: darkSurfaceAccent,
-        foregroundColor: Colors.white,
+      colorScheme: scheme,
+      extensions: <ThemeExtension<dynamic>>[eco],
+      // Transparente: el degradado lo pinta GradientBackground una sola vez
+      // detrás de todas las pantallas.
+      scaffoldBackgroundColor: Colors.transparent,
+      // Ripple clásico: el efecto "sparkle" usa shaders y pesa en gama baja.
+      splashFactory: InkRipple.splashFactory,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: scheme.onSurface,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: esClaro ? Brightness.dark : Brightness.light,
+          statusBarBrightness: esClaro ? Brightness.light : Brightness.dark,
+        ),
       ),
       cardTheme: CardThemeData(
-        color: const Color(0xFF162B20),
-        elevation: 2,
+        color: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: eco.sombra.withValues(alpha: esClaro ? 0.28 : 0.6),
+        elevation: 3,
+        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: const BorderSide(color: Color(0xFF253A2D)),
+          borderRadius: BorderRadius.circular(radioTarjeta),
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: scheme.surfaceContainerHighest,
+        border: borde(scheme.outline),
+        enabledBorder: borde(scheme.outline),
+        focusedBorder: borde(scheme.primary, 2),
+        errorBorder: borde(scheme.error, 1.5),
+        focusedErrorBorder: borde(scheme.error, 2),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 14,
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: controlRedondeado,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: controlRedondeado,
+          side: BorderSide(color: scheme.outline),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          minimumSize: const Size(64, 48),
+          shape: controlRedondeado,
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: eco.sombra,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surfaceContainer,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: eco.sombra,
+        elevation: 6,
+        indicatorColor: scheme.primaryContainer,
+        indicatorShape: const StadiumBorder(),
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: Colors.transparent,
+        indicatorColor: scheme.primaryContainer,
+        indicatorShape: const StadiumBorder(),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: scheme.secondaryContainer,
+        labelStyle: TextStyle(
+          color: scheme.onSecondaryContainer,
+          fontWeight: FontWeight.w600,
+        ),
+        side: BorderSide.none,
+        shape: controlRedondeado,
+      ),
+      listTileTheme: ListTileThemeData(
+        iconColor: scheme.primary,
+        shape: controlRedondeado,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: controlRedondeado,
       ),
     );
   }

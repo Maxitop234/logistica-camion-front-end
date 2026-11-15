@@ -4,6 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_notifier.dart';
+import 'core/widgets/gradient_background.dart';
 import 'features/admin/presentation/admin_shell_screen.dart';
 import 'features/auth/application/auth_notifier.dart';
 import 'features/auth/domain/auth_session.dart';
@@ -22,17 +24,26 @@ Future<void> main() async {
 }
 
 /// Aplicación principal de EcoRuta Temuco (Somos Terranova).
-class EcoRutaApp extends StatelessWidget {
+///
+/// El modo de tema (claro/oscuro/sistema) viene de [themeModeProvider], ya
+/// leído de SharedPreferences, así que el primer cuadro sale con el tema
+/// correcto. El degradado de fondo se pinta una sola vez detrás de todas las
+/// pantallas.
+class EcoRutaApp extends ConsumerWidget {
   const EcoRutaApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       title: 'EcoRuta Temuco · Somos Terranova',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.light,
+      themeMode: ref.watch(themeModeProvider),
+      // Cambio de tema inmediato: evita interpolar el tema en cada cuadro.
+      themeAnimationDuration: Duration.zero,
+      builder: (BuildContext context, Widget? child) =>
+          GradientBackground(child: child!),
       home: const AuthGate(),
     );
   }

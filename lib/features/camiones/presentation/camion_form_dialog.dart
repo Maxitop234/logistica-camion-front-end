@@ -13,6 +13,7 @@ Future<void> showCamionFormDialog(BuildContext context, {Camion? camion}) =>
       builder: (BuildContext ctx) => _CamionFormDialog(camion: camion),
     );
 
+/// Diálogo con el formulario del camión: valida, guarda y muestra errores del API.
 class _CamionFormDialog extends ConsumerStatefulWidget {
   const _CamionFormDialog({this.camion});
 
@@ -109,6 +110,8 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              // Separación entre campos (los campos del tema van rellenos).
+              spacing: 12,
               children: <Widget>[
                 TextFormField(
                   controller: _patente,
