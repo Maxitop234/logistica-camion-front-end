@@ -130,3 +130,40 @@ void expectNoClippedText(WidgetTester tester) {
   visitar(tester.binding.renderViews.first);
   expect(cortados, isEmpty, reason: 'Texto cortado: $cortados');
 }
+
+/// Falla si algún texto mide menos de 14 px o algún botón/ícono tocable mide
+/// menos de 48 px (medidos en px lógicos de la app, antes de la escala).
+void expectComfortable(WidgetTester tester) {
+  final chicos = <String>[];
+  void visitar(RenderObject o) {
+    if (o is RenderParagraph) {
+      final estilo = o.text.style;
+      final tamano = estilo?.fontSize;
+      // Los íconos también son texto (fuente de íconos): no cuentan.
+      final esIcono = estilo?.fontFamily?.contains('Icons') ?? false;
+      if (!esIcono && tamano != null && tamano < 14) {
+        chicos.add('"${o.text.toPlainText()}" $tamano px');
+      }
+    }
+    o.visitChildren(visitar);
+  }
+
+  visitar(tester.binding.renderViews.first);
+  expect(chicos, isEmpty, reason: 'Texto menor a 14 px: $chicos');
+
+  final botones = <String>[];
+  final tocables = find.byWidgetPredicate(
+    (w) =>
+        w is IconButton ||
+        w is TextButton ||
+        w is FilledButton ||
+        w is OutlinedButton,
+  );
+  for (final e in tocables.evaluate()) {
+    final caja = e.renderObject! as RenderBox;
+    if (caja.size.height < 48 || caja.size.width < 48) {
+      botones.add('${e.widget.runtimeType} ${caja.size}');
+    }
+  }
+  expect(botones, isEmpty, reason: 'Botón menor a 48 px: $botones');
+}

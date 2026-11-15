@@ -149,9 +149,9 @@ void main() {
     });
 
     testWidgets('el + de la vista se desactiva en el límite', (tester) async {
-      await _abrir(tester, const Size(900, 500));
+      await _abrir(tester, const Size(900, 600));
       final clics = await _subirAlMaximo(tester, 'Agrandar vista');
-      // 388 px de alto reales: el máximo es 120 %.
+      // Con ese alto de ventana el máximo es 120 %.
       expect(clics, 2);
       expect(find.text('120%'), findsOneWidget);
     });
@@ -159,13 +159,78 @@ void main() {
     testWidgets('el + se recalcula al cambiar el tamaño de la ventana', (
       tester,
     ) async {
-      await _abrir(tester, const Size(900, 500));
+      await _abrir(tester, const Size(900, 600));
       await _subirAlMaximo(tester, 'Agrandar vista');
       expect(_habilitado(tester, 'Agrandar vista'), isFalse);
 
       await tester.binding.setSurfaceSize(_hd);
       await tester.pumpAndSettle();
       expect(_habilitado(tester, 'Agrandar vista'), isTrue);
+    });
+  });
+
+  group('diálogos y capas', () {
+    /// Ancho en pantalla (con todas las escalas) del diálogo "Nuevo camión".
+    Future<double> anchoDialogo(WidgetTester tester, int zoom) async {
+      // Árbol limpio: si no, se reutiliza el estado de la apertura anterior.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _abrir(
+        tester,
+        _hd,
+        prefs: <String, Object>{'zoom_contenido': zoom},
+      );
+      await goToSection(tester, 'Camiones');
+      await tester.tap(find.text('Nuevo camión'));
+      await tester.pumpAndSettle();
+      // Se mide la tarjeta del diálogo (el AlertDialog ocupa toda la pantalla).
+      final dialogo = find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(Material),
+          )
+          .first;
+      return tester.getBottomRight(dialogo).dx - tester.getTopLeft(dialogo).dx;
+    }
+
+    testWidgets('un diálogo abierto respeta la escala del contenido', (
+      tester,
+    ) async {
+      final normal = await anchoDialogo(tester, 100);
+      final ampliado = await anchoDialogo(tester, 140);
+      expect(ampliado / normal, closeTo(1.4, 0.02));
+    });
+
+    testWidgets(
+      'el diálogo también incluye la escala base de pantallas anchas',
+      (tester) async {
+        // Ancho lógico del diálogo = 480 (contenido) + 2 x 24 (relleno).
+        final normal = await anchoDialogo(tester, 100);
+        expect(normal, closeTo(528 * 1.15, 1));
+      },
+    );
+
+    testWidgets('la lista de opciones de un selector sigue el zoom', (
+      tester,
+    ) async {
+      await _abrir(tester, _hd, prefs: <String, Object>{'zoom_contenido': 140});
+      await goToSection(tester, 'Choferes');
+      await tester.tap(find.text('Nuevo chofer'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Clase de licencia'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clase de licencia'));
+      await tester.pumpAndSettle();
+      // Segundo diálogo (la lista) también escalado.
+      final lista = find
+          .descendant(
+            of: find.byType(SimpleDialog),
+            matching: find.byType(Material),
+          )
+          .first;
+      expect(lista, findsOneWidget);
+      final ancho =
+          tester.getBottomRight(lista).dx - tester.getTopLeft(lista).dx;
+      expect(ancho, greaterThan(280 * 1.15 * 1.4 - 2));
     });
   });
 

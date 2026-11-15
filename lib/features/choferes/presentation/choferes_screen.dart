@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/zoom/eco_overlays.dart';
+import '../../../core/zoom/eco_scale.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
@@ -17,7 +19,8 @@ class ChoferesScreen extends ConsumerWidget {
     Chofer chofer,
   ) async {
     final messenger = ScaffoldMessenger.of(context);
-    final confirmado = await showDialog<bool>(
+    final zoom = EcoZoomScope.of(context);
+    final confirmado = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         title: const Text('Desactivar chofer'),
@@ -42,7 +45,7 @@ class ChoferesScreen extends ConsumerWidget {
     try {
       await ref.read(choferesProvider.notifier).desactivar(chofer.id);
     } on ApiException catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      showEcoSnackBar(messenger, e.message, zoom: zoom);
     }
   }
 

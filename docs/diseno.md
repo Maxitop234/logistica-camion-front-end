@@ -75,6 +75,16 @@ ni imágenes.
 Secciones del administrador: Mapa, Rutas, KPI, Camiones, Choferes. Secciones del chofer: Mi ruta, Recolección.
 Configuración y Cerrar sesión están como íconos en la cabecera.
 
+## Tamaño base y legibilidad
+
+- En pantallas anchas (>= 850 px) `EcoRootScale` (en `MaterialApp.builder`) agranda TODO un 15 % (25 % desde 1500 px de
+  ancho, p. ej. Full HD), aunque el zoom esté en 100 %: páginas, cabecera, controles de zoom, diálogos, listas,
+  avisos y tooltips. En celular la escala es 1. Los anchos lógicos que ven las vistas ya vienen divididos por esa escala;
+  para saber si el diseño es ancho se usa `isWideLayout` (no `MediaQuery`).
+- La cabecera es más alta, con logo, título y botones (56 px) más grandes en pantallas anchas.
+- Ningún texto baja de 14 px (el tema sube los estilos pequeños de Material) y ningún botón o ícono tocable baja de 48 px.
+  Lo comprueba `expectComfortable` en las pruebas visuales.
+
 ## Zoom (solo web y escritorio)
 
 Idea tomada de otro proyecto del equipo (zoom tipo navegador): la vista se dibuja en un espacio lógico `zoom` veces
@@ -86,12 +96,17 @@ espacios) y la pantalla se reacomoda.
 - Se guardan en SharedPreferences (`zoom_menu` y `zoom_contenido`) y se recuperan al abrir. Nunca cambian solas.
 - Viven en `ResponsiveShellScaffold`: cualquier vista nueva que lo use los tiene sin hacer nada. En celular
   (< 850 px) no se muestran.
-- El + se desactiva cuando el siguiente nivel ya no cabe. Contenido: el espacio lógico (área / zoom) debe ser al
+- El + se desactiva cuando el siguiente nivel ya no cabe (medido en espacio lógico, ya dividido por la escala base). Contenido: el espacio lógico (área / zoom) debe ser al
   menos 360 x 320 (`contentMinLogicalSize`; 360 es el ancho de celular en que los tests visuales garantizan que no hay
   desborde). Una vista con contenido más ancho puede pasar `contentMinSize` al scaffold. Menú: todas las opciones
   visibles y ancho máximo del 45 % de la ventana. Se recalcula en cada cambio de tamaño de la ventana.
 - Si la ventana se achica y el nivel guardado ya no cabe, se muestra el mayor que cabe (lo guardado no se modifica).
 - Configuración queda fuera del zoom; en pantallas anchas se muestra al 150 % fijo.
+- Diálogos, listas de opciones, avisos, tooltips y selectores de fecha usan la misma escala que el contenido desde el que
+  se abren. Se deben abrir con `showEcoDialog`, `showEcoDatePicker` y `showEcoSnackBar` (`lib/core/zoom/eco_overlays.dart`);
+  no usar `showDialog`, `showDatePicker` ni `showSnackBar` directos. Los tooltips toman la escala de la zona donde están
+  (`ecoZoomedTooltips`). Para elegir entre opciones se usa `EcoSelectField` (abre la lista en un diálogo) en vez de
+  `DropdownButton`, cuya lista desplegable no se puede escalar.
 - Las reglas puras están en `zoom_levels.dart` y se prueban en `test/core/zoom_test.dart`.
 
 ## Pruebas visuales

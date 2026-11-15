@@ -113,6 +113,13 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
+      // Ningún texto por debajo de 14 px (los estilos pequeños de Material
+      // miden 11-12).
+      textTheme: const TextTheme(
+        bodySmall: TextStyle(fontSize: 14),
+        labelSmall: TextStyle(fontSize: 14),
+        labelMedium: TextStyle(fontSize: 14),
+      ),
       extensions: <ThemeExtension<dynamic>>[eco],
       // Transparente: el degradado lo pinta GradientBackground una sola vez
       // detrás de todas las pantallas.

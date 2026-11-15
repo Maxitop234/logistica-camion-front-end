@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Zoom tipo navegador: [child] se dibuja en un espacio lógico [zoomPercent]
+/// Zoom tipo navegador: [child] se dibuja en un espacio lógico [scale]
 /// veces más chico (o más grande) y luego se escala, así TODO (texto, botones,
 /// íconos, espacios) crece junto y la vista se reacomoda al espacio lógico que
 /// queda; `MediaQuery.size` también se ajusta.
@@ -9,9 +9,10 @@ import 'package:flutter/material.dart';
 /// escalado): así la vista no se vuelve a montar al cambiar de nivel y no
 /// pierde estado. Los diálogos viven fuera de este widget y no se escalan.
 class ZoomedView extends StatelessWidget {
-  const ZoomedView({required this.zoomPercent, required this.child, super.key});
+  const ZoomedView({required this.scale, required this.child, super.key});
 
-  final int zoomPercent;
+  /// Factor de escala (1 = normal, 1.4 = 140 %).
+  final double scale;
   final Widget child;
 
   @override
@@ -21,7 +22,7 @@ class ZoomedView extends StatelessWidget {
         if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
           return child;
         }
-        final zoom = zoomPercent / 100;
+        final zoom = scale;
         final width = constraints.maxWidth / zoom;
         final height = constraints.maxHeight / zoom;
         final media = MediaQuery.of(context);

@@ -35,25 +35,28 @@ class ZoomControls extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.remove_rounded),
           tooltip: 'Reducir $target',
-          visualDensity: VisualDensity.compact,
+          iconSize: 28,
           onPressed: zoom > zoomMin ? onDecrease : null,
         ),
         Tooltip(
           message: 'Restablecer $target',
           child: TextButton(
             style: TextButton.styleFrom(
-              minimumSize: const Size(52, 40),
+              minimumSize: const Size(64, 48),
               padding: const EdgeInsets.symmetric(horizontal: 8),
               foregroundColor: scheme.onSurface,
             ),
             onPressed: onReset,
-            child: Text('$zoom%'),
+            child: Text(
+              '$zoom%',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
         ),
         IconButton(
           icon: const Icon(Icons.add_rounded),
           tooltip: 'Agrandar $target',
-          visualDensity: VisualDensity.compact,
+          iconSize: 28,
           onPressed: canIncrease ? onIncrease : null,
         ),
       ],

@@ -111,14 +111,14 @@ class EcoInfoChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 18, color: scheme.onSecondaryContainer),
+          Icon(icon, size: 20, color: scheme.onSecondaryContainer),
           const SizedBox(width: 8),
           Flexible(
             child: Text(
               label,
               style: TextStyle(
                 fontWeight: FontWeight.w600,
-                fontSize: 13,
+                fontSize: 14,
                 color: scheme.onSecondaryContainer,
               ),
             ),
@@ -151,7 +151,7 @@ class EcoStatusBadge extends StatelessWidget {
         style: TextStyle(
           color: ok ? eco.onExitoContenedor : eco.onPendienteContenedor,
           fontWeight: FontWeight.w800,
-          fontSize: 11.5,
+          fontSize: 14,
         ),
       ),
     );

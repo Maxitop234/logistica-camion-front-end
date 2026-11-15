@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/zoom/eco_overlays.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 
 /// Abre el formulario para crear un chofer o editar [chofer].
 Future<void> showChoferFormDialog(BuildContext context, {Chofer? chofer}) =>
-    showDialog<void>(
+    showEcoDialog<void>(
       context: context,
       builder: (BuildContext ctx) => _ChoferFormDialog(chofer: chofer),
     );
@@ -99,7 +100,7 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
     return AlertDialog(
       title: Text(_esEdicion ? 'Editar chofer' : 'Nuevo chofer'),
       content: SizedBox(
-        width: 420,
+        width: 480,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -108,6 +109,8 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
               // Separación entre campos (los campos del tema van rellenos).
               spacing: 12,
               children: <Widget>[
+                // Aire arriba para que la etiqueta del primer campo no se corte.
+                const SizedBox(height: 4),
                 TextFormField(
                   controller: _nombre,
                   decoration: const InputDecoration(
@@ -150,17 +153,13 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(labelText: 'Teléfono'),
                 ),
-                DropdownButtonFormField<String>(
-                  initialValue: _licencia,
-                  decoration: const InputDecoration(
-                    labelText: 'Clase de licencia',
-                  ),
-                  items: <DropdownMenuItem<String>>[
-                    for (final String c in licenciaClases)
-                      DropdownMenuItem<String>(value: c, child: Text(c)),
-                  ],
-                  onChanged: (String? v) =>
-                      setState(() => _licencia = v ?? _licencia),
+                EcoSelectField<String>(
+                  label: 'Clase de licencia',
+                  value: _licencia,
+                  options: <String, String>{
+                    for (final String c in licenciaClases) c: c,
+                  },
+                  onChanged: (String v) => setState(() => _licencia = v),
                 ),
                 if (_esEdicion)
                   SwitchListTile(

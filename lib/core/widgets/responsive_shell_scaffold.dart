@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_theme.dart';
+import '../zoom/eco_overlays.dart';
+import '../zoom/eco_scale.dart';
 import '../zoom/zoom_controls.dart';
 import '../zoom/zoom_levels.dart';
 import '../zoom/zoom_providers.dart';
@@ -48,12 +50,6 @@ class ResponsiveShellScaffold extends ConsumerWidget {
     this.contentMinSize = contentMinLogicalSize,
   });
 
-  /// Ancho mínimo para mostrar el menú lateral en vez de la barra inferior.
-  static const double wideBreakpoint = 850;
-
-  /// Ancho desde el que el menú lateral se muestra extendido (con texto).
-  static const double extendedBreakpoint = 1080;
-
   final String title;
   final String subtitle;
   final List<ShellDestination> destinations;
@@ -70,7 +66,7 @@ class ResponsiveShellScaffold extends ConsumerWidget {
   final Size contentMinSize;
 
   /// Alto de la franja con los botones de zoom del contenido.
-  static const double _zoomBarHeight = 44;
+  static const double _zoomBarHeight = 56;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -79,15 +75,15 @@ class ResponsiveShellScaffold extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final isWide = constraints.maxWidth >= wideBreakpoint;
+        final isWide = isWideLayout(context, constraints.maxWidth);
 
         return Scaffold(
           appBar: AppBar(
-            toolbarHeight: 68,
+            toolbarHeight: isWide ? 80 : 68,
             titleSpacing: 16,
             title: Row(
               children: <Widget>[
-                const EcoLogo(size: 40),
+                EcoLogo(size: isWide ? 52 : 40),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -101,13 +97,13 @@ class ResponsiveShellScaffold extends ConsumerWidget {
                         // AppBar limita el título a 1 línea por defecto.
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: (isWide ? textos.titleMedium : textos.titleSmall)
+                        style: (isWide ? textos.titleLarge : textos.titleSmall)
                             ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                       if (isWide)
                         Text(
                           subtitle,
-                          style: textos.bodySmall?.copyWith(
+                          style: textos.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
                         ),
@@ -116,7 +112,23 @@ class ResponsiveShellScaffold extends ConsumerWidget {
                 ),
               ],
             ),
-            actions: <Widget>[...actions, const SizedBox(width: 8)],
+            // En pantallas anchas los íconos de la cabecera son más grandes.
+            actions: <Widget>[
+              ...actions.map(
+                (Widget a) => isWide
+                    ? IconButtonTheme(
+                        data: IconButtonThemeData(
+                          style: IconButton.styleFrom(
+                            iconSize: 28,
+                            minimumSize: const Size(56, 56),
+                          ),
+                        ),
+                        child: a,
+                      )
+                    : a,
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
           bottomNavigationBar: isWide
               ? null
@@ -175,7 +187,7 @@ class _MenuPanel extends ConsumerWidget {
   final ValueChanged<int> onDestinationSelected;
   final double windowWidth;
 
-  static const double _controlsHeight = 48;
+  static const double _controlsHeight = 56;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -208,7 +220,7 @@ class _MenuPanel extends ConsumerWidget {
                   children: <Widget>[
                     Expanded(
                       child: ZoomedView(
-                        zoomPercent: zoom,
+                        scale: zoom / 100,
                         child: NavigationRail(
                           selectedIndex: selectedIndex,
                           onDestinationSelected: onDestinationSelected,
@@ -297,7 +309,16 @@ class _ZoomableContent extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: ZoomedView(zoomPercent: zoom, child: child),
+              // Lo que se abre desde aquí (diálogos, avisos, tooltips) usa
+              // el mismo zoom.
+              child: EcoZoomScope(
+                zoom: zoom,
+                child: ecoZoomedTooltips(
+                  context,
+                  zoom,
+                  ZoomedView(scale: zoom / 100, child: child),
+                ),
+              ),
             ),
           ],
         );

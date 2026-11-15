@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_mode_notifier.dart';
+import '../../../core/zoom/eco_scale.dart';
 import '../../../core/zoom/zoomed_view.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_logo.dart';
@@ -23,9 +24,9 @@ class SettingsButton extends StatelessWidget {
   }
 }
 
-/// Ancho desde el que se agranda el contenido, y cuánto (%).
-const double _anchoGrande = 850;
-const int _zoomAncho = 150;
+/// Cuánto se agranda Configuración en pantallas anchas (además de la escala
+/// base de la app).
+const double _escalaAncha = 1.3;
 
 /// Configuración de la app: por ahora, el modo de tema (Claro / Oscuro /
 /// Según el sistema). La elección se guarda en SharedPreferences.
@@ -39,13 +40,13 @@ class SettingsScreen extends ConsumerWidget {
 
     // Configuración queda fuera del zoom del portal, pero en pantallas anchas
     // se muestra un poco más grande (si no, se ve muy pequeña).
-    final ancho = MediaQuery.sizeOf(context).width >= _anchoGrande;
+    final ancho = EcoBaseScale.of(context) > 1;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Configuración')),
       body: SafeArea(
         child: ZoomedView(
-          zoomPercent: ancho ? _zoomAncho : 100,
+          scale: ancho ? _escalaAncha : 1,
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
             child: Center(

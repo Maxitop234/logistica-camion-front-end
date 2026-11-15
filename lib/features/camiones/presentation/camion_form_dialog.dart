@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/zoom/eco_overlays.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../application/camiones_notifier.dart';
 import '../domain/camion.dart';
 
 /// Abre el formulario para crear un camión o editar [camion].
 Future<void> showCamionFormDialog(BuildContext context, {Camion? camion}) =>
-    showDialog<void>(
+    showEcoDialog<void>(
       context: context,
       builder: (BuildContext ctx) => _CamionFormDialog(camion: camion),
     );
@@ -104,7 +105,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
     return AlertDialog(
       title: Text(_esEdicion ? 'Editar camión' : 'Nuevo camión'),
       content: SizedBox(
-        width: 420,
+        width: 480,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -113,6 +114,8 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
               // Separación entre campos (los campos del tema van rellenos).
               spacing: 12,
               children: <Widget>[
+                // Aire arriba para que la etiqueta del primer campo no se corte.
+                const SizedBox(height: 4),
                 TextFormField(
                   controller: _patente,
                   decoration: const InputDecoration(labelText: 'Patente'),
@@ -155,40 +158,21 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                   },
                 ),
                 if (_esEdicion) ...<Widget>[
-                  DropdownButtonFormField<String>(
-                    initialValue: _estado,
-                    decoration: const InputDecoration(
-                      labelText: 'Estado operativo',
-                    ),
-                    items: <DropdownMenuItem<String>>[
-                      for (final MapEntry<String, String> e
-                          in estadosOperativos.entries)
-                        DropdownMenuItem<String>(
-                          value: e.key,
-                          child: Text(e.value),
-                        ),
-                    ],
-                    onChanged: (String? v) =>
-                        setState(() => _estado = v ?? _estado),
+                  EcoSelectField<String>(
+                    label: 'Estado operativo',
+                    value: _estado,
+                    options: estadosOperativos,
+                    onChanged: (String v) => setState(() => _estado = v),
                   ),
-                  DropdownButtonFormField<int?>(
-                    initialValue: choferes.any((c) => c.id == _choferId)
+                  EcoSelectField<int?>(
+                    label: 'Chofer asignado',
+                    value: choferes.any((c) => c.id == _choferId)
                         ? _choferId
                         : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Chofer asignado',
-                    ),
-                    items: <DropdownMenuItem<int?>>[
-                      const DropdownMenuItem<int?>(
-                        value: null,
-                        child: Text('Sin asignar'),
-                      ),
-                      for (final c in choferes)
-                        DropdownMenuItem<int?>(
-                          value: c.id,
-                          child: Text(c.nombre),
-                        ),
-                    ],
+                    options: <int?, String>{
+                      null: 'Sin asignar',
+                      for (final c in choferes) c.id: c.nombre,
+                    },
                     onChanged: (int? v) => setState(() => _choferId = v),
                   ),
                 ],

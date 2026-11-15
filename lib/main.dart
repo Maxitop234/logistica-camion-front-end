@@ -6,6 +6,7 @@ import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_notifier.dart';
 import 'core/widgets/gradient_background.dart';
+import 'core/zoom/eco_scale.dart';
 import 'features/admin/presentation/admin_shell_screen.dart';
 import 'features/auth/application/auth_notifier.dart';
 import 'features/auth/domain/auth_session.dart';
@@ -43,7 +44,8 @@ class EcoRutaApp extends ConsumerWidget {
       // Cambio de tema inmediato: evita interpolar el tema en cada cuadro.
       themeAnimationDuration: Duration.zero,
       builder: (BuildContext context, Widget? child) =>
-          GradientBackground(child: child!),
+          // El fondo no se escala; todo lo demás recibe la escala base.
+          GradientBackground(child: EcoRootScale(child: child!)),
       home: const AuthGate(),
     );
   }

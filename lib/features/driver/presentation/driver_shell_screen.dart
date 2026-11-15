@@ -191,7 +191,7 @@ class _ActiveDailyRouteCard extends StatelessWidget {
                     Text(
                       'Jornada Matutina · Solo puntos con llenado ALTO y LLENO',
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
@@ -267,14 +267,14 @@ class _StopCheckInCard extends StatelessWidget {
                   '${stop.code} · ${stop.name}',
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
+                    fontSize: 15,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   stop.status,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 14,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),

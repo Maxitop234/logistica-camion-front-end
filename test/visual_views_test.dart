@@ -48,6 +48,7 @@ void main() {
   testVisual('login', (tester, c) async {
     await pumpVisual(tester, c);
     expectNoClippedText(tester);
+    expectComfortable(tester);
   });
 
   testVisual('portal administrador: secciones y mantenedores', (
@@ -64,6 +65,7 @@ void main() {
     ]) {
       await goToSection(tester, seccion);
       expectNoClippedText(tester);
+      expectComfortable(tester);
     }
   });
 
@@ -77,6 +79,7 @@ void main() {
       await tester.tap(find.text(boton));
       await tester.pumpAndSettle();
       expectNoClippedText(tester);
+      expectComfortable(tester);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
     }
@@ -87,6 +90,7 @@ void main() {
     for (final seccion in <String>['Mi ruta', 'Recolección']) {
       await goToSection(tester, seccion);
       expectNoClippedText(tester);
+      expectComfortable(tester);
     }
   });
 
@@ -95,6 +99,7 @@ void main() {
     await tester.tap(find.byTooltip('Configuración'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
+    expectComfortable(tester);
     // Las tres opciones de tema se ven completas.
     for (final t in <String>['Claro', 'Oscuro', 'Sistema']) {
       expect(find.text(t), findsOneWidget);
