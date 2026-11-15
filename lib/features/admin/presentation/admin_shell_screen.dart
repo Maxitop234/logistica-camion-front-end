@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/responsive_admin_scaffold.dart';
+import '../../auth/application/auth_notifier.dart';
 
 /// Vista base (Shell) para el rol `administrador`.
 /// Incluye secciones para Mapa GPS de Flota en Vivo, Generador de Rutas
-/// Dinámicas y Paneles KPI, con navegación de retorno al Landing.
-class AdminShellScreen extends StatefulWidget {
+/// Dinámicas y Paneles KPI, con cierre de sesión.
+class AdminShellScreen extends ConsumerStatefulWidget {
   const AdminShellScreen({super.key});
 
   @override
-  State<AdminShellScreen> createState() => _AdminShellScreenState();
+  ConsumerState<AdminShellScreen> createState() => _AdminShellScreenState();
 }
 
-class _AdminShellScreenState extends State<AdminShellScreen> {
+class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   int _selectedIndex = 0;
 
   static const List<_AdminSectionMeta> _sections = <_AdminSectionMeta>[
@@ -49,119 +52,47 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   Widget build(BuildContext context) {
     final activeSection = _sections[_selectedIndex];
 
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final isWide = constraints.maxWidth >= 850;
-
-        return Scaffold(
-          appBar: AppBar(
-            backgroundColor: AppTheme.primaryForestGreen,
-            foregroundColor: Colors.white,
-            leading: IconButton(
-              icon: const Icon(Icons.arrow_back_rounded),
-              tooltip: 'Volver al Inicio',
-              onPressed: () => Navigator.of(context).maybePop(),
-            ),
-            title: const Column(
+    return ResponsiveAdminScaffold(
+      title: 'Portal Administrador · EcoRuta Temuco',
+      subtitle: 'Somos Terranova · Centro de Control Operativo',
+      destinations: <AdminDestination>[
+        for (final _AdminSectionMeta section in _sections)
+          AdminDestination(
+            label: section.shortLabel,
+            icon: section.icon,
+            selectedIcon: section.activeIcon,
+          ),
+      ],
+      selectedIndex: _selectedIndex,
+      onDestinationSelected: _onSelectSection,
+      actions: <Widget>[
+        IconButton(
+          icon: const Icon(Icons.logout_rounded),
+          tooltip: 'Cerrar sesión',
+          onPressed: () => ref.read(authProvider.notifier).logout(),
+        ),
+      ],
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  'Portal Administrador · EcoRuta Temuco',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  'Somos Terranova · Centro de Control Operativo',
-                  style: TextStyle(fontSize: 12, color: Color(0xFFD4EFDF)),
-                ),
+                _AdminSectionHeader(section: activeSection),
+                const SizedBox(height: 20),
+                if (_selectedIndex == 0)
+                  const _LiveFleetMapPlaceholder()
+                else if (_selectedIndex == 1)
+                  const _DynamicRoutesPlaceholder()
+                else
+                  const _KpiDashboardPlaceholder(),
               ],
             ),
-            actions: const <Widget>[
-              Padding(
-                padding: EdgeInsets.only(right: 16),
-                child: Chip(
-                  avatar: Icon(
-                    Icons.offline_bolt_outlined,
-                    size: 16,
-                    color: AppTheme.primaryForestGreen,
-                  ),
-                  label: Text('Modo Local Activo'),
-                  backgroundColor: Color(0xFFD4EFDF),
-                  side: BorderSide.none,
-                ),
-              ),
-            ],
           ),
-          body: Row(
-            children: <Widget>[
-              if (isWide)
-                NavigationRail(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _onSelectSection,
-                  extended: constraints.maxWidth >= 1080,
-                  backgroundColor: Colors.white,
-                  selectedIconTheme: const IconThemeData(
-                    color: AppTheme.primaryForestGreen,
-                  ),
-                  selectedLabelTextStyle: const TextStyle(
-                    color: AppTheme.primaryForestGreen,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  destinations: _sections
-                      .map(
-                        (_AdminSectionMeta section) =>
-                            NavigationRailDestination(
-                              icon: Icon(section.icon),
-                              selectedIcon: Icon(section.activeIcon),
-                              label: Text(section.shortLabel),
-                            ),
-                      )
-                      .toList(),
-                ),
-              if (isWide) const VerticalDivider(width: 1, thickness: 1),
-              Expanded(
-                child: SafeArea(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(24),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1000),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            _AdminSectionHeader(section: activeSection),
-                            const SizedBox(height: 20),
-                            if (_selectedIndex == 0)
-                              const _LiveFleetMapPlaceholder()
-                            else if (_selectedIndex == 1)
-                              const _DynamicRoutesPlaceholder()
-                            else
-                              const _KpiDashboardPlaceholder(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: isWide
-              ? null
-              : NavigationBar(
-                  selectedIndex: _selectedIndex,
-                  onDestinationSelected: _onSelectSection,
-                  destinations: _sections
-                      .map(
-                        (_AdminSectionMeta section) => NavigationDestination(
-                          icon: Icon(section.icon),
-                          selectedIcon: Icon(section.activeIcon),
-                          label: section.shortLabel,
-                        ),
-                      )
-                      .toList(),
-                ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../auth/application/auth_notifier.dart';
 
 /// Vista base (Shell) para el rol `chofer`.
 /// Muestra Ruta Diaria Activa, Indicador de Estado GPS y Lista de Registro
-/// de Recolección Offline, con navegación de retorno al Landing.
-class DriverShellScreen extends StatelessWidget {
+/// de Recolección Offline, con cierre de sesión.
+class DriverShellScreen extends ConsumerWidget {
   const DriverShellScreen({super.key});
 
   static const List<_StopPointPreview> _sampleStops = <_StopPointPreview>[
@@ -33,16 +35,11 @@ class DriverShellScreen extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: AppTheme.operationsSlateBlue,
         foregroundColor: Colors.white,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          tooltip: 'Volver al Inicio',
-          onPressed: () => Navigator.of(context).maybePop(),
-        ),
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -56,6 +53,13 @@ class DriverShellScreen extends StatelessWidget {
             ),
           ],
         ),
+        actions: <Widget>[
+          IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            tooltip: 'Cerrar sesión',
+            onPressed: () => ref.read(authProvider.notifier).logout(),
+          ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
