@@ -1,0 +1,97 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+
+import '../../features/auth/application/auth_notifier.dart';
+import '../config/app_config.dart';
+import '../providers.dart';
+
+/// Error de la API con un mensaje apto para mostrar al usuario.
+class ApiException implements Exception {
+  const ApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+/// Cliente JSON autenticado con el token Bearer de la sesión activa.
+class ApiClient {
+  const ApiClient({
+    required this.client,
+    required this.token,
+    required this.onUnauthorized,
+  });
+
+  final http.Client client;
+  final String? Function() token;
+  final void Function() onUnauthorized;
+
+  /// Envía la petición y devuelve el JSON decodificado (`null` si no hay cuerpo).
+  Future<Object?> send(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
+    final request = http.Request(
+      method,
+      Uri.parse('${AppConfig.apiBaseUrl}${AppConfig.apiPrefix}$path'),
+    );
+    request.headers['Accept'] = 'application/json';
+    final bearer = token();
+    if (bearer != null) {
+      request.headers['Authorization'] = 'Bearer $bearer';
+    }
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
+
+    final http.Response response;
+    try {
+      response = await http.Response.fromStream(await client.send(request));
+    } on http.ClientException {
+      throw const ApiException('Sin conexión con el servidor.');
+    }
+
+    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return decoded;
+    }
+    if (response.statusCode == 401) {
+      onUnauthorized();
+      throw const ApiException('La sesión expiró.', statusCode: 401);
+    }
+    throw ApiException(
+      _messageFrom(decoded, response.statusCode),
+      statusCode: response.statusCode,
+    );
+  }
+
+  String _messageFrom(Object? decoded, int statusCode) {
+    if (decoded is Map<String, dynamic>) {
+      final errors = decoded['errors'];
+      if (errors is Map<String, dynamic> && errors.isNotEmpty) {
+        return errors.values
+            .expand((Object? v) => v is List ? v : <Object?>[v])
+            .join('\n');
+      }
+      final message = decoded['message'];
+      if (message is String) {
+        return message;
+      }
+    }
+    return 'Error del servidor ($statusCode).';
+  }
+}
+
+final apiClientProvider = Provider<ApiClient>(
+  (Ref ref) => ApiClient(
+    client: ref.watch(httpClientProvider),
+    token: () => ref.read(authProvider)?.token,
+    onUnauthorized: () => ref.read(authProvider.notifier).logout(),
+  ),
+);

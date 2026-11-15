@@ -1,0 +1,31 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/camiones_repository.dart';
+import '../domain/camion.dart';
+
+final camionesProvider =
+    AsyncNotifierProvider.autoDispose<CamionesNotifier, List<Camion>>(
+      CamionesNotifier.new,
+    );
+
+class CamionesNotifier extends AsyncNotifier<List<Camion>> {
+  @override
+  Future<List<Camion>> build() =>
+      ref.watch(camionesRepositoryProvider).listar();
+
+  /// Crea (si [id] es null) o actualiza un camión; lanza `ApiException` si falla.
+  Future<void> guardar(int? id, Map<String, Object?> datos) async {
+    final repo = ref.read(camionesRepositoryProvider);
+    if (id == null) {
+      await repo.crear(datos);
+    } else {
+      await repo.actualizar(id, datos);
+    }
+    ref.invalidateSelf();
+  }
+
+  Future<void> desactivar(int id) async {
+    await ref.read(camionesRepositoryProvider).desactivar(id);
+    ref.invalidateSelf();
+  }
+}

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/responsive_admin_scaffold.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../camiones/presentation/camiones_screen.dart';
+import '../../choferes/presentation/choferes_screen.dart';
 
 /// Vista base (Shell) para el rol `administrador`.
 /// Incluye secciones para Mapa GPS de Flota en Vivo, Generador de Rutas
@@ -40,7 +42,24 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       activeIcon: Icons.insert_chart_rounded,
       subtitle: 'Métricas operativas KPI-01 a KPI-06, cumplimiento de rutas, tonelaje recuperado y exportación de reportes.',
     ),
+    _AdminSectionMeta(
+      title: 'Camiones',
+      shortLabel: 'Camiones',
+      icon: Icons.local_shipping_outlined,
+      activeIcon: Icons.local_shipping,
+      subtitle: 'Mantenedor de la flota de camiones recolectores.',
+    ),
+    _AdminSectionMeta(
+      title: 'Choferes',
+      shortLabel: 'Choferes',
+      icon: Icons.badge_outlined,
+      activeIcon: Icons.badge,
+      subtitle: 'Mantenedor de choferes y sus cuentas de acceso.',
+    ),
   ];
+
+  /// Primer índice de las secciones que son pantallas completas con lista propia.
+  static const int _firstManagementIndex = 3;
 
   void _onSelectSection(int index) {
     setState(() {
@@ -72,27 +91,39 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
           onPressed: () => ref.read(authProvider.notifier).logout(),
         ),
       ],
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _AdminSectionHeader(section: activeSection),
-                const SizedBox(height: 20),
-                if (_selectedIndex == 0)
-                  const _LiveFleetMapPlaceholder()
-                else if (_selectedIndex == 1)
-                  const _DynamicRoutesPlaceholder()
-                else
-                  const _KpiDashboardPlaceholder(),
-              ],
+      body: _selectedIndex >= _firstManagementIndex
+          ? Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: _selectedIndex == 3
+                      ? const CamionesScreen()
+                      : const ChoferesScreen(),
+                ),
+              ),
+            )
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1000),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      _AdminSectionHeader(section: activeSection),
+                      const SizedBox(height: 20),
+                      if (_selectedIndex == 0)
+                        const _LiveFleetMapPlaceholder()
+                      else if (_selectedIndex == 1)
+                        const _DynamicRoutesPlaceholder()
+                      else
+                        const _KpiDashboardPlaceholder(),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 }
