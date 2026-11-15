@@ -75,6 +75,32 @@ ni imágenes.
 Secciones del administrador: Mapa, Rutas, KPI, Camiones, Choferes. Secciones del chofer: Mi ruta, Recolección.
 Configuración y Cerrar sesión están como íconos en la cabecera.
 
+## Zoom (solo web y escritorio)
+
+Idea tomada de otro proyecto del equipo (zoom tipo navegador): la vista se dibuja en un espacio lógico `zoom` veces
+más chico y luego se escala (`ZoomedView`, `lib/core/zoom/zoomed_view.dart`), así crece todo (texto, íconos,
+espacios) y la pantalla se reacomoda.
+
+- Dos escalas independientes, cada una con botones − / porcentaje / + (pulsar el porcentaje vuelve a 100 %): el menú
+  lateral (botones abajo del menú) y el área de contenido (botones arriba a la derecha). Rango 80–160 % en pasos de 10.
+- Se guardan en SharedPreferences (`zoom_menu` y `zoom_contenido`) y se recuperan al abrir. Nunca cambian solas.
+- Viven en `ResponsiveShellScaffold`: cualquier vista nueva que lo use los tiene sin hacer nada. En celular
+  (< 850 px) no se muestran.
+- El + se desactiva cuando el siguiente nivel ya no cabe. Contenido: el espacio lógico (área / zoom) debe ser al
+  menos 360 x 320 (`contentMinLogicalSize`; 360 es el ancho de celular en que los tests visuales garantizan que no hay
+  desborde). Una vista con contenido más ancho puede pasar `contentMinSize` al scaffold. Menú: todas las opciones
+  visibles y ancho máximo del 45 % de la ventana. Se recalcula en cada cambio de tamaño de la ventana.
+- Si la ventana se achica y el nivel guardado ya no cabe, se muestra el mayor que cabe (lo guardado no se modifica).
+- Configuración queda fuera del zoom; en pantallas anchas se muestra al 150 % fijo.
+- Las reglas puras están en `zoom_levels.dart` y se prueban en `test/core/zoom_test.dart`.
+
+## Pruebas visuales
+
+`test/support/visual_harness.dart` ofrece `testVisual`, que registra una prueba por cada combinación de celular
+(360x800) y escritorio (1280x720), en claro y oscuro. Con `pumpVisual`, `goToSection` y `expectNoClippedText` falla si hay
+desborde o texto cortado con "...". Carga Roboto del SDK para medir textos como en un dispositivo real. Para probar
+una vista nueva, agrégala a `test/visual_views_test.dart`.
+
 ## Reglas de rendimiento (gama baja)
 
 - Solo `LinearGradient` y `RadialGradient`. Prohibido `BackdropFilter` e `ImageFilter.blur`.
