@@ -22,7 +22,7 @@ class EcoCard extends StatelessWidget {
   }
 }
 
-/// Banner de cabecera con degradado verde pastel, ícono, título y subtítulo.
+/// Banner de cabecera de color sólido, con ícono, título y subtítulo.
 class EcoHeroBanner extends StatelessWidget {
   const EcoHeroBanner({
     super.key,
@@ -39,45 +39,13 @@ class EcoHeroBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final eco = context.eco;
     final textos = Theme.of(context).textTheme;
-    return Container(
+    return SizedBox(
       width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[eco.heroInicio, eco.heroFin],
-        ),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: eco.sombra.withValues(alpha: 0.18),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
-        child: Stack(
+      child: Card(
+        // Color sólido y apenas translúcido, igual que las demás tarjetas.
+        color: eco.hero.withValues(alpha: AppTheme.opacidadTarjeta),
+        child: Column(
           children: <Widget>[
-            // Mancha circular decorativa (degradado radial, sin filtros).
-            Positioned(
-              right: -40,
-              top: -50,
-              child: Container(
-                width: 160,
-                height: 160,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: <Color>[
-                      eco.logoC.withValues(alpha: 0.35),
-                      eco.logoC.withValues(alpha: 0),
-                    ],
-                  ),
-                ),
-              ),
-            ),
             Padding(
               padding: const EdgeInsets.all(20),
               child: Row(

@@ -28,15 +28,20 @@ void main() {
       test('tema ${tema.key}', () {
         final s = tema.value.colorScheme;
         final eco = tema.value.extension<EcoColors>()!;
+        // Tarjetas y banners son translúcidos (0.9): se mide contra el peor
+        // caso, el extremo del degradado que deja menos contraste.
+        Color sobreFondo(Color c) => Color.alphaBlend(
+          c.withValues(alpha: AppTheme.opacidadTarjeta),
+          eco.fondoInferior,
+        );
+        final tarjeta = sobreFondo(s.surfaceContainerLow);
+        final hero = sobreFondo(eco.hero);
         // (texto, fondo) que se usan realmente en las pantallas.
         final pares = <String, (Color, Color)>{
           'onSurface/surface': (s.onSurface, s.surface),
-          'onSurface/tarjeta': (s.onSurface, s.surfaceContainerLow),
+          'onSurface/tarjeta': (s.onSurface, tarjeta),
           'onSurface/campo': (s.onSurface, s.surfaceContainerHighest),
-          'onSurfaceVariant/tarjeta': (
-            s.onSurfaceVariant,
-            s.surfaceContainerLow,
-          ),
+          'onSurfaceVariant/tarjeta': (s.onSurfaceVariant, tarjeta),
           'onSurface/fondo arriba': (s.onSurface, eco.fondoSuperior),
           'onSurface/fondo abajo': (s.onSurface, eco.fondoInferior),
           'onSurfaceVariant/fondo abajo': (
@@ -44,7 +49,7 @@ void main() {
             eco.fondoInferior,
           ),
           'primary/fondo abajo': (s.primary, eco.fondoInferior),
-          'primary/tarjeta': (s.primary, s.surfaceContainerLow),
+          'primary/tarjeta': (s.primary, tarjeta),
           'onPrimary/primary': (s.onPrimary, s.primary),
           'onPrimaryContainer/primaryContainer': (
             s.onPrimaryContainer,
@@ -56,12 +61,10 @@ void main() {
           ),
           'onSurface/barra de navegación': (s.onSurface, s.surfaceContainer),
           'onError/error': (s.onError, s.error),
-          'error/tarjeta': (s.error, s.surfaceContainerLow),
+          'error/tarjeta': (s.error, tarjeta),
           'error/fondo abajo': (s.error, eco.fondoInferior),
-          'onHero/heroInicio': (eco.onHero, eco.heroInicio),
-          'onHero/heroFin': (eco.onHero, eco.heroFin),
-          'onHeroSuave/heroInicio': (eco.onHeroSuave, eco.heroInicio),
-          'onHeroSuave/heroFin': (eco.onHeroSuave, eco.heroFin),
+          'onHero/hero': (eco.onHero, hero),
+          'onHeroSuave/hero': (eco.onHeroSuave, hero),
           'onExito/exitoContenedor': (
             eco.onExitoContenedor,
             eco.exitoContenedor,
@@ -70,7 +73,7 @@ void main() {
             eco.onPendienteContenedor,
             eco.pendienteContenedor,
           ),
-          'exito/tarjeta': (eco.exito, s.surfaceContainerLow),
+          'exito/tarjeta': (eco.exito, tarjeta),
         };
         for (final par in pares.entries) {
           expect(
@@ -83,10 +86,18 @@ void main() {
     }
   });
 
-  test('el modo claro no usa blanco puro en el fondo', () {
-    final eco = AppTheme.lightTheme.extension<EcoColors>()!;
-    expect(eco.fondoSuperior, isNot(const Color(0xFFFFFFFF)));
-    expect(eco.fondoSuperior, isNot(eco.fondoInferior));
+  test('el degradado de fondo es visible en ambos modos', () {
+    for (final tema in <ThemeData>[AppTheme.lightTheme, AppTheme.darkTheme]) {
+      final eco = tema.extension<EcoColors>()!;
+      expect(eco.fondoSuperior, isNot(eco.fondoInferior));
+    }
+    // En oscuro la diferencia debe notarse, sin dejar de ser un fondo oscuro.
+    final oscuro = AppTheme.darkTheme.extension<EcoColors>()!;
+    expect(
+      _contraste(oscuro.fondoSuperior, oscuro.fondoInferior),
+      greaterThan(1.3),
+    );
+    expect(oscuro.fondoInferior.computeLuminance(), lessThan(0.1));
   });
 
   group('modo de tema', () {

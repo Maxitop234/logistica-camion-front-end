@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Colores propios de EcoRuta que no existen en [ColorScheme]: degradados de
-/// fondo, banners, sombras, estados de las paradas y colores del logo.
+/// Colores propios de EcoRuta que no existen en [ColorScheme]: degradado y
+/// paisaje del fondo, banners, sombras, estados de las paradas y colores del
+/// logo.
 ///
 /// Es una [ThemeExtension]: cada tema (claro u oscuro) lleva su propia
 /// instancia y las pantallas la leen con `context.eco`. Así ninguna pantalla
@@ -11,8 +12,11 @@ class EcoColors extends ThemeExtension<EcoColors> {
   const EcoColors({
     required this.fondoSuperior,
     required this.fondoInferior,
-    required this.heroInicio,
-    required this.heroFin,
+    required this.paisajeLejano,
+    required this.paisajeMedio,
+    required this.paisajeCercano,
+    required this.paisajeCamino,
+    required this.hero,
     required this.onHero,
     required this.onHeroSuave,
     required this.sombra,
@@ -22,45 +26,59 @@ class EcoColors extends ThemeExtension<EcoColors> {
     required this.pendiente,
     required this.pendienteContenedor,
     required this.onPendienteContenedor,
-    required this.logoA,
-    required this.logoB,
-    required this.logoC,
+    required this.logoClaro,
+    required this.logoOscuro,
   });
 
   /// Degradado de fondo de toda la app (de arriba hacia abajo).
   final Color fondoSuperior;
   final Color fondoInferior;
 
-  /// Degradado de los banners de cabecera y color de su texto.
-  final Color heroInicio;
-  final Color heroFin;
+  /// Capas de la ilustración de fondo (Araucanía): volcán y cerros lejanos.
+  final Color paisajeLejano;
+
+  /// Cerros intermedios.
+  final Color paisajeMedio;
+
+  /// Cerros cercanos y araucarias.
+  final Color paisajeCercano;
+
+  /// Camino curvo que representa las rutas.
+  final Color paisajeCamino;
+
+  /// Color sólido de los banners de cabecera y de su texto.
+  final Color hero;
   final Color onHero;
   final Color onHeroSuave;
 
   /// Color base de las sombras suaves de las tarjetas.
   final Color sombra;
 
-  /// Estado "recolectado / correcto" (color de ícono y par contenedor/texto).
+  /// Estado "recolectado / correcto" (ícono y par contenedor/texto).
   final Color exito;
   final Color exitoContenedor;
   final Color onExitoContenedor;
 
-  /// Estado "pendiente" (color de ícono y par contenedor/texto).
+  /// Estado "pendiente" (ícono y par contenedor/texto).
   final Color pendiente;
   final Color pendienteContenedor;
   final Color onPendienteContenedor;
 
-  /// Los tres verdes de las flechas del símbolo de reciclaje.
-  final Color logoA;
-  final Color logoB;
-  final Color logoC;
+  /// Verde claro del símbolo de reciclaje (cuerpo y punta).
+  final Color logoClaro;
 
-  /// Paleta del modo claro: degradado verde muy suave (nunca blanco puro).
+  /// Verde oscuro del símbolo (cola de cada flecha).
+  final Color logoOscuro;
+
+  /// Paleta del modo claro: verde muy suave que pasa a verde pastel hacia abajo.
   static const EcoColors claro = EcoColors(
     fondoSuperior: Color(0xFFEDF8EF),
     fondoInferior: Color(0xFFD4EBD9),
-    heroInicio: Color(0xFFBFE6CB),
-    heroFin: Color(0xFFD9F0D0),
+    paisajeLejano: Color(0xFFE3F2E8),
+    paisajeMedio: Color(0xFFDAEDE0),
+    paisajeCercano: Color(0xFFCFE8D6),
+    paisajeCamino: Color(0xFFE6F4EA),
+    hero: Color(0xFFC9E8D2),
     onHero: Color(0xFF12331F),
     onHeroSuave: Color(0xFF2E4B39),
     sombra: Color(0xFF1F4D33),
@@ -70,17 +88,19 @@ class EcoColors extends ThemeExtension<EcoColors> {
     pendiente: Color(0xFF8A5A00),
     pendienteContenedor: Color(0xFFFBEBC2),
     onPendienteContenedor: Color(0xFF4A3500),
-    logoA: Color(0xFF2A7F52),
-    logoB: Color(0xFF3F9E68),
-    logoC: Color(0xFF5DB47F),
+    logoClaro: Color(0xFF96C232),
+    logoOscuro: Color(0xFF7FAC30),
   );
 
-  /// Paleta del modo oscuro: verdes profundos con acentos pastel.
+  /// Paleta del modo oscuro: de verde muy oscuro a verde oscuro, sin brillos.
   static const EcoColors oscuro = EcoColors(
-    fondoSuperior: Color(0xFF12281D),
-    fondoInferior: Color(0xFF0A1711),
-    heroInicio: Color(0xFF2A6445),
-    heroFin: Color(0xFF235439),
+    fondoSuperior: Color(0xFF081510),
+    fondoInferior: Color(0xFF1F4A34),
+    paisajeLejano: Color(0xFF1B3F2D),
+    paisajeMedio: Color(0xFF21503A),
+    paisajeCercano: Color(0xFF285C43),
+    paisajeCamino: Color(0xFF336B50),
+    hero: Color(0xFF265B40),
     onHero: Color(0xFFEAF7EE),
     onHeroSuave: Color(0xFFD4EADB),
     sombra: Color(0xFF000000),
@@ -90,17 +110,19 @@ class EcoColors extends ThemeExtension<EcoColors> {
     pendiente: Color(0xFFF0D27A),
     pendienteContenedor: Color(0xFF5A4412),
     onPendienteContenedor: Color(0xFFFBEBC2),
-    logoA: Color(0xFF6FCF97),
-    logoB: Color(0xFF8FDDAE),
-    logoC: Color(0xFFB2EAC6),
+    logoClaro: Color(0xFF96C232),
+    logoOscuro: Color(0xFF7FAC30),
   );
 
   @override
   EcoColors copyWith({
     Color? fondoSuperior,
     Color? fondoInferior,
-    Color? heroInicio,
-    Color? heroFin,
+    Color? paisajeLejano,
+    Color? paisajeMedio,
+    Color? paisajeCercano,
+    Color? paisajeCamino,
+    Color? hero,
     Color? onHero,
     Color? onHeroSuave,
     Color? sombra,
@@ -110,15 +132,17 @@ class EcoColors extends ThemeExtension<EcoColors> {
     Color? pendiente,
     Color? pendienteContenedor,
     Color? onPendienteContenedor,
-    Color? logoA,
-    Color? logoB,
-    Color? logoC,
+    Color? logoClaro,
+    Color? logoOscuro,
   }) {
     return EcoColors(
       fondoSuperior: fondoSuperior ?? this.fondoSuperior,
       fondoInferior: fondoInferior ?? this.fondoInferior,
-      heroInicio: heroInicio ?? this.heroInicio,
-      heroFin: heroFin ?? this.heroFin,
+      paisajeLejano: paisajeLejano ?? this.paisajeLejano,
+      paisajeMedio: paisajeMedio ?? this.paisajeMedio,
+      paisajeCercano: paisajeCercano ?? this.paisajeCercano,
+      paisajeCamino: paisajeCamino ?? this.paisajeCamino,
+      hero: hero ?? this.hero,
       onHero: onHero ?? this.onHero,
       onHeroSuave: onHeroSuave ?? this.onHeroSuave,
       sombra: sombra ?? this.sombra,
@@ -129,9 +153,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
       pendienteContenedor: pendienteContenedor ?? this.pendienteContenedor,
       onPendienteContenedor:
           onPendienteContenedor ?? this.onPendienteContenedor,
-      logoA: logoA ?? this.logoA,
-      logoB: logoB ?? this.logoB,
-      logoC: logoC ?? this.logoC,
+      logoClaro: logoClaro ?? this.logoClaro,
+      logoOscuro: logoOscuro ?? this.logoOscuro,
     );
   }
 
@@ -145,8 +168,11 @@ class EcoColors extends ThemeExtension<EcoColors> {
     return EcoColors(
       fondoSuperior: mezcla(fondoSuperior, other.fondoSuperior),
       fondoInferior: mezcla(fondoInferior, other.fondoInferior),
-      heroInicio: mezcla(heroInicio, other.heroInicio),
-      heroFin: mezcla(heroFin, other.heroFin),
+      paisajeLejano: mezcla(paisajeLejano, other.paisajeLejano),
+      paisajeMedio: mezcla(paisajeMedio, other.paisajeMedio),
+      paisajeCercano: mezcla(paisajeCercano, other.paisajeCercano),
+      paisajeCamino: mezcla(paisajeCamino, other.paisajeCamino),
+      hero: mezcla(hero, other.hero),
       onHero: mezcla(onHero, other.onHero),
       onHeroSuave: mezcla(onHeroSuave, other.onHeroSuave),
       sombra: mezcla(sombra, other.sombra),
@@ -162,9 +188,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
         onPendienteContenedor,
         other.onPendienteContenedor,
       ),
-      logoA: mezcla(logoA, other.logoA),
-      logoB: mezcla(logoB, other.logoB),
-      logoC: mezcla(logoC, other.logoC),
+      logoClaro: mezcla(logoClaro, other.logoClaro),
+      logoOscuro: mezcla(logoOscuro, other.logoOscuro),
     );
   }
 }

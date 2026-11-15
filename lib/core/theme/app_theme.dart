@@ -69,12 +69,12 @@ class AppTheme {
       onError: Color(0xFF601410),
       errorContainer: Color(0xFF8C1D18),
       onErrorContainer: Color(0xFFF9DEDC),
-      surface: Color(0xFF10231A),
+      surface: Color(0xFF0F2218),
       onSurface: Color(0xFFE3F2E7),
       onSurfaceVariant: Color(0xFFB4CBBB),
-      surfaceContainerLowest: Color(0xFF0C1B14),
-      surfaceContainerLow: Color(0xFF173025),
-      surfaceContainer: Color(0xFF1B372B),
+      surfaceContainerLowest: Color(0xFF0A1A12),
+      surfaceContainerLow: Color(0xFF142B20),
+      surfaceContainer: Color(0xFF183326),
       surfaceContainerHigh: Color(0xFF214035),
       surfaceContainerHighest: Color(0xFF29493D),
       outline: Color(0xFF7F9C89),
@@ -86,6 +86,9 @@ class AppTheme {
     ),
     EcoColors.oscuro,
   );
+
+  /// Opacidad de las tarjetas (0.9): se ve levemente el fondo detrás.
+  static const double opacidadTarjeta = 0.9;
 
   /// Radio de las tarjetas y paneles grandes.
   static const double radioTarjeta = 24;
@@ -130,7 +133,8 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: scheme.surfaceContainerLow,
+        // Sólida (sin degradado) y apenas translúcida: deja ver el fondo.
+        color: scheme.surfaceContainerLow.withValues(alpha: opacidadTarjeta),
         surfaceTintColor: Colors.transparent,
         shadowColor: eco.sombra.withValues(alpha: esClaro ? 0.28 : 0.6),
         elevation: 3,
