@@ -6,6 +6,7 @@ import '../../auth/application/auth_notifier.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/ruta_activa_notifier.dart';
 import 'mi_ruta_section.dart';
+import 'perfil_chofer.dart';
 import 'recoleccion_section.dart';
 
 /// Vista base (Shell) para el rol `chofer`.
@@ -31,6 +32,8 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
     );
     return ResponsiveShellScaffold(
       title: 'App Chofer en Terreno · EcoRuta Temuco',
+      // En celular la cabecera también lleva el avatar del perfil.
+      compactTitle: 'App Chofer · EcoRuta',
       subtitle: patente == null
           ? 'Operación offline-first'
           : 'Camión asignado: $patente · Operación offline-first',
@@ -48,6 +51,7 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
       ],
       selectedIndex: _selectedIndex,
       onDestinationSelected: (int i) => setState(() => _selectedIndex = i),
+      perfil: (bool isWide) => PerfilChoferHeader(isWide: isWide),
       actions: <Widget>[
         const SettingsButton(),
         IconButton(

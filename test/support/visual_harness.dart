@@ -101,6 +101,8 @@ Future<void> pumpVisual(
         'auth_token': '1|abc',
         'auth_role': role,
         'auth_email': '$role@ecoruta.test',
+        // Nombre largo a propósito: la cabecera no debe cortarlo.
+        'auth_nombre': 'Pedro Ejemplo Soto Muñoz de la Fuente',
       },
       ...prefs,
     },

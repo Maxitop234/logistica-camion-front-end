@@ -47,6 +47,8 @@ class ResponsiveShellScaffold extends ConsumerWidget {
     required this.onDestinationSelected,
     required this.body,
     this.actions = const <Widget>[],
+    this.perfil,
+    this.compactTitle,
     this.contentMinSize = contentMinLogicalSize,
   });
 
@@ -60,6 +62,13 @@ class ResponsiveShellScaffold extends ConsumerWidget {
   /// sección para que el fundido se dispare.
   final Widget body;
   final List<Widget> actions;
+
+  /// Título más corto para celular (si no se da, se usa [title]).
+  final String? compactTitle;
+
+  /// Sección opcional de perfil a la izquierda de [actions] (p. ej. el
+  /// nombre del usuario). Recibe si el diseño es ancho para adaptarse.
+  final Widget Function(bool isWide)? perfil;
 
   /// Tamaño lógico mínimo que necesita el contenido; limita cuánto se puede
   /// agrandar con el zoom. Una vista con contenido más ancho lo sube.
@@ -93,7 +102,7 @@ class ResponsiveShellScaffold extends ConsumerWidget {
                       // En celular el título puede ocupar dos líneas y no se
                       // muestra el subtítulo, para que nada quede cortado.
                       Text(
-                        title,
+                        isWide ? title : (compactTitle ?? title),
                         // AppBar limita el título a 1 línea por defecto.
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -114,6 +123,10 @@ class ResponsiveShellScaffold extends ConsumerWidget {
             ),
             // En pantallas anchas los íconos de la cabecera son más grandes.
             actions: <Widget>[
+              if (perfil != null) ...<Widget>[
+                perfil!(isWide),
+                SizedBox(width: isWide ? 12 : 4),
+              ],
               ...actions.map(
                 (Widget a) => isWide
                     ? IconButtonTheme(
