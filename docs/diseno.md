@@ -44,6 +44,11 @@ El contraste de los textos sobre tarjetas se mide contra el extremo más desfavo
 - `EcoFadeSwitcher`: fundido corto al cambiar de sección; se desactiva con "reducir movimiento".
 - `EcoLogo`: símbolo de reciclaje de tres flechas dibujado con `CustomPainter` (vectorial).
 - `ErrorRetry`: mensaje de error con botón de reintento.
+- `EcoSchematicMap` (`eco_schematic_map.dart`): mapa esquemático dibujado con `CustomPainter` (calles, río Cautín,
+  polilínea de la ruta) y marcadores con tooltip. No usa teselas ni API key; representa lo que mostrará
+  `google_maps_flutter` cuando se configure la key.
+- `EstadoLlenadoBadge` y `LeyendaLlenado`: insignia y leyenda de los estados de llenado. Los colores salen de
+  `coloresLlenado`: vacío = éxito, bajo = secundario, medio = terciario, alto = pendiente, lleno = error.
 
 ## Cambio de tema
 
@@ -74,6 +79,17 @@ ni imágenes.
 
 Secciones del administrador: Mapa, Rutas, KPI, Camiones, Choferes. Secciones del chofer: Mi ruta, Recolección.
 Configuración y Cerrar sesión están como íconos en la cabecera.
+
+## Datos simulados (GPS e IoT)
+
+Lo que depende de dispositivos todavía es solo visual: `LocationBroadcasterNotifier` (posición del chofer cada 13 s
+mientras la ruta está en curso) y `FleetMapPollingNotifier` (camiones y sensores del mapa del administrador cada
+12 s) generan datos de ejemplo. La ruta del chofer, su caché en Drift y la cola offline de recolecciones sí usan la
+API (`/chofer/ruta-activa`, `/rutas/{id}/iniciar|sincronizar-lote|finalizar`).
+
+Rutas (`/rutas`, `/rutas/generar`) y KPI (`/kpis/dashboard`, `/kpis/alertas`, `/kpis/exportar`) llaman a la API y, si
+responde 404 (endpoint aún no implementado), usan datos de ejemplo. La pantalla no lo avisa: el origen queda solo en
+`ConOrigen.esEjemplo`.
 
 ## Tamaño base y legibilidad
 
