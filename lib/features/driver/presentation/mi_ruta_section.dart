@@ -1,0 +1,466 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/api_client.dart';
+import '../../../core/format/formatos.dart';
+import '../../../core/theme/eco_colors.dart';
+import '../../../core/widgets/eco_card.dart';
+import '../../../core/widgets/eco_schematic_map.dart';
+import '../../../core/widgets/error_retry.dart';
+import '../../../core/zoom/eco_overlays.dart';
+import '../../../core/zoom/eco_scale.dart';
+import '../../rutas/domain/estado_llenado.dart';
+import '../../rutas/domain/polyline.dart';
+import '../../rutas/domain/ruta_activa.dart';
+import '../application/location_broadcaster_notifier.dart';
+import '../application/ruta_activa_notifier.dart';
+import 'parada_widgets.dart';
+
+/// Sección "Mi ruta": resumen de la ruta del día, siguiente parada, mapa
+/// esquemático y estado de la transmisión GPS.
+class MiRutaSection extends ConsumerWidget {
+  const MiRutaSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final jornada = ref.watch(rutaActivaProvider);
+    return jornada.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.all(40),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (Object e, StackTrace _) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: ErrorRetry(
+          message: e is ApiException ? e.message : 'No se pudo cargar la ruta.',
+          onRetry: () => ref.invalidate(rutaActivaProvider),
+        ),
+      ),
+      data: (JornadaChofer j) {
+        final ruta = j.ruta;
+        if (ruta == null) {
+          return const SinRutaAsignada();
+        }
+        final siguiente = ruta.siguienteParada;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (j.desdeCache) ...<Widget>[
+              const AvisoSinConexion(),
+              const SizedBox(height: 12),
+            ],
+            EcoHeroBanner(
+              icon: Icons.route_rounded,
+              title: 'Ruta del ${fechaCorta(ruta.fechaProgramada)}',
+              subtitle:
+                  'Estado: ${ruta.estado.etiqueta}. Solo incluye contenedores '
+                  'con llenado Alto y Lleno.',
+            ),
+            const SizedBox(height: 16),
+            _ResumenRutaCard(ruta: ruta),
+            if (siguiente != null &&
+                ruta.estado != EstadoRuta.completada) ...<Widget>[
+              const SizedBox(height: 16),
+              _SiguienteParadaCard(
+                parada: siguiente,
+                puedeRegistrar: ruta.estado == EstadoRuta.enCurso,
+              ),
+            ],
+            const SizedBox(height: 16),
+            _MapaRutaCard(ruta: ruta),
+            const SizedBox(height: 16),
+            const _TransmisionGpsCard(),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Estado vacío: el chofer no tiene ruta asignada hoy.
+class SinRutaAsignada extends ConsumerWidget {
+  const SinRutaAsignada({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        const EcoHeroBanner(
+          icon: Icons.event_available_rounded,
+          title: 'Sin ruta asignada para hoy',
+          subtitle:
+              'Cuando el administrador despache tu ruta aparecerá aquí con sus '
+              'paradas ordenadas.',
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => ref.invalidate(rutaActivaProvider),
+          icon: const Icon(Icons.refresh_rounded),
+          label: const Text('Buscar ruta'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Aviso de que se está mostrando la copia local de la ruta.
+class AvisoSinConexion extends ConsumerWidget {
+  const AvisoSinConexion({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final eco = context.eco;
+    return Card(
+      color: eco.pendienteContenedor,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 12, 8, 12),
+        child: Row(
+          children: <Widget>[
+            Icon(Icons.cloud_off_rounded, color: eco.onPendienteContenedor),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                'Sin conexión: se muestra la ruta guardada en el teléfono.',
+                style: TextStyle(
+                  color: eco.onPendienteContenedor,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Reintentar conexión',
+              color: eco.onPendienteContenedor,
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: () => ref.invalidate(rutaActivaProvider),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ResumenRutaCard extends ConsumerWidget {
+  const _ResumenRutaCard({required this.ruta});
+
+  final RutaActiva ruta;
+
+  Future<void> _ejecutar(
+    BuildContext context,
+    Future<void> Function() accion,
+    String exito,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    try {
+      await accion();
+      showEcoSnackBar(messenger, exito, zoom: zoom);
+    } on ApiException catch (e) {
+      showEcoSnackBar(messenger, e.message, zoom: zoom);
+    }
+  }
+
+  Future<void> _finalizar(BuildContext context, WidgetRef ref) async {
+    final pendientes = ruta.paradas.length - ruta.recolectadas;
+    final ok = await showEcoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Finalizar ruta'),
+        content: Text(
+          pendientes == 0
+              ? '¿Finalizar la ruta? Todas las paradas están recolectadas.'
+              : '¿Finalizar la ruta con $pendientes parada(s) sin recolectar?',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Finalizar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) {
+      await _ejecutar(
+        context,
+        ref.read(rutaActivaProvider.notifier).finalizar,
+        'Ruta finalizada. El camión vuelve a quedar disponible.',
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final total = ruta.paradas.length;
+    final progreso = total == 0 ? 0.0 : ruta.recolectadas / total;
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Avance: ${ruta.recolectadas} de $total paradas',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progreso,
+              minHeight: 10,
+              backgroundColor: scheme.surfaceContainerHighest,
+              semanticsLabel: 'Avance de la ruta',
+            ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: <Widget>[
+              if (ruta.camionPatente != null)
+                EcoInfoChip(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Camión ${ruta.camionPatente}',
+                ),
+              if (ruta.distanciaKm != null)
+                EcoInfoChip(
+                  icon: Icons.straighten_rounded,
+                  label: '${ruta.distanciaKm!.toStringAsFixed(1)} km',
+                ),
+              if (ruta.duracionMin != null)
+                EcoInfoChip(
+                  icon: Icons.schedule_rounded,
+                  label: '${ruta.duracionMin} min estimados',
+                ),
+              if (ruta.totalPuntosEvaluados > 0)
+                EcoInfoChip(
+                  icon: Icons.savings_outlined,
+                  label:
+                      '${ruta.puntosExcluidos} de ${ruta.totalPuntosEvaluados} '
+                      'puntos excluidos (${ruta.porcentajeExcluidos.toStringAsFixed(0)} %)',
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          switch (ruta.estado) {
+            EstadoRuta.planificada => FilledButton.icon(
+              onPressed: () => _ejecutar(
+                context,
+                ref.read(rutaActivaProvider.notifier).iniciar,
+                'Ruta iniciada. ¡Buen viaje!',
+              ),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Iniciar ruta'),
+            ),
+            EstadoRuta.enCurso => OutlinedButton.icon(
+              onPressed: () => _finalizar(context, ref),
+              icon: const Icon(Icons.flag_rounded),
+              label: const Text('Finalizar ruta'),
+            ),
+            EstadoRuta.completada => const EcoStatusBadge(
+              label: 'Ruta completada',
+              ok: true,
+            ),
+            EstadoRuta.cancelada => const EcoStatusBadge(
+              label: 'Ruta cancelada',
+              ok: false,
+            ),
+          },
+        ],
+      ),
+    );
+  }
+}
+
+class _SiguienteParadaCard extends StatelessWidget {
+  const _SiguienteParadaCard({
+    required this.parada,
+    required this.puedeRegistrar,
+  });
+
+  final Parada parada;
+  final bool puedeRegistrar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'Siguiente parada',
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        ParadaCard(parada: parada, puedeRegistrar: puedeRegistrar),
+        if (!puedeRegistrar) ...<Widget>[
+          const SizedBox(height: 6),
+          Text(
+            'Inicia la ruta para registrar recolecciones.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Mapa de la ruta con la polilínea planificada, las paradas numeradas y la
+/// posición (simulada) del camión.
+class _MapaRutaCard extends ConsumerWidget {
+  const _MapaRutaCard({required this.ruta});
+
+  final RutaActiva ruta;
+
+  List<GeoPunto> _trazado() {
+    final codificada = ruta.encodedPolyline;
+    if (codificada != null && codificada.isNotEmpty) {
+      try {
+        final puntos = decodePolyline(codificada);
+        if (puntos.length >= 2) {
+          return puntos;
+        }
+      } on FormatException {
+        // Polilínea inválida: se usan las paradas en orden.
+      }
+    }
+    return <GeoPunto>[for (final Parada p in ruta.paradas) p.ubicacion];
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final gps = ref.watch(locationBroadcasterProvider);
+    final siguiente = ruta.siguienteParada;
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Mapa de la ruta',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Vista esquemática. El mapa de Google Maps se mostrará al '
+            'configurar la API key.',
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          EcoSchematicMap(
+            semanticLabel: 'Mapa de la ruta con ${ruta.paradas.length} paradas',
+            trazado: _trazado(),
+            marcadores: <MapaMarcador>[
+              for (final Parada p in ruta.paradas)
+                _marcadorParada(context, p, p.id == siguiente?.id),
+              if (gps != null)
+                MapaMarcador(
+                  posicion: gps.posicion,
+                  descripcion: 'Camión ${ruta.camionPatente ?? ''}'.trim(),
+                  fondo: scheme.primary,
+                  texto: scheme.onPrimary,
+                  borde: scheme.onPrimary,
+                  icono: Icons.local_shipping_rounded,
+                  destacado: true,
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const LeyendaLlenado(),
+        ],
+      ),
+    );
+  }
+
+  MapaMarcador _marcadorParada(BuildContext context, Parada p, bool destacada) {
+    final estado = p.recolectada ? EstadoLlenado.vacio : p.estadoLlenadoInicial;
+    final c = coloresLlenado(context, estado);
+    return MapaMarcador(
+      posicion: p.ubicacion,
+      descripcion: 'Parada ${p.orden}: ${p.nombre} (${estadoParadaTexto(p)})',
+      fondo: c.fondo,
+      texto: c.texto,
+      borde: c.borde,
+      etiqueta: '${p.orden}',
+      destacado: destacada,
+    );
+  }
+}
+
+/// Estado de la transmisión GPS (simulada en esta etapa).
+class _TransmisionGpsCard extends ConsumerWidget {
+  const _TransmisionGpsCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final gps = ref.watch(locationBroadcasterProvider);
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                gps == null
+                    ? Icons.gps_off_rounded
+                    : Icons.satellite_alt_rounded,
+                color: scheme.primary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  gps == null
+                      ? 'GPS en espera'
+                      : 'Transmisión GPS activa (cada ${intervaloGps.inSeconds} s)',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          if (gps == null) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              'La posición del camión se envía solo mientras la ruta está en curso.',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+          ],
+          if (gps != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: <Widget>[
+                EcoInfoChip(
+                  icon: Icons.my_location_rounded,
+                  label: coordenada(
+                    gps.posicion.latitud,
+                    gps.posicion.longitud,
+                  ),
+                ),
+                EcoInfoChip(
+                  icon: Icons.speed_rounded,
+                  label: '${gps.velocidadKmh.toStringAsFixed(0)} km/h',
+                ),
+                EcoInfoChip(
+                  icon: Icons.schedule_send_rounded,
+                  label:
+                      'Último envío ${horaLarga(gps.ultimoEnvio)} · ${gps.envios} envíos',
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

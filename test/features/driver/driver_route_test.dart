@@ -1,0 +1,237 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:logistica_camion_front_end/core/database/app_database.dart';
+
+import '../../support/admin_harness.dart';
+import '../../support/pump_app.dart';
+import '../../support/ruta_fixture.dart';
+
+/// Backend simulado del chofer. Con [sinRed] cada petición falla como si el
+/// teléfono no tuviera señal.
+class _Backend {
+  _Backend({this.estado = 'planificada'});
+
+  String estado;
+  bool sinRed = false;
+  final RequestLog log = RequestLog();
+
+  http.Client get client => MockClient((http.Request r) async {
+    final ruta = r.url.path.replaceFirst('/api/v1', '');
+    if (sinRed) {
+      throw http.ClientException('Network is unreachable');
+    }
+    log.lines.add('${r.method} $ruta');
+    if (r.body.isNotEmpty) {
+      log.bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
+    }
+    if (ruta == '/chofer/ruta-activa') {
+      return jsonResponse(rutaActivaJson(estado: estado));
+    }
+    if (ruta.endsWith('/iniciar')) {
+      estado = 'en_curso';
+    }
+    return jsonResponse(<String, Object?>{'message': 'ok'});
+  });
+}
+
+Future<void> _pumpChofer(
+  WidgetTester tester,
+  _Backend backend, {
+  AppDatabase? database,
+}) {
+  return pumpApp(
+    tester,
+    client: backend.client,
+    database: database,
+    prefs: <String, Object>{
+      'auth_token': '1|abc',
+      'auth_role': 'chofer',
+      'auth_email': 'chofer@ecoruta.test',
+    },
+  );
+}
+
+Future<void> _irA(WidgetTester tester, String seccion) async {
+  await tester.tap(
+    find.descendant(
+      of: find.byType(NavigationRail),
+      matching: find.text(seccion),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> _marcarPrimera(WidgetTester tester, {String obs = ''}) async {
+  await tester.tap(find.widgetWithText(FilledButton, 'Recolectado').first);
+  await tester.pumpAndSettle();
+  if (obs.isNotEmpty) {
+    await tester.enterText(find.byType(TextField), obs);
+  }
+  await tester.tap(find.widgetWithText(FilledButton, 'Confirmar'));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('muestra la ruta del día y su siguiente parada', (tester) async {
+    await _pumpChofer(tester, _Backend());
+
+    expect(find.text('Ruta del 18-11-2026'), findsOneWidget);
+    expect(find.text('Avance: 0 de 3 paradas'), findsOneWidget);
+    expect(find.text('Siguiente parada'), findsOneWidget);
+    expect(find.text('1. Condominio Los Pablos'), findsOneWidget);
+    expect(find.text('9 de 12 puntos excluidos (75 %)'), findsOneWidget);
+    expect(find.textContaining('Camión asignado: KJTR-21'), findsOneWidget);
+    // Sin iniciar no se puede registrar ni hay transmisión GPS.
+    expect(find.widgetWithText(FilledButton, 'Recolectado'), findsNothing);
+    expect(find.text('GPS en espera'), findsOneWidget);
+  });
+
+  testWidgets('sin ruta asignada muestra el estado vacío', (tester) async {
+    await pumpApp(
+      tester,
+      client: MockClient(
+        (_) async => jsonResponse(<String, Object?>{'data': null}),
+      ),
+      prefs: <String, Object>{
+        'auth_token': '1|abc',
+        'auth_role': 'chofer',
+        'auth_email': 'chofer@ecoruta.test',
+      },
+    );
+    expect(find.text('Sin ruta asignada para hoy'), findsOneWidget);
+  });
+
+  testWidgets('iniciar la ruta activa el registro y la transmisión GPS', (
+    tester,
+  ) async {
+    final backend = _Backend();
+    await _pumpChofer(tester, backend);
+
+    await tester.tap(find.text('Iniciar ruta'));
+    await tester.pumpAndSettle();
+
+    expect(backend.log.lines, contains('POST /rutas/7/iniciar'));
+    expect(find.text('Finalizar ruta'), findsOneWidget);
+    expect(find.textContaining('Transmisión GPS activa'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Recolectado'), findsOneWidget);
+  });
+
+  testWidgets('registrar una recolección la envía en un lote idempotente', (
+    tester,
+  ) async {
+    final backend = _Backend(estado: 'en_curso');
+    await _pumpChofer(tester, backend);
+
+    await _marcarPrimera(tester, obs: 'Tapa rota');
+
+    expect(backend.log.lines, contains('POST /rutas/7/sincronizar-lote'));
+    final lote =
+        (backend.log.bodies.single['recolecciones'] as List<dynamic>).single
+            as Map<String, dynamic>;
+    expect(lote['punto_id'], 11);
+    expect(lote['observaciones'], 'Tapa rota');
+    expect(
+      RegExp(
+        r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+      ).hasMatch(lote['sync_uuid'] as String),
+      isTrue,
+      reason: 'sync_uuid debe ser un UUID v4',
+    );
+    expect(find.text('Avance: 1 de 3 paradas'), findsOneWidget);
+    // La siguiente parada pasa a ser la 2.
+    expect(
+      find.text('2. Contenedor Feria Pinto · Sector Centro de Temuco'),
+      findsOneWidget,
+    );
+
+    await _irA(tester, 'Recolección');
+    expect(find.text('Todo sincronizado'), findsOneWidget);
+    expect(find.textContaining('sincronizada'), findsOneWidget);
+  });
+
+  testWidgets('sin señal la recolección queda en la cola y se envía después', (
+    tester,
+  ) async {
+    final backend = _Backend(estado: 'en_curso');
+    await _pumpChofer(tester, backend);
+    await _irA(tester, 'Recolección');
+
+    backend.sinRed = true;
+    await _marcarPrimera(tester);
+
+    // La interfaz se actualiza aunque no haya red.
+    expect(find.text('1 recolección(es) por sincronizar'), findsOneWidget);
+    expect(find.textContaining('por sincronizar ·'), findsNothing);
+    expect(find.textContaining('· por sincronizar'), findsOneWidget);
+    expect(
+      find.text('Sin conexión. Se reintentará automáticamente.'),
+      findsOneWidget,
+    );
+
+    backend.sinRed = false;
+    await tester.tap(find.text('Sincronizar ahora'));
+    await tester.pumpAndSettle();
+
+    expect(backend.log.lines, contains('POST /rutas/7/sincronizar-lote'));
+    expect(find.text('Todo sincronizado'), findsOneWidget);
+    expect(find.textContaining('· sincronizada'), findsOneWidget);
+  });
+
+  testWidgets('sin señal al abrir usa la ruta guardada y conserva la cola', (
+    tester,
+  ) async {
+    final db = memoryDatabase();
+    addTearDown(db.close);
+    final backend = _Backend(estado: 'en_curso');
+    await _pumpChofer(tester, backend, database: db);
+    backend.sinRed = true;
+    await _marcarPrimera(tester);
+
+    // Se cierra la app y se vuelve a abrir sin señal.
+    await tester.pumpWidget(const SizedBox());
+    await _pumpChofer(tester, backend, database: db);
+
+    expect(
+      find.text('Sin conexión: se muestra la ruta guardada en el teléfono.'),
+      findsOneWidget,
+    );
+    expect(find.text('Avance: 1 de 3 paradas'), findsOneWidget);
+    expect((await db.recoleccionesPendientes()).single.puntoId, 11);
+  });
+
+  testWidgets('no finaliza la ruta si quedan recolecciones sin enviar', (
+    tester,
+  ) async {
+    final backend = _Backend(estado: 'en_curso');
+    await _pumpChofer(tester, backend);
+    backend.sinRed = true;
+    await _marcarPrimera(tester);
+    // Deja que se cierre el aviso de la recolección (los avisos se encolan).
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Finalizar ruta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Finalizar'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Quedan recolecciones sin sincronizar'),
+      findsOneWidget,
+    );
+    expect(backend.log.lines, isNot(contains('POST /rutas/7/finalizar')));
+
+    backend.sinRed = false;
+    await tester.tap(find.text('Finalizar ruta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Finalizar'));
+    await tester.pumpAndSettle();
+
+    expect(backend.log.lines, contains('POST /rutas/7/finalizar'));
+    expect(find.text('Ruta completada'), findsOneWidget);
+  });
+}
