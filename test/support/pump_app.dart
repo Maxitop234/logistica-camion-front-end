@@ -1,10 +1,14 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:logistica_camion_front_end/core/database/app_database.dart';
 import 'package:logistica_camion_front_end/core/providers.dart';
 import 'package:logistica_camion_front_end/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -26,12 +30,22 @@ http.Response loginOk(String role, {String nombre = 'Usuario Ejemplo'}) =>
       200,
     );
 
-/// Monta [EcoRutaApp] con preferencias y cliente HTTP simulados.
+/// Base Drift en memoria para pruebas.
+AppDatabase memoryDatabase() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  return AppDatabase(NativeDatabase.memory());
+}
+
+/// Monta [EcoRutaApp] con preferencias, cliente HTTP y base local simulados.
+/// Sin [database] se usa una base en memoria nueva; pasar una permite
+/// conservar la cola offline o la ruta guardada entre dos montajes.
 Future<void> pumpApp(
   WidgetTester tester, {
   required http.Client client,
   Map<String, Object> prefs = const <String, Object>{},
   Size size = const Size(1200, 900),
+  AppDatabase? database,
+  List<Override> overrides = const <Override>[],
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sharedPrefs = await SharedPreferences.getInstance();
@@ -42,6 +56,15 @@ Future<void> pumpApp(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPrefs),
         httpClientProvider.overrideWithValue(client),
+        appDatabaseProvider.overrideWith((Ref ref) {
+          if (database != null) {
+            return database;
+          }
+          final db = memoryDatabase();
+          ref.onDispose(db.close);
+          return db;
+        }),
+        ...overrides,
       ],
       child: const EcoRutaApp(),
     ),
