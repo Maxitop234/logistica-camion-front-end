@@ -18,6 +18,21 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Archivo binario recibido del backend.
+class ArchivoDescargado {
+  const ArchivoDescargado({
+    required this.bytes,
+    required this.tipo,
+    this.nombre,
+  });
+
+  final List<int> bytes;
+  final String tipo;
+
+  /// Nombre sugerido por `Content-Disposition` (si viene).
+  final String? nombre;
+}
+
 /// Cliente JSON autenticado con el token Bearer de la sesión activa.
 class ApiClient {
   const ApiClient({
@@ -36,11 +51,35 @@ class ApiClient {
     String path, {
     Map<String, Object?>? body,
   }) async {
+    final response = await _enviar(method, path, body: body);
+    return response.body.isEmpty ? null : jsonDecode(response.body);
+  }
+
+  /// Descarga un archivo binario (p. ej. un reporte PDF o CSV).
+  Future<ArchivoDescargado> download(String path) async {
+    final response = await _enviar('GET', path, accept: '*/*');
+    final disposicion = response.headers['content-disposition'] ?? '';
+    final nombre = RegExp(r'filename="?([^";]+)"?')
+        .firstMatch(disposicion)
+        ?.group(1);
+    return ArchivoDescargado(
+      bytes: response.bodyBytes,
+      nombre: nombre,
+      tipo: response.headers['content-type'] ?? 'application/octet-stream',
+    );
+  }
+
+  Future<http.Response> _enviar(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String accept = 'application/json',
+  }) async {
     final request = http.Request(
       method,
       Uri.parse('${AppConfig.apiBaseUrl}${AppConfig.apiPrefix}$path'),
     );
-    request.headers['Accept'] = 'application/json';
+    request.headers['Accept'] = accept;
     final bearer = token();
     if (bearer != null) {
       request.headers['Authorization'] = 'Bearer $bearer';
@@ -57,13 +96,18 @@ class ApiClient {
       throw const ApiException('Sin conexión con el servidor.');
     }
 
-    final decoded = response.body.isEmpty ? null : jsonDecode(response.body);
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      return decoded;
+      return response;
     }
     if (response.statusCode == 401) {
       onUnauthorized();
       throw const ApiException('La sesión expiró.', statusCode: 401);
+    }
+    Object? decoded;
+    try {
+      decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    } on FormatException {
+      decoded = null;
     }
     throw ApiException(
       _messageFrom(decoded, response.statusCode),

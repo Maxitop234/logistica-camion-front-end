@@ -7,6 +7,7 @@ import '../../auth/application/auth_notifier.dart';
 import '../../camiones/presentation/camiones_screen.dart';
 import '../../choferes/presentation/choferes_screen.dart';
 import '../../flota/presentation/flota_en_vivo_section.dart';
+import '../../kpis/presentation/kpis_section.dart';
 import '../../rutas/presentation/rutas_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 
@@ -129,7 +130,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         else if (_selectedIndex == 1)
                           const RutasSection()
                         else
-                          const _KpiDashboardPlaceholder(),
+                          const KpisSection(),
                       ],
                     ),
                   ),
@@ -155,72 +156,4 @@ class _AdminSectionMeta {
   final IconData icon;
   final IconData activeIcon;
   final String subtitle;
-}
-
-/// Tarjeta con ícono y título usada por las secciones aún sin backend.
-class _PlaceholderCard extends StatelessWidget {
-  const _PlaceholderCard({
-    required this.icon,
-    required this.title,
-    required this.description,
-    required this.chips,
-  });
-
-  final IconData icon;
-  final String title;
-  final String description;
-  final List<Widget> chips;
-
-  @override
-  Widget build(BuildContext context) {
-    return EcoCard(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(description),
-          const SizedBox(height: 16),
-          Wrap(spacing: 12, runSpacing: 12, children: chips),
-        ],
-      ),
-    );
-  }
-}
-
-/// Sección KPI: resumen del tablero (los gráficos llegan en la etapa de cierre).
-class _KpiDashboardPlaceholder extends StatelessWidget {
-  const _KpiDashboardPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _PlaceholderCard(
-      icon: Icons.analytics_outlined,
-      title: 'Tablero de Indicadores Operativos (KPI-01 a KPI-06)',
-      description: 'Visualización gráfica de eficiencia de recolección, tiempos de ruta, puntos atendidos por jornada y exportación de reportes ejecutivos.',
-      chips: <Widget>[
-        EcoInfoChip(
-          icon: Icons.bar_chart_rounded,
-          label: 'Indicadores: KPI-01 al KPI-06',
-        ),
-        EcoInfoChip(
-          icon: Icons.download_outlined,
-          label: 'Exportación de Reportes Disponible',
-        ),
-      ],
-    );
-  }
 }
