@@ -8,6 +8,7 @@ class Chofer {
     required this.licenciaClase,
     required this.disponible,
     this.telefono,
+    this.camionId,
     this.camionPatente,
   });
 
@@ -21,6 +22,7 @@ class Chofer {
       telefono: json['telefono'] as String?,
       licenciaClase: json['licencia_clase'] as String,
       disponible: json['disponible'] as bool,
+      camionId: camion?['id'] as int?,
       camionPatente: camion?['patente'] as String?,
     );
   }
@@ -32,7 +34,15 @@ class Chofer {
   final String? telefono;
   final String licenciaClase;
   final bool disponible;
+
+  /// Camión que tiene asignado (null si está libre).
+  final int? camionId;
   final String? camionPatente;
+
+  /// `true` si puede asignarse al camión [camionIdEditado]: no tiene camión o
+  /// ya es el chofer de ese mismo camión.
+  bool asignableA(int? camionIdEditado) =>
+      camionId == null || camionId == camionIdEditado;
 }
 
 /// Clases de licencia aceptadas por el backend.

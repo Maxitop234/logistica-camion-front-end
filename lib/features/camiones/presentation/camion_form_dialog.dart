@@ -100,7 +100,11 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final choferes = ref.watch(choferesProvider).value ?? const [];
+    // Solo choferes sin camión (o el que ya maneja este camión): el backend
+    // rechaza asignar un chofer que ya tiene otro camión.
+    final choferes = (ref.watch(choferesProvider).value ?? const [])
+        .where((c) => c.asignableA(widget.camion?.id) || c.id == _choferId)
+        .toList();
 
     return AlertDialog(
       title: Text(_esEdicion ? 'Editar camión' : 'Nuevo camión'),
@@ -174,6 +178,16 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                       for (final c in choferes) c.id: c.nombre,
                     },
                     onChanged: (int? v) => setState(() => _choferId = v),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Solo se listan choferes sin camión asignado.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ],
                 if (_error != null) ...<Widget>[

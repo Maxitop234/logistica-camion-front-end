@@ -114,4 +114,60 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('al editar solo ofrece choferes sin camión o el del camión', (
+    tester,
+  ) async {
+    Map<String, Object?> chofer(int id, String nombre, Object? camion) =>
+        <String, Object?>{
+          'id': id,
+          'email': 'c$id@ecoruta.test',
+          'is_active': true,
+          'nombre': nombre,
+          'licencia_clase': 'A4',
+          'disponible': true,
+          'camion_actual': camion,
+        };
+    final log = await pumpAdminSection(tester, 'Camiones', (metodo, ruta) {
+      if (ruta.startsWith('/choferes')) {
+        return jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            chofer(5, 'Pedro Soto', <String, Object?>{
+              'id': 1,
+              'patente': 'AA1111',
+            }),
+            chofer(6, 'Camila Rojas', <String, Object?>{
+              'id': 2,
+              'patente': 'BB2222',
+            }),
+            chofer(7, 'Luis Muñoz', null),
+          ],
+        });
+      }
+      if (metodo == 'PUT') {
+        return jsonResponse(<String, Object?>{'data': _camion()});
+      }
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[_camion()],
+      });
+    });
+
+    await tester.tap(find.byTooltip('Editar AA1111'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pedro Soto'));
+    await tester.pumpAndSettle();
+
+    // Camila ya maneja otro camión: no aparece.
+    expect(find.text('Camila Rojas'), findsNothing);
+    expect(find.text('Luis Muñoz'), findsOneWidget);
+    expect(find.text('Sin asignar'), findsOneWidget);
+
+    await tester.tap(find.text('Luis Muñoz'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines, contains('PUT /camiones/1'));
+    expect(log.bodies.last['chofer_actual_id'], 7);
+  });
 }
