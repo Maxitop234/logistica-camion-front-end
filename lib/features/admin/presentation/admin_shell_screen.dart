@@ -7,6 +7,7 @@ import '../../auth/application/auth_notifier.dart';
 import '../../camiones/presentation/camiones_screen.dart';
 import '../../choferes/presentation/choferes_screen.dart';
 import '../../flota/presentation/flota_en_vivo_section.dart';
+import '../../rutas/presentation/rutas_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 
 /// Vista base (Shell) para el rol `administrador`.
@@ -126,7 +127,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         if (_selectedIndex == 0)
                           const FlotaEnVivoSection()
                         else if (_selectedIndex == 1)
-                          const _DynamicRoutesPlaceholder()
+                          const RutasSection()
                         else
                           const _KpiDashboardPlaceholder(),
                       ],
@@ -196,30 +197,6 @@ class _PlaceholderCard extends StatelessWidget {
           Wrap(spacing: 12, runSpacing: 12, children: chips),
         ],
       ),
-    );
-  }
-}
-
-/// Sección Rutas: resumen del despacho (el panel real depende del backend).
-class _DynamicRoutesPlaceholder extends StatelessWidget {
-  const _DynamicRoutesPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _PlaceholderCard(
-      icon: Icons.route_rounded,
-      title: 'Optimización y Despacho de Rutas Diarias',
-      description: 'Generación automática de recorridos priorizando exclusivamente contenedores en estado ALTO y LLENO, excluyendo puntos en nivel bajo o medio.',
-      chips: <Widget>[
-        EcoInfoChip(
-          icon: Icons.priority_high_rounded,
-          label: 'Filtro Activo: Estados Alto y Lleno',
-        ),
-        EcoInfoChip(
-          icon: Icons.assignment_turned_in_outlined,
-          label: 'Asignación Directa por Camión y Chofer',
-        ),
-      ],
     );
   }
 }

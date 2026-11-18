@@ -1,0 +1,209 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/format/formatos.dart';
+import '../../../core/widgets/eco_card.dart';
+import '../../../core/widgets/eco_schematic_map.dart';
+import '../domain/estado_llenado.dart';
+import '../domain/planta.dart';
+import '../domain/polyline.dart';
+import '../domain/ruta_activa.dart';
+
+/// Recorrido a dibujar: la polilínea de Google Maps si viene; si no, la
+/// planta, las paradas en orden y el regreso a la planta.
+List<GeoPunto> trazadoDeRuta(RutaActiva ruta, {bool incluirPlanta = true}) {
+  final codificada = ruta.encodedPolyline;
+  if (codificada != null && codificada.isNotEmpty) {
+    try {
+      final puntos = decodePolyline(codificada);
+      if (puntos.length >= 2) {
+        return puntos;
+      }
+    } on FormatException {
+      // Polilínea inválida: se usan las paradas.
+    }
+  }
+  return <GeoPunto>[
+    if (incluirPlanta) plantaTerranova,
+    for (final Parada p in ruta.paradas) p.ubicacion,
+    if (incluirPlanta) plantaTerranova,
+  ];
+}
+
+/// Marcador numerado de una parada, coloreado por su estado de llenado.
+MapaMarcador marcadorParada(
+  BuildContext context,
+  Parada p, {
+  bool destacada = false,
+  String? estadoTexto,
+}) {
+  final estado = p.recolectada ? EstadoLlenado.vacio : p.estadoLlenadoInicial;
+  final c = coloresLlenado(context, estado);
+  return MapaMarcador(
+    posicion: p.ubicacion,
+    descripcion:
+        'Parada ${p.orden}: ${p.nombre}'
+        '${estadoTexto == null ? '' : ' ($estadoTexto)'}',
+    fondo: c.fondo,
+    texto: c.texto,
+    borde: c.borde,
+    etiqueta: '${p.orden}',
+    destacado: destacada,
+  );
+}
+
+/// Marcador de la planta de Terranova.
+MapaMarcador marcadorPlanta(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return MapaMarcador(
+    posicion: plantaTerranova,
+    descripcion: plantaTerranovaNombre,
+    fondo: scheme.secondary,
+    texto: scheme.onSecondary,
+    borde: scheme.surface,
+    icono: Icons.factory_rounded,
+  );
+}
+
+/// Detalle de una ruta: resumen, mapa y paradas ordenadas.
+class RutaDetalle extends StatelessWidget {
+  const RutaDetalle({super.key, required this.ruta});
+
+  final RutaActiva ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        ResumenRutaChips(ruta: ruta),
+        const SizedBox(height: 16),
+        EcoSchematicMap(
+          semanticLabel: 'Mapa de la ruta ${ruta.id}',
+          trazado: trazadoDeRuta(ruta),
+          marcadores: <MapaMarcador>[
+            marcadorPlanta(context),
+            for (final Parada p in ruta.paradas) marcadorParada(context, p),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Vista esquemática. Sale y vuelve a la $plantaTerranovaNombre.',
+          style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Paradas en orden',
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        if (ruta.paradas.isEmpty)
+          const Text('La ruta no tiene paradas: no hay puntos listos.')
+        else
+          for (final Parada p in ruta.paradas) _ParadaFila(parada: p),
+      ],
+    );
+  }
+}
+
+/// Chips con los números de la ruta.
+class ResumenRutaChips extends StatelessWidget {
+  const ResumenRutaChips({super.key, required this.ruta});
+
+  final RutaActiva ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: <Widget>[
+        if (ruta.camionPatente != null)
+          EcoInfoChip(
+            icon: Icons.local_shipping_outlined,
+            label: 'Camión ${ruta.camionPatente}',
+          ),
+        if (ruta.choferNombre != null)
+          EcoInfoChip(icon: Icons.badge_outlined, label: ruta.choferNombre!),
+        EcoInfoChip(
+          icon: Icons.pin_drop_outlined,
+          label: ruta.paradas.isEmpty
+              ? '${ruta.totalParadas} paradas'
+              : '${ruta.recolectadas} de ${ruta.totalParadas} paradas atendidas',
+        ),
+        if (ruta.distanciaKm != null)
+          EcoInfoChip(
+            icon: Icons.straighten_rounded,
+            label: '${ruta.distanciaKm!.toStringAsFixed(1)} km',
+          ),
+        if (ruta.duracionMin != null)
+          EcoInfoChip(
+            icon: Icons.schedule_rounded,
+            label: '${ruta.duracionMin} min estimados',
+          ),
+        if (ruta.totalPuntosEvaluados > 0)
+          EcoInfoChip(
+            icon: Icons.savings_outlined,
+            label:
+                '${ruta.puntosExcluidos} de ${ruta.totalPuntosEvaluados} puntos '
+                'excluidos (${ruta.porcentajeExcluidos.toStringAsFixed(0)} %)',
+          ),
+      ],
+    );
+  }
+}
+
+class _ParadaFila extends StatelessWidget {
+  const _ParadaFila({required this.parada});
+
+  final Parada parada;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final p = parada;
+    final detalle = <String>[
+      if (p.horaEstimada != null)
+        'llegada estimada ${horaCorta(p.horaEstimada!)}',
+      if (p.horaReal != null) 'recolectado ${horaCorta(p.horaReal!)}',
+      if (p.horaReal == null) p.estado.etiqueta.toLowerCase(),
+    ].join(' · ');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: EcoCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              '${p.orden}. ${p.nombre}',
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            ),
+            if (p.direccion.isNotEmpty)
+              Text(
+                p.direccion,
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+              ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                EstadoLlenadoBadge(estado: p.estadoLlenadoInicial),
+                Text(
+                  detalle,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

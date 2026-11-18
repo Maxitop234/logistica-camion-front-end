@@ -1,0 +1,113 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/api/api_client.dart';
+import '../domain/planta.dart';
+import '../domain/ruta_activa.dart';
+import 'rutas_ejemplo.dart';
+
+/// Resultado de una consulta: los datos y si vienen del backend o son de
+/// ejemplo (endpoint aún no implementado).
+class ConOrigen<T> {
+  const ConOrigen(this.datos, {this.esEjemplo = false});
+
+  final T datos;
+  final bool esEjemplo;
+}
+
+/// `true` si el error indica que el backend todavía no expone el endpoint.
+bool endpointNoImplementado(ApiException e) => e.statusCode == 404;
+
+/// Planificación de rutas del administrador (`/api/v1/rutas`).
+class RutasRepository {
+  RutasRepository(this._api, this._ejemplo);
+
+  final ApiClient _api;
+  final RutasEjemplo _ejemplo;
+
+  /// Rutas de una fecha, opcionalmente filtradas por estado. Cada ruta trae
+  /// sus paradas ordenadas.
+  Future<ConOrigen<List<RutaActiva>>> listar({
+    required DateTime fecha,
+    EstadoRuta? estado,
+  }) async {
+    final query = Uri(
+      queryParameters: <String, String>{
+        'fecha_programada': fechaApi(fecha),
+        if (estado != null) 'estado': estado.api,
+      },
+    ).query;
+    try {
+      final json = await _api.send('GET', '/rutas?$query');
+      final data = (json as Map<String, dynamic>)['data'] as List<dynamic>;
+      return ConOrigen<List<RutaActiva>>(
+        data
+            .map((Object? e) => RutaActiva.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+    } on ApiException catch (e) {
+      if (!endpointNoImplementado(e)) {
+        rethrow;
+      }
+      return ConOrigen<List<RutaActiva>>(
+        _ejemplo.listar(fecha, estado),
+        esEjemplo: true,
+      );
+    }
+  }
+
+  /// Ejecuta el motor de optimización del backend (puntos `alto` y `lleno`,
+  /// orden óptimo con Google Maps, salida y regreso a la planta).
+  Future<ConOrigen<RutaActiva>> generar({
+    required int camionId,
+    required String camionPatente,
+    required int choferId,
+    required String choferNombre,
+    required DateTime fecha,
+  }) async {
+    final planta = <String, Object?>{
+      'latitud': plantaTerranova.latitud,
+      'longitud': plantaTerranova.longitud,
+    };
+    try {
+      final json = await _api.send(
+        'POST',
+        '/rutas/generar',
+        body: <String, Object?>{
+          'camion_id': camionId,
+          'chofer_id': choferId,
+          'fecha_programada': fechaApi(fecha),
+          'origen': planta,
+          'destino': planta,
+        },
+      );
+      return ConOrigen<RutaActiva>(
+        RutaActiva.fromJson(
+          (json as Map<String, dynamic>)['data'] as Map<String, dynamic>,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!endpointNoImplementado(e)) {
+        rethrow;
+      }
+      return ConOrigen<RutaActiva>(
+        _ejemplo.generar(
+          fecha: fecha,
+          camion: (camionId, camionPatente),
+          chofer: (choferId, choferNombre),
+        ),
+        esEjemplo: true,
+      );
+    }
+  }
+}
+
+final rutasEjemploProvider = Provider<RutasEjemplo>(
+  (Ref ref) => RutasEjemplo(),
+);
+
+final rutasRepositoryProvider = Provider<RutasRepository>(
+  (Ref ref) => RutasRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(rutasEjemploProvider),
+  ),
+);

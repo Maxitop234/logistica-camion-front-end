@@ -1,0 +1,216 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:logistica_camion_front_end/features/rutas/domain/planta.dart';
+
+import '../../support/admin_harness.dart';
+import '../../support/ruta_fixture.dart';
+
+const Size _alto = Size(1200, 2600);
+
+Map<String, Object?> _camion(
+  int id,
+  String patente,
+  String estado, {
+  int? chofer,
+}) => <String, Object?>{
+  'id': id,
+  'patente': patente,
+  'marca': 'Hino',
+  'modelo': '500',
+  'anio': 2021,
+  'capacidad_kg': '8000.00',
+  'estado_operativo': estado,
+  'chofer_actual': chofer == null
+      ? null
+      : <String, Object?>{'id': chofer, 'nombre': 'Pedro Soto'},
+};
+
+Map<String, Object?> _chofer(int id, String nombre, {bool activo = true}) =>
+    <String, Object?>{
+      'id': id,
+      'email': 'c$id@ecoruta.test',
+      'is_active': activo,
+      'nombre': nombre,
+      'licencia_clase': 'A4',
+      'disponible': true,
+      'camion_actual': null,
+    };
+
+/// Backend con camiones y choferes; [rutas] responde `/rutas*`.
+http.Response Function(String, String) _backend(
+  http.Response Function(String metodo, String ruta) rutas,
+) {
+  return (String metodo, String ruta) {
+    if (ruta.startsWith('/camiones')) {
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[
+          _camion(1, 'AA1111', 'disponible', chofer: 5),
+          _camion(3, 'CC3333', 'en_ruta'),
+        ],
+      });
+    }
+    if (ruta.startsWith('/choferes')) {
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[
+          _chofer(5, 'Pedro Soto'),
+          _chofer(6, 'Camila Rojas'),
+          _chofer(8, 'Chofer Inactivo', activo: false),
+        ],
+      });
+    }
+    return rutas(metodo, ruta);
+  };
+}
+
+/// El campo de selección (zona tocable) que muestra [texto].
+Finder _campo(String texto) =>
+    find.ancestor(of: find.text(texto), matching: find.byType(InkWell)).first;
+
+Future<void> _elegir(WidgetTester tester, String campo, String opcion) async {
+  await tester.ensureVisible(_campo(campo));
+  await tester.tap(_campo(campo));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(opcion).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('lista las rutas del día desde el backend', (tester) async {
+    final log = await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend(
+        (_, _) => jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            (rutaActivaJson(estado: 'en_curso')['data']!
+                  as Map<String, Object?>)
+              ..['chofer'] = <String, Object?>{'id': 5, 'nombre': 'Pedro Soto'},
+          ],
+        }),
+      ),
+      size: _alto,
+    );
+
+    final hoy = fechaApi(DateTime.now());
+    expect(log.lines, contains('GET /rutas?fecha_programada=$hoy'));
+    expect(find.text('Ruta #7'), findsOneWidget);
+    expect(find.text('KJTR-21 · Pedro Soto'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Ver detalle'));
+    await tester.tap(find.text('Ver detalle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ruta #7 · En curso'), findsOneWidget);
+    expect(find.text('1. Condominio Los Pablos'), findsOneWidget);
+  });
+
+  testWidgets('filtra por estado', (tester) async {
+    final log = await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend((_, _) => jsonResponse(<String, Object?>{'data': <Object?>[]})),
+      size: _alto,
+    );
+    await tester.ensureVisible(find.text('Completada'));
+    await tester.tap(find.text('Completada'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines.last, endsWith('&estado=completada'));
+    expect(find.text('No hay rutas para esta fecha.'), findsOneWidget);
+  });
+
+  testWidgets('genera una ruta con camión y chofer disponibles', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend((metodo, _) {
+        if (metodo == 'POST') {
+          return jsonResponse(rutaActivaJson(), 201);
+        }
+        return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      }),
+      size: _alto,
+    );
+
+    // Solo camiones disponibles y choferes activos.
+    await tester.tap(_campo('Camión disponible'));
+    await tester.pumpAndSettle();
+    expect(find.text('AA1111 · Hino 500'), findsOneWidget);
+    expect(find.textContaining('CC3333'), findsNothing);
+    await tester.tap(find.text('AA1111 · Hino 500'));
+    await tester.pumpAndSettle();
+    // Se propone el chofer del camión.
+    expect(find.text('Pedro Soto'), findsOneWidget);
+
+    await _elegir(tester, 'Pedro Soto', 'Camila Rojas');
+    expect(find.text('Chofer Inactivo'), findsNothing);
+
+    await tester.tap(find.text('Generar ruta'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines, contains('POST /rutas/generar'));
+    final cuerpo = log.bodies.single;
+    expect(cuerpo['camion_id'], 1);
+    expect(cuerpo['chofer_id'], 6);
+    expect(cuerpo['fecha_programada'], fechaApi(DateTime.now()));
+    expect(cuerpo['origen'], <String, Object?>{
+      'latitud': plantaTerranova.latitud,
+      'longitud': plantaTerranova.longitud,
+    });
+    expect(find.text('Ruta #7 generada'), findsOneWidget);
+    expect(find.text('Paradas en orden'), findsOneWidget);
+  });
+
+  testWidgets('muestra el rechazo del backend al generar', (tester) async {
+    await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend((metodo, _) {
+        if (metodo == 'POST') {
+          return jsonResponse(<String, Object?>{
+            'message': 'No hay puntos en estado alto o lleno.',
+          }, 422);
+        }
+        return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      }),
+      size: _alto,
+    );
+    await _elegir(tester, 'Camión disponible', 'AA1111 · Hino 500');
+    await tester.tap(find.text('Generar ruta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No hay puntos en estado alto o lleno.'), findsOneWidget);
+  });
+
+  testWidgets('sin endpoint en el backend usa datos de ejemplo', (
+    tester,
+  ) async {
+    await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend(
+        (_, _) => jsonResponse(<String, Object?>{
+          'message': 'The route api/v1/rutas could not be found.',
+        }, 404),
+      ),
+      size: _alto,
+    );
+
+    // Se muestran las rutas de ejemplo, sin aviso.
+    expect(find.textContaining('Datos de ejemplo'), findsNothing);
+    expect(find.text('Ruta #101'), findsOneWidget);
+    expect(find.text('Ruta #102'), findsOneWidget);
+
+    await _elegir(tester, 'Camión disponible', 'AA1111 · Hino 500');
+    await tester.tap(find.text('Generar ruta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ruta #103 generada'), findsOneWidget);
+    // La ruta de ejemplo solo trae puntos alto y lleno (5 de 12).
+    expect(find.text('7 de 12 puntos excluidos (58 %)'), findsWidgets);
+    // Y aparece en el listado.
+    expect(find.text('Ruta #103'), findsOneWidget);
+  });
+}
