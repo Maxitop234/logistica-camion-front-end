@@ -5,6 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../../core/widgets/motivo_dialog.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 import 'chofer_form_dialog.dart';
@@ -20,30 +21,19 @@ class ChoferesScreen extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    final confirmado = await showEcoDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Desactivar chofer'),
-        content: Text(
+    final motivo = await pedirMotivoDesactivacion(
+      context,
+      titulo: 'Desactivar chofer',
+      mensaje:
           '¿Desactivar la cuenta de ${chofer.nombre}? No podrá iniciar sesión.',
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Desactivar'),
-          ),
-        ],
-      ),
     );
-    if (confirmado != true) {
+    if (motivo == null) {
       return;
     }
     try {
-      await ref.read(choferesProvider.notifier).desactivar(chofer.id);
+      await ref
+          .read(choferesProvider.notifier)
+          .desactivar(chofer.id, motivo: motivo);
     } on ApiException catch (e) {
       showEcoSnackBar(messenger, e.message, zoom: zoom);
     }

@@ -105,10 +105,12 @@ void main() {
 
     await tester.tap(find.byTooltip('Desactivar AA1111'));
     await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Falla mecánica');
     await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
     await tester.pumpAndSettle();
 
     expect(log.lines, contains('DELETE /camiones/1'));
+    expect(log.bodies.last, <String, Object?>{'motivo': 'Falla mecánica'});
     expect(
       find.text('No se puede desactivar un camión en ruta.'),
       findsOneWidget,

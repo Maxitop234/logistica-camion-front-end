@@ -21,8 +21,13 @@ class CamionesRepository {
   Future<void> actualizar(int id, Map<String, Object?> datos) =>
       _api.send('PUT', '/camiones/$id', body: datos);
 
-  /// Desactiva el camión (baja lógica en el backend).
-  Future<void> desactivar(int id) => _api.send('DELETE', '/camiones/$id');
+  /// Desactiva el camión (baja lógica en el backend). El [motivo] viaja en el
+  /// cuerpo; el backend actual lo ignora y su lógica no cambia.
+  Future<void> desactivar(int id, {required String motivo}) => _api.send(
+    'DELETE',
+    '/camiones/$id',
+    body: <String, Object?>{'motivo': motivo},
+  );
 }
 
 final camionesRepositoryProvider = Provider<CamionesRepository>(

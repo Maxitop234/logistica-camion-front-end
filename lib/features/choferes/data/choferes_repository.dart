@@ -22,7 +22,13 @@ class ChoferesRepository {
       _api.send('PUT', '/choferes/$id', body: datos);
 
   /// Desactiva la cuenta del chofer (`is_active = false`).
-  Future<void> desactivar(int id) => _api.send('DELETE', '/choferes/$id');
+  /// El [motivo] viaja en el cuerpo; el backend actual lo ignora y su lógica
+  /// no cambia.
+  Future<void> desactivar(int id, {required String motivo}) => _api.send(
+    'DELETE',
+    '/choferes/$id',
+    body: <String, Object?>{'motivo': motivo},
+  );
 }
 
 final choferesRepositoryProvider = Provider<ChoferesRepository>(

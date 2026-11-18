@@ -5,6 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../../core/widgets/motivo_dialog.dart';
 import '../application/camiones_notifier.dart';
 import '../domain/camion.dart';
 import 'camion_form_dialog.dart';
@@ -20,28 +21,18 @@ class CamionesScreen extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    final confirmado = await showEcoDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        title: const Text('Desactivar camión'),
-        content: Text('¿Desactivar el camión ${camion.patente}?'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Desactivar'),
-          ),
-        ],
-      ),
+    final motivo = await pedirMotivoDesactivacion(
+      context,
+      titulo: 'Desactivar camión',
+      mensaje: '¿Desactivar el camión ${camion.patente}?',
     );
-    if (confirmado != true) {
+    if (motivo == null) {
       return;
     }
     try {
-      await ref.read(camionesProvider.notifier).desactivar(camion.id);
+      await ref
+          .read(camionesProvider.notifier)
+          .desactivar(camion.id, motivo: motivo);
     } on ApiException catch (e) {
       showEcoSnackBar(messenger, e.message, zoom: zoom);
     }

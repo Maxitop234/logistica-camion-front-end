@@ -24,8 +24,9 @@ class CamionesNotifier extends AsyncNotifier<List<Camion>> {
     ref.invalidateSelf();
   }
 
-  Future<void> desactivar(int id) async {
-    await ref.read(camionesRepositoryProvider).desactivar(id);
+  /// Desactiva el camión; [motivo] queda registrado en la petición.
+  Future<void> desactivar(int id, {required String motivo}) async {
+    await ref.read(camionesRepositoryProvider).desactivar(id, motivo: motivo);
     ref.invalidateSelf();
   }
 }

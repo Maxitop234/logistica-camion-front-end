@@ -94,9 +94,43 @@ void main() {
 
     await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
     await tester.pumpAndSettle();
+
+    // Sin motivo no se puede desactivar.
+    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Indica el motivo de la desactivación'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), 'abc');
+    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Escribe al menos 5 caracteres'), findsOneWidget);
+    expect(log.lines.where((String l) => l.startsWith('DELETE')), isEmpty);
+
+    await tester.enterText(
+      find.byType(TextFormField),
+      '  Término de contrato  ',
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
     await tester.pumpAndSettle();
 
     expect(log.lines, contains('DELETE /choferes/7'));
+    expect(log.bodies.last, <String, Object?>{'motivo': 'Término de contrato'});
+  });
+
+  testWidgets('cancelar la desactivación no llama al backend', (tester) async {
+    final log = await pumpAdminSection(
+      tester,
+      'Choferes',
+      (_, _) => jsonResponse(<String, Object?>{
+        'data': <Object?>[_chofer()],
+      }),
+    );
+
+    await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'Licencia vencida');
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines.where((String l) => l.startsWith('DELETE')), isEmpty);
   });
 }

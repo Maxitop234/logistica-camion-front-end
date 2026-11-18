@@ -25,8 +25,8 @@ class ChoferesNotifier extends AsyncNotifier<List<Chofer>> {
   }
 
   /// Desactiva al chofer; el backend también lo libera de su camión.
-  Future<void> desactivar(int id) async {
-    await ref.read(choferesRepositoryProvider).desactivar(id);
+  Future<void> desactivar(int id, {required String motivo}) async {
+    await ref.read(choferesRepositoryProvider).desactivar(id, motivo: motivo);
     ref.invalidateSelf();
   }
 }
