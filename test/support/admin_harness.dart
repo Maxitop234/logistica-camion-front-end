@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -20,14 +21,21 @@ http.Response jsonResponse(Object? body, [int status = 200]) =>
 Future<RequestLog> pumpAdminSection(
   WidgetTester tester,
   String seccion,
-  http.Response Function(String metodo, String ruta) handler,
-) async {
+  http.Response Function(String metodo, String ruta) handler, {
+  List<Override> overrides = const <Override>[],
+  Size size = const Size(1200, 900),
+  Map<String, Object> prefs = const <String, Object>{},
+}) async {
   final log = RequestLog();
   await pumpApp(
     tester,
+    overrides: overrides,
+    size: size,
     client: MockClient((http.Request r) async {
       final ruta = r.url.path.replaceFirst('/api/v1', '');
-      log.lines.add('${r.method} $ruta');
+      log.lines.add(
+        '${r.method} $ruta${r.url.hasQuery ? '?${r.url.query}' : ''}',
+      );
       if (r.body.isNotEmpty) {
         log.bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
       }
@@ -37,6 +45,7 @@ Future<RequestLog> pumpAdminSection(
       'auth_token': '1|abc',
       'auth_role': 'administrador',
       'auth_email': 'admin@ecoruta.test',
+      ...prefs,
     },
   );
   await tester.tap(

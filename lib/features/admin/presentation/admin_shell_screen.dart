@@ -6,6 +6,7 @@ import '../../../core/widgets/responsive_shell_scaffold.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../camiones/presentation/camiones_screen.dart';
 import '../../choferes/presentation/choferes_screen.dart';
+import '../../flota/presentation/flota_en_vivo_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 
 /// Vista base (Shell) para el rol `administrador`.
@@ -123,7 +124,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                         ),
                         const SizedBox(height: 20),
                         if (_selectedIndex == 0)
-                          const _LiveFleetMapPlaceholder()
+                          const FlotaEnVivoSection()
                         else if (_selectedIndex == 1)
                           const _DynamicRoutesPlaceholder()
                         else
@@ -195,35 +196,6 @@ class _PlaceholderCard extends StatelessWidget {
           Wrap(spacing: 12, runSpacing: 12, children: chips),
         ],
       ),
-    );
-  }
-}
-
-/// Sección Mapa: resumen de telemetría (el mapa real depende del backend).
-class _LiveFleetMapPlaceholder extends StatelessWidget {
-  const _LiveFleetMapPlaceholder();
-
-  @override
-  Widget build(BuildContext context) {
-    return const _PlaceholderCard(
-      icon: Icons.gps_fixed_rounded,
-      title:
-          'Vista de Telemetría · Temuco / Padre Las Casas (-38.7359, -72.5904)',
-      description: 'En esta sección se visualiza la ubicación GPS en vivo de los camiones activos y el estado de los puntos limpios.',
-      chips: <Widget>[
-        EcoInfoChip(
-          icon: Icons.local_shipping_outlined,
-          label: 'Camiones Activos: 4 / 5',
-        ),
-        EcoInfoChip(
-          icon: Icons.timer_outlined,
-          label: 'Frecuencia Polling: 10–15 s',
-        ),
-        EcoInfoChip(
-          icon: Icons.location_on_outlined,
-          label: 'Cobertura: Sector Urbano y Periférico',
-        ),
-      ],
     );
   }
 }
