@@ -81,7 +81,7 @@ void main() {
     expect(log.lines.where((String l) => l.startsWith('POST')), isEmpty);
   });
 
-  testWidgets('desactivar un chofer llama a DELETE tras confirmar', (
+  testWidgets('desactivar un chofer con motivo predeterminado llama a DELETE', (
     tester,
   ) async {
     final log = await pumpAdminSection(
@@ -93,6 +93,35 @@ void main() {
     );
 
     await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
+    await tester.pumpAndSettle();
+
+    // Sin elegir "Otro" no aparece campo de texto libre.
+    expect(find.byType(TextFormField), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines, contains('DELETE /choferes/7'));
+    expect(log.bodies.last, <String, Object?>{'motivo': 'Licencia médica'});
+  });
+
+  testWidgets('desactivar un chofer eligiendo Otro exige motivo personalizado', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(
+      tester,
+      'Choferes',
+      (_, _) => jsonResponse(<String, Object?>{
+        'data': <Object?>[_chofer()],
+      }),
+    );
+
+    await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
+    await tester.pumpAndSettle();
+
+    // Selecciona "Otro" en el selector de motivos.
+    await tester.tap(find.text('Licencia médica'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Otro').last);
     await tester.pumpAndSettle();
 
     // Sin motivo no se puede desactivar.
@@ -107,13 +136,15 @@ void main() {
 
     await tester.enterText(
       find.byType(TextFormField),
-      '  Término de contrato  ',
+      '  Reasignación temporal  ',
     );
     await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
     await tester.pumpAndSettle();
 
     expect(log.lines, contains('DELETE /choferes/7'));
-    expect(log.bodies.last, <String, Object?>{'motivo': 'Término de contrato'});
+    expect(log.bodies.last, <String, Object?>{
+      'motivo': 'Reasignación temporal',
+    });
   });
 
   testWidgets('cancelar la desactivación no llama al backend', (tester) async {
@@ -127,10 +158,35 @@ void main() {
 
     await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField), 'Licencia vencida');
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 
     expect(log.lines.where((String l) => l.startsWith('DELETE')), isEmpty);
+  });
+
+  testWidgets('reactivar un chofer inactivo llama a POST reactivar tras confirmar', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(tester, 'Choferes', (metodo, ruta) {
+      if (ruta == '/choferes/7/reactivar' && metodo == 'POST') {
+        return jsonResponse(<String, Object?>{'data': _chofer(activo: true)});
+      }
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[
+          <String, Object?>{
+            ..._chofer(activo: false),
+            'motivo_desactivacion': 'Licencia médica',
+          },
+        ],
+      });
+    });
+
+    expect(find.text('Motivo desactivación: Licencia médica'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Reactivar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Reactivar').last);
+    await tester.pumpAndSettle();
+
+    expect(log.lines, contains('POST /choferes/7/reactivar'));
   });
 }

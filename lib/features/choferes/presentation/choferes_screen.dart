@@ -5,15 +5,16 @@ import '../../../core/api/api_client.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
-import '../../../core/widgets/motivo_dialog.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 import 'chofer_form_dialog.dart';
 import 'chofer_licencia_dialog.dart';
+import 'desactivar_chofer_dialog.dart';
 
-/// Mantenedor de choferes: listar, crear, editar, revisar licencia y desactivar.
+/// Mantenedor de choferes: listar, crear, editar, revisar licencia, desactivar
+/// con motivos predeterminados y reactivar manualmente.
 class ChoferesScreen extends ConsumerWidget {
   const ChoferesScreen({super.key});
 
@@ -24,11 +25,9 @@ class ChoferesScreen extends ConsumerWidget {
   ) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    final motivo = await pedirMotivoDesactivacion(
+    final motivo = await pedirMotivoDesactivacionChofer(
       context,
-      titulo: 'Desactivar chofer',
-      mensaje:
-          '¿Desactivar la cuenta de ${chofer.nombre}? No podrá iniciar sesión.',
+      nombreChofer: chofer.nombre,
     );
     if (motivo == null) {
       return;
@@ -37,6 +36,49 @@ class ChoferesScreen extends ConsumerWidget {
       await ref
           .read(choferesProvider.notifier)
           .desactivar(chofer.id, motivo: motivo);
+    } on ApiException catch (e) {
+      showEcoSnackBar(messenger, e.message, zoom: zoom);
+    }
+  }
+
+  Future<void> _reactivar(
+    BuildContext context,
+    WidgetRef ref,
+    Chofer chofer,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    final confirmado = await showEcoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Reactivar chofer'),
+        content: Text(
+          '¿Reactivar la cuenta de ${chofer.nombre}? '
+          'Podrá volver a operar en la app de inmediato y se limpiará el '
+          'estado de desactivación actual.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Reactivar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true) {
+      return;
+    }
+    try {
+      await ref.read(choferesProvider.notifier).reactivar(chofer.id);
+      showEcoSnackBar(
+        messenger,
+        'Cuenta de ${chofer.nombre} reactivada.',
+        zoom: zoom,
+      );
     } on ApiException catch (e) {
       showEcoSnackBar(messenger, e.message, zoom: zoom);
     }
@@ -98,7 +140,9 @@ class ChoferesScreen extends ConsumerWidget {
                                     padding: const EdgeInsets.only(top: 2),
                                     child: Icon(
                                       Icons.badge_outlined,
-                                      color: scheme.primary,
+                                      color: chofer.isActive
+                                          ? scheme.primary
+                                          : scheme.error,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -128,6 +172,19 @@ class ChoferesScreen extends ConsumerWidget {
                                             color: scheme.onSurfaceVariant,
                                           ),
                                         ),
+                                        if (!chofer.isActive &&
+                                            chofer.motivoDesactivacion !=
+                                                null) ...<Widget>[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Motivo desactivación: ${chofer.motivoDesactivacion}',
+                                            style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w600,
+                                              color: scheme.error,
+                                            ),
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -178,6 +235,15 @@ class ChoferesScreen extends ConsumerWidget {
                                           : 'Licencia',
                                     ),
                                   ),
+                                  if (!chofer.isActive)
+                                    FilledButton.icon(
+                                      onPressed: () =>
+                                          _reactivar(context, ref, chofer),
+                                      icon: const Icon(
+                                        Icons.person_add_alt_1_rounded,
+                                      ),
+                                      label: const Text('Reactivar'),
+                                    ),
                                   IconButton(
                                     tooltip: 'Editar ${chofer.nombre}',
                                     icon: const Icon(Icons.edit_outlined),

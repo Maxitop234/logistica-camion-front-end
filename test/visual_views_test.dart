@@ -35,6 +35,28 @@ http.Response _datos(String metodo, String ruta) {
       'meta': <String, Object?>{'pendientes_count': 1},
     });
   }
+  if (ruta == '/notificaciones/reactivaciones') {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 20,
+          'ciclo_desactivacion': 1,
+          'motivo_desactivacion': 'Licencia médica',
+          'motivo': 'Ya cuento con alta médica para reincorporarme.',
+          'estado': 'pendiente',
+          'created_at': '2026-11-19T16:00:00Z',
+          'chofer': <String, Object?>{
+            'id': 7,
+            'nombre': 'Pedro Soto Muñoz de la Fuente',
+            'email': 'pedro.soto.muy.largo@ecoruta.test',
+            'licencia_clase': 'A4',
+            'is_active': false,
+          },
+        },
+      ],
+      'meta': <String, Object?>{'pendientes_count': 1},
+    });
+  }
   if (ruta.endsWith('/licencia/archivo')) {
     return http.Response.bytes(
       '%PDF-1.4\n%%EOF\n'.codeUnits,
@@ -179,6 +201,12 @@ void main() {
       await goToSection(tester, seccion);
       await tester.tap(find.byTooltip(tooltip));
       await tester.pumpAndSettle();
+      if (seccion == 'Choferes') {
+        await tester.tap(find.text('Licencia médica'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Otro').last);
+        await tester.pumpAndSettle();
+      }
       // Con el mensaje de error visible (caso más alto).
       await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
       await tester.pumpAndSettle();
@@ -284,9 +312,9 @@ void main() {
     expectNoClippedText(tester);
     expectComfortable(tester);
 
-    // Panel de notificaciones y diálogo de revisión PDF en el administrador.
+    // Panel de notificaciones combinado y diálogo de revisión PDF en el admin.
     await pumpVisual(tester, c, role: 'administrador', handler: _datos);
-    await tester.tap(find.byTooltip('Notificaciones (1 pendientes)'));
+    await tester.tap(find.byTooltip('Notificaciones (2 pendientes)'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
@@ -296,6 +324,40 @@ void main() {
     await goToSection(tester, 'Choferes');
     await tester.tap(find.text('Revisar PDF'));
     await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+  });
+
+  testVisual('chofer con cuenta desactivada', (tester, c) async {
+    await pumpVisual(
+      tester,
+      c,
+      role: 'chofer',
+      prefs: <String, Object>{'auth_is_active': false},
+      handler: (_, ruta) {
+        if (ruta == '/chofer/estado-cuenta') {
+          return jsonResponse(<String, Object?>{
+            'data': <String, Object?>{
+              'is_active': false,
+              'motivo_desactivacion':
+                  'Licencia de conducir vencida o suspendida',
+              'desactivado_en': '2026-11-19T14:00:00Z',
+              'puede_solicitar_reactivacion': false,
+              'solicitud_reactivacion': <String, Object?>{
+                'id': 20,
+                'ciclo_desactivacion': 1,
+                'motivo_desactivacion':
+                    'Licencia de conducir vencida o suspendida',
+                'motivo': 'Ya renové mi licencia clase A4.',
+                'estado': 'rechazada',
+                'motivo_rechazo': 'Debes adjuntar el comprobante en oficina.',
+              },
+            },
+          });
+        }
+        return jsonResponse(<String, Object?>{'data': null});
+      },
+    );
     expectNoClippedText(tester);
     expectComfortable(tester);
   });

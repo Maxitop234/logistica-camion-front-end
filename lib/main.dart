@@ -12,6 +12,7 @@ import 'features/auth/application/auth_notifier.dart';
 import 'features/auth/domain/auth_session.dart';
 import 'features/auth/presentation/login_screen.dart';
 import 'features/driver/presentation/driver_shell_screen.dart';
+import 'features/reactivacion/presentation/cuenta_desactivada_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +62,9 @@ class AuthGate extends ConsumerWidget {
     return switch (session?.role) {
       null => const LoginScreen(),
       UserRole.administrador => const AdminShellScreen(),
-      UserRole.chofer => const DriverShellScreen(),
+      UserRole.chofer => session!.isActive
+          ? const DriverShellScreen()
+          : const CuentaDesactivadaScreen(),
     };
   }
 }

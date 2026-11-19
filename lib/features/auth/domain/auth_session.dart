@@ -20,12 +20,22 @@ class AuthSession {
     required this.role,
     required this.email,
     this.nombre,
+    this.isActive = true,
   });
 
   final String token;
   final UserRole role;
   final String email;
   final String? nombre;
+  final bool isActive;
+
+  AuthSession copyWith({bool? isActive}) => AuthSession(
+    token: token,
+    role: role,
+    email: email,
+    nombre: nombre,
+    isActive: isActive ?? this.isActive,
+  );
 }
 
 /// Error de autenticación con un mensaje apto para mostrar al usuario.

@@ -86,6 +86,7 @@ class AuthRepository {
       role: role,
       email: user['email'] as String,
       nombre: perfil?['nombre'] as String?,
+      isActive: (user['is_active'] as bool?) ?? true,
     );
   }
 }

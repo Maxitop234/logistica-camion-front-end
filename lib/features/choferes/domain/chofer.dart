@@ -12,12 +12,15 @@ class Chofer {
     this.telefono,
     this.camionId,
     this.camionPatente,
+    this.motivoDesactivacion,
+    this.desactivadoEn,
     this.licencia = const LicenciaChofer.pendienteSinArchivo(),
   });
 
   factory Chofer.fromJson(Map<String, dynamic> json) {
     final camion = json['camion_actual'] as Map<String, dynamic>?;
     final licenciaJson = json['licencia'] as Map<String, dynamic>?;
+    final desactivadoRaw = json['desactivado_en'];
     return Chofer(
       id: json['id'] as int,
       email: json['email'] as String? ?? '',
@@ -28,6 +31,10 @@ class Chofer {
       disponible: json['disponible'] as bool,
       camionId: camion?['id'] as int?,
       camionPatente: camion?['patente'] as String?,
+      motivoDesactivacion: json['motivo_desactivacion'] as String?,
+      desactivadoEn: desactivadoRaw is String && desactivadoRaw.isNotEmpty
+          ? DateTime.tryParse(desactivadoRaw)
+          : null,
       licencia: licenciaJson == null
           ? const LicenciaChofer.pendienteSinArchivo()
           : LicenciaChofer.fromJson(licenciaJson),
@@ -45,6 +52,8 @@ class Chofer {
   /// Camión que tiene asignado (null si está libre).
   final int? camionId;
   final String? camionPatente;
+  final String? motivoDesactivacion;
+  final DateTime? desactivadoEn;
   final LicenciaChofer licencia;
 
   /// `true` si puede asignarse al camión [camionIdEditado]: no tiene camión o

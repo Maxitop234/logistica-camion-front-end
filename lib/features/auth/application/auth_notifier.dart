@@ -8,6 +8,7 @@ const String _tokenKey = 'auth_token';
 const String _roleKey = 'auth_role';
 const String _emailKey = 'auth_email';
 const String _nombreKey = 'auth_nombre';
+const String _isActiveKey = 'auth_is_active';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (Ref ref) => AuthRepository(ref.watch(httpClientProvider)),
@@ -33,6 +34,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
       role: role,
       email: email,
       nombre: prefs.getString(_nombreKey),
+      isActive: prefs.getBool(_isActiveKey) ?? true,
     );
   }
 
@@ -49,10 +51,22 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.setString(_tokenKey, session.token);
     await prefs.setString(_roleKey, session.role.name);
     await prefs.setString(_emailKey, session.email);
+    await prefs.setBool(_isActiveKey, session.isActive);
     if (session.nombre != null) {
       await prefs.setString(_nombreKey, session.nombre!);
     }
     state = session;
+  }
+
+  /// Actualiza el estado activo de la sesión vigente (p. ej. tras reactivación).
+  Future<void> actualizarEstadoActivo(bool isActive) async {
+    final actual = state;
+    if (actual == null || actual.isActive == isActive) {
+      return;
+    }
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_isActiveKey, isActive);
+    state = actual.copyWith(isActive: isActive);
   }
 
   /// Cierra la sesión local y revoca el token en el backend si hay red.
@@ -63,6 +77,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.remove(_roleKey);
     await prefs.remove(_emailKey);
     await prefs.remove(_nombreKey);
+    await prefs.remove(_isActiveKey);
     state = null;
     if (session != null) {
       await ref.read(authRepositoryProvider).logout(session.token);

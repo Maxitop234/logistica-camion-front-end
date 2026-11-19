@@ -7,25 +7,29 @@ import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../reactivacion/application/reactivacion_notifiers.dart';
+import '../../reactivacion/domain/estado_cuenta_chofer.dart';
 import '../application/licencia_notifiers.dart';
 import '../domain/licencia_chofer.dart';
 
-/// Botón de campana en la cabecera del administrador con contador de
-/// solicitudes pendientes de borrado de licencia.
+/// Botón de campana en la cabecera del administrador con contador combinado de
+/// solicitudes pendientes (borrado de licencia + reactivación de cuenta).
 class NotificacionesLicenciaButton extends ConsumerWidget {
   const NotificacionesLicenciaButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pendientes =
+    final pendientesLicencia =
         ref.watch(notificacionesLicenciaProvider).value?.pendientesCount ?? 0;
+    final pendientesReactivacion =
+        ref.watch(notificacionesReactivacionProvider).value?.pendientesCount ??
+        0;
+    final total = pendientesLicencia + pendientesReactivacion;
     return IconButton(
-      tooltip: pendientes > 0
-          ? 'Notificaciones ($pendientes pendientes)'
-          : 'Notificaciones',
+      tooltip: total > 0 ? 'Notificaciones ($total pendientes)' : 'Notificaciones',
       icon: Badge.count(
-        count: pendientes,
-        isLabelVisible: pendientes > 0,
+        count: total,
+        isLabelVisible: total > 0,
         largeSize: 22,
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
         child: const Icon(Icons.notifications_outlined),
@@ -35,29 +39,28 @@ class NotificacionesLicenciaButton extends ConsumerWidget {
   }
 }
 
-/// Abre el panel de notificaciones de solicitudes de borrado de licencia.
+/// Abre el panel unificado de notificaciones del administrador.
 Future<void> showNotificacionesLicenciaDialog(BuildContext context) =>
     showEcoDialog<void>(
       context: context,
-      builder: (BuildContext ctx) => const _NotificacionesLicenciaDialog(),
+      builder: (BuildContext ctx) => const _NotificacionesDialog(),
     );
 
-class _NotificacionesLicenciaDialog extends ConsumerStatefulWidget {
-  const _NotificacionesLicenciaDialog();
+class _NotificacionesDialog extends ConsumerStatefulWidget {
+  const _NotificacionesDialog();
 
   @override
-  ConsumerState<_NotificacionesLicenciaDialog> createState() =>
-      _NotificacionesLicenciaDialogState();
+  ConsumerState<_NotificacionesDialog> createState() =>
+      _NotificacionesDialogState();
 }
 
-class _NotificacionesLicenciaDialogState
-    extends ConsumerState<_NotificacionesLicenciaDialog> {
-  int? _procesandoId;
+class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
+  String? _procesandoKey;
 
-  Future<void> _aprobar(SolicitudBorradoLicencia solicitud) async {
+  Future<void> _aprobarLicencia(SolicitudBorradoLicencia solicitud) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    setState(() => _procesandoId = solicitud.id);
+    setState(() => _procesandoKey = 'lic_${solicitud.id}');
     try {
       await ref
           .read(notificacionesLicenciaProvider.notifier)
@@ -75,15 +78,15 @@ class _NotificacionesLicenciaDialogState
       }
     } finally {
       if (mounted) {
-        setState(() => _procesandoId = null);
+        setState(() => _procesandoKey = null);
       }
     }
   }
 
-  Future<void> _rechazar(SolicitudBorradoLicencia solicitud) async {
+  Future<void> _rechazarLicencia(SolicitudBorradoLicencia solicitud) async {
     final respuesta = await showEcoDialog<String?>(
       context: context,
-      builder: (BuildContext ctx) => _RechazarSolicitudDialog(
+      builder: (BuildContext ctx) => _RechazarLicenciaDialog(
         choferNombre: solicitud.choferNombre ?? 'este chofer',
       ),
     );
@@ -92,7 +95,7 @@ class _NotificacionesLicenciaDialogState
     }
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    setState(() => _procesandoId = solicitud.id);
+    setState(() => _procesandoKey = 'lic_${solicitud.id}');
     try {
       await ref
           .read(notificacionesLicenciaProvider.notifier)
@@ -113,21 +116,95 @@ class _NotificacionesLicenciaDialogState
       }
     } finally {
       if (mounted) {
-        setState(() => _procesandoId = null);
+        setState(() => _procesandoKey = null);
       }
     }
   }
 
+  Future<void> _aprobarReactivacion(
+    SolicitudReactivacionChofer solicitud,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    setState(() => _procesandoKey = 'reac_${solicitud.id}');
+    try {
+      await ref
+          .read(notificacionesReactivacionProvider.notifier)
+          .aprobar(solicitud.id);
+      if (mounted) {
+        showEcoSnackBar(
+          messenger,
+          'Cuenta de ${solicitud.choferNombre ?? 'chofer'} reactivada.',
+          zoom: zoom,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showEcoSnackBar(messenger, e.message, zoom: zoom);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _procesandoKey = null);
+      }
+    }
+  }
+
+  Future<void> _rechazarReactivacion(
+    SolicitudReactivacionChofer solicitud,
+  ) async {
+    final motivoRechazo = await showEcoDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) => _RechazarReactivacionDialog(
+        choferNombre: solicitud.choferNombre ?? 'este chofer',
+      ),
+    );
+    if (motivoRechazo == null || !mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    setState(() => _procesandoKey = 'reac_${solicitud.id}');
+    try {
+      await ref
+          .read(notificacionesReactivacionProvider.notifier)
+          .rechazar(solicitud.id, motivoRechazo: motivoRechazo);
+      if (mounted) {
+        showEcoSnackBar(
+          messenger,
+          'Solicitud de reactivación rechazada.',
+          zoom: zoom,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showEcoSnackBar(messenger, e.message, zoom: zoom);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _procesandoKey = null);
+      }
+    }
+  }
+
+  void _refrescarTodo() {
+    ref.invalidate(notificacionesLicenciaProvider);
+    ref.invalidate(notificacionesReactivacionProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final notificaciones = ref.watch(notificacionesLicenciaProvider);
-    final scheme = Theme.of(context).colorScheme;
-    final eco = context.eco;
+    final licAsync = ref.watch(notificacionesLicenciaProvider);
+    final reacAsync = ref.watch(notificacionesReactivacionProvider);
+    final cargando = licAsync.isLoading || reacAsync.isLoading;
+    final error = licAsync.error ?? reacAsync.error;
+    final licencias = licAsync.value?.solicitudes ?? const <SolicitudBorradoLicencia>[];
+    final reactivaciones =
+        reacAsync.value?.solicitudes ?? const <SolicitudReactivacionChofer>[];
 
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 680),
+        constraints: const BoxConstraints(maxWidth: 740, maxHeight: 680),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
@@ -137,7 +214,7 @@ class _NotificacionesLicenciaDialogState
                 children: <Widget>[
                   Expanded(
                     child: Text(
-                      'Notificaciones · Solicitudes de licencia',
+                      'Notificaciones · Solicitudes',
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -146,8 +223,7 @@ class _NotificacionesLicenciaDialogState
                   IconButton(
                     tooltip: 'Actualizar notificaciones',
                     icon: const Icon(Icons.refresh_rounded),
-                    onPressed: () =>
-                        ref.invalidate(notificacionesLicenciaProvider),
+                    onPressed: _refrescarTodo,
                   ),
                   IconButton(
                     tooltip: 'Cerrar',
@@ -159,137 +235,76 @@ class _NotificacionesLicenciaDialogState
             ),
             const Divider(height: 1),
             Flexible(
-              child: notificaciones.when(
-                loading: () => const Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-                error: (Object e, StackTrace _) => Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: ErrorRetry(
-                    message: e is ApiException
-                        ? e.message
-                        : 'No se pudieron cargar las notificaciones.',
-                    onRetry: () =>
-                        ref.invalidate(notificacionesLicenciaProvider),
-                  ),
-                ),
-                data: (NotificacionesLicencia data) {
-                  if (data.solicitudes.isEmpty) {
-                    return const Padding(
+              child: cargando
+                  ? const Padding(
+                      padding: EdgeInsets.all(32),
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : error != null
+                  ? Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: ErrorRetry(
+                        message: error is ApiException
+                            ? error.message
+                            : 'No se pudieron cargar las notificaciones.',
+                        onRetry: _refrescarTodo,
+                      ),
+                    )
+                  : licencias.isEmpty && reactivaciones.isEmpty
+                  ? const Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
                         child: Text(
-                          'No hay solicitudes de borrado de licencia.',
+                          'No hay solicitudes pendientes ni históricas.',
                           style: TextStyle(fontSize: 15),
                         ),
                       ),
-                    );
-                  }
-                  return ListView.separated(
-                    padding: const EdgeInsets.all(20),
-                    shrinkWrap: true,
-                    itemCount: data.solicitudes.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 12),
-                    itemBuilder: (BuildContext context, int i) {
-                      final s = data.solicitudes[i];
-                      final ocupada = _procesandoId == s.id;
-                      return EcoCard(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: <Widget>[
-                                Text(
-                                  s.choferNombre ?? 'Chofer #${s.choferId}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                                _EstadoSolicitudBadge(solicitud: s),
-                              ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(20),
+                      shrinkWrap: true,
+                      children: <Widget>[
+                        if (reactivaciones.isNotEmpty) ...<Widget>[
+                          Text(
+                            'Reactivación de cuentas (${reactivaciones.length})',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          for (final SolicitudReactivacionChofer s
+                              in reactivaciones)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _TarjetaReactivacion(
+                                solicitud: s,
+                                ocupada: _procesandoKey == 'reac_${s.id}',
+                                onAprobar: () => _aprobarReactivacion(s),
+                                onRechazar: () => _rechazarReactivacion(s),
+                              ),
                             ),
-                            if (s.choferEmail != null ||
-                                s.createdAt != null) ...<Widget>[
-                              const SizedBox(height: 4),
-                              Text(
-                                <String>[
-                                  if (s.choferEmail != null) s.choferEmail!,
-                                  if (s.choferLicenciaClase != null)
-                                    'Clase ${s.choferLicenciaClase}',
-                                  if (s.createdAt != null)
-                                    fechaHoraLocal(s.createdAt!),
-                                ].join(' · '),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                        ],
+                        if (licencias.isNotEmpty) ...<Widget>[
+                          if (reactivaciones.isNotEmpty)
+                            const SizedBox(height: 8),
+                          Text(
+                            'Borrado de licencia PDF (${licencias.length})',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          for (final SolicitudBorradoLicencia s in licencias)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _TarjetaLicencia(
+                                solicitud: s,
+                                ocupada: _procesandoKey == 'lic_${s.id}',
+                                onAprobar: () => _aprobarLicencia(s),
+                                onRechazar: () => _rechazarLicencia(s),
                               ),
-                            ],
-                            const SizedBox(height: 10),
-                            Text(
-                              'Motivo: ${s.motivo}',
-                              style: const TextStyle(fontSize: 15),
                             ),
-                            if (s.respuestaAdmin != null &&
-                                s.respuestaAdmin!.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 6),
-                              Text(
-                                'Respuesta: ${s.respuestaAdmin}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            if (s.resueltaEn != null) ...<Widget>[
-                              const SizedBox(height: 4),
-                              Text(
-                                'Resuelta el ${fechaHoraLocal(s.resueltaEn!)}'
-                                '${s.resueltaPor != null ? ' por ${s.resueltaPor!.nombre}' : ''}',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: s.esAprobada
-                                      ? eco.exito
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                            if (s.esPendiente) ...<Widget>[
-                              const SizedBox(height: 12),
-                              Wrap(
-                                spacing: 10,
-                                runSpacing: 8,
-                                children: <Widget>[
-                                  FilledButton.icon(
-                                    onPressed: ocupada
-                                        ? null
-                                        : () => _aprobar(s),
-                                    icon: const Icon(Icons.check_rounded),
-                                    label: const Text('Aceptar'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: ocupada
-                                        ? null
-                                        : () => _rechazar(s),
-                                    icon: const Icon(Icons.close_rounded),
-                                    label: const Text('Rechazar'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
+                        ],
+                      ],
+                    ),
             ),
           ],
         ),
@@ -298,16 +313,221 @@ class _NotificacionesLicenciaDialogState
   }
 }
 
-class _EstadoSolicitudBadge extends StatelessWidget {
-  const _EstadoSolicitudBadge({required this.solicitud});
+class _TarjetaReactivacion extends StatelessWidget {
+  const _TarjetaReactivacion({
+    required this.solicitud,
+    required this.ocupada,
+    required this.onAprobar,
+    required this.onRechazar,
+  });
 
-  final SolicitudBorradoLicencia solicitud;
+  final SolicitudReactivacionChofer solicitud;
+  final bool ocupada;
+  final VoidCallback onAprobar;
+  final VoidCallback onRechazar;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
-    final (Color fondo, Color texto) = switch (solicitud.estado) {
+    final s = solicitud;
+    return EcoCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                s.choferNombre ?? 'Chofer #${s.choferId}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              _EstadoBadge(estado: s.estado, etiqueta: s.etiquetaEstado),
+            ],
+          ),
+          if (s.choferEmail != null || s.createdAt != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              <String>[
+                if (s.choferEmail != null) s.choferEmail!,
+                if (s.choferLicenciaClase != null)
+                  'Clase ${s.choferLicenciaClase}',
+                if (s.createdAt != null) fechaHoraLocal(s.createdAt!),
+              ].join(' · '),
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+          ],
+          if (s.motivoDesactivacion != null &&
+              s.motivoDesactivacion!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(
+              'Motivo de desactivación: ${s.motivoDesactivacion}',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: scheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Text('Motivo del chofer: ${s.motivo}', style: const TextStyle(fontSize: 15)),
+          if (s.motivoRechazo != null &&
+              s.motivoRechazo!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Motivo del rechazo: ${s.motivoRechazo}',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+          ],
+          if (s.resueltaEn != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Resuelta el ${fechaHoraLocal(s.resueltaEn!)}'
+              '${s.resueltaPor != null ? ' por ${s.resueltaPor!.nombre}' : ''}',
+              style: TextStyle(
+                fontSize: 14,
+                color: s.esAprobada ? eco.exito : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (s.esPendiente) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: ocupada ? null : onAprobar,
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Aceptar'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: ocupada ? null : onRechazar,
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('Rechazar'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _TarjetaLicencia extends StatelessWidget {
+  const _TarjetaLicencia({
+    required this.solicitud,
+    required this.ocupada,
+    required this.onAprobar,
+    required this.onRechazar,
+  });
+
+  final SolicitudBorradoLicencia solicitud;
+  final bool ocupada;
+  final VoidCallback onAprobar;
+  final VoidCallback onRechazar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final s = solicitud;
+    return EcoCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                s.choferNombre ?? 'Chofer #${s.choferId}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              _EstadoBadge(estado: s.estado, etiqueta: s.etiquetaEstado),
+            ],
+          ),
+          if (s.choferEmail != null || s.createdAt != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              <String>[
+                if (s.choferEmail != null) s.choferEmail!,
+                if (s.choferLicenciaClase != null)
+                  'Clase ${s.choferLicenciaClase}',
+                if (s.createdAt != null) fechaHoraLocal(s.createdAt!),
+              ].join(' · '),
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text('Motivo: ${s.motivo}', style: const TextStyle(fontSize: 15)),
+          if (s.respuestaAdmin != null &&
+              s.respuestaAdmin!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Respuesta: ${s.respuestaAdmin}',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+          ],
+          if (s.resueltaEn != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Resuelta el ${fechaHoraLocal(s.resueltaEn!)}'
+              '${s.resueltaPor != null ? ' por ${s.resueltaPor!.nombre}' : ''}',
+              style: TextStyle(
+                fontSize: 14,
+                color: s.esAprobada ? eco.exito : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (s.esPendiente) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: ocupada ? null : onAprobar,
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Aceptar'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: ocupada ? null : onRechazar,
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('Rechazar'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EstadoBadge extends StatelessWidget {
+  const _EstadoBadge({required this.estado, required this.etiqueta});
+
+  final String estado;
+  final String etiqueta;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final (Color fondo, Color texto) = switch (estado) {
       'aprobada' => (eco.exitoContenedor, eco.onExitoContenedor),
       'rechazada' => (scheme.errorContainer, scheme.onErrorContainer),
       _ => (eco.pendienteContenedor, eco.onPendienteContenedor),
@@ -319,7 +539,7 @@ class _EstadoSolicitudBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        solicitud.etiquetaEstado,
+        etiqueta,
         style: TextStyle(
           color: texto,
           fontWeight: FontWeight.w800,
@@ -330,17 +550,17 @@ class _EstadoSolicitudBadge extends StatelessWidget {
   }
 }
 
-class _RechazarSolicitudDialog extends StatefulWidget {
-  const _RechazarSolicitudDialog({required this.choferNombre});
+class _RechazarLicenciaDialog extends StatefulWidget {
+  const _RechazarLicenciaDialog({required this.choferNombre});
 
   final String choferNombre;
 
   @override
-  State<_RechazarSolicitudDialog> createState() =>
-      _RechazarSolicitudDialogState();
+  State<_RechazarLicenciaDialog> createState() =>
+      _RechazarLicenciaDialogState();
 }
 
-class _RechazarSolicitudDialogState extends State<_RechazarSolicitudDialog> {
+class _RechazarLicenciaDialogState extends State<_RechazarLicenciaDialog> {
   final TextEditingController _respuesta = TextEditingController();
 
   @override
@@ -381,6 +601,86 @@ class _RechazarSolicitudDialogState extends State<_RechazarSolicitudDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_respuesta.text),
+          child: const Text('Rechazar solicitud'),
+        ),
+      ],
+    );
+  }
+}
+
+class _RechazarReactivacionDialog extends StatefulWidget {
+  const _RechazarReactivacionDialog({required this.choferNombre});
+
+  final String choferNombre;
+
+  @override
+  State<_RechazarReactivacionDialog> createState() =>
+      _RechazarReactivacionDialogState();
+}
+
+class _RechazarReactivacionDialogState
+    extends State<_RechazarReactivacionDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _motivo = TextEditingController();
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Rechazar reactivación'),
+      content: SizedBox(
+        width: 460,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'La cuenta de ${widget.choferNombre} seguirá desactivada y no '
+                'podrá enviar otra solicitud en este ciclo. Indica el motivo '
+                'del rechazo:',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _motivo,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo del rechazo',
+                  hintText: 'Ej. Falta presentar el alta médica en oficina',
+                ),
+                validator: (String? v) {
+                  final texto = v?.trim() ?? '';
+                  if (texto.isEmpty) {
+                    return 'Indica el motivo del rechazo';
+                  }
+                  if (texto.length < 5) {
+                    return 'Escribe al menos 5 caracteres';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(_motivo.text.trim());
+            }
+          },
           child: const Text('Rechazar solicitud'),
         ),
       ],
