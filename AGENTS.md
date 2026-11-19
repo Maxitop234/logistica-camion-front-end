@@ -1,45 +1,74 @@
-# AGENTS.md — EcoRuta Temuco (Frontend: Flutter Mobile & Web)
+# AGENTS.md — EcoRuta Temuco · Cliente Flutter (panel web + app del chofer)
 
-## 1. Repository Scope & Sibling Backend Access
-This repository contains the cross-platform **Flutter application** (Android, iOS, and Web) for **EcoRuta Temuco** (Terranova Trunkay).
-- **Backend Sibling Repo:** The Laravel 13 REST API lives in `../logistica-camion-back-end`. When building API services or DTOs, read `../logistica-camion-back-end/routes/api.php` and `../logistica-camion-back-end/app/Http/` to match exact endpoint URLs and JSON payloads. Never edit files inside `../logistica-camion-back-end`.
-- **Two User Roles in One Codebase:**
-  1. **`administrador` (Web & Mobile Admin Portal):** Responsive dashboard for real-time fleet GPS tracking, daily route generation/supervision, truck status diagnostics, and KPI charts/exports.
-  2. **`chofer` (Driver Mobile App):** Android/iOS field app for viewing assigned daily GPS routes, streaming live truck coordinates, and logging collected recycling points with offline-first persistence.
+Instrucciones para agentes de IA (Claude Code, OpenCode, Antigravity, etc.) que trabajen en este repositorio.
 
-## 2. Tech Stack & Architectural Conventions
-- **Framework:** Flutter (Dart 3.x) with strict typing enabled (`strict-casts`, `strict-inference`, `strict-raw-types`).
-- **State Management:** `flutter_riverpod` (`Notifier`, `AsyncNotifier`, `@riverpod`). Avoid legacy `StateNotifier` or `ChangeNotifier`.
-- **Local Offline Database:** `drift` + `drift_flutter` for caching assigned routes and queuing offline collection events.
-- **Key-Value Storage:** `shared_preferences` strictly for lightweight flags (`driver_id`, `truck_id`, theme).
-- **Maps & Location:** `google_maps_flutter` and `geolocator`. Default map center: Temuco / Padre Las Casas, Chile (`-38.7359, -72.5904`).
+## 1. Contexto en 30 segundos
 
-## 3. Build, Codegen, Lint & Test Commands
-Always run `flutter analyze` and single-file tests after editing code.
-- **Install Packages:** `flutter pub get`
-- **Code Generation (Drift / Riverpod):** `dart run build_runner build --delete-conflicting-outputs`
-- **Static Analysis & Typecheck:** `flutter analyze`
-- **Run Single Test:** `flutter test test/path/to/file_test.dart`
-- **Format Code:** `dart format lib/ test/`
+- **Qué es:** la app Flutter de EcoRuta Temuco para Somos Terranova (recolección de reciclaje en Temuco y Padre Las Casas). Una sola base de código con dos roles:
+  - **`administrador`** → panel responsivo (web de escritorio y móvil): flota en vivo, puntos, sensores, rutas, choferes y licencias, administración de GPS, comunicaciones, KPI;
+  - **`chofer`** → app Android/iOS: ruta del día, transmisión GPS, registro de recolecciones offline-first.
+- **API:** Laravel REST en el repo hermano `../logistica-camion-back-end` (`/api/v1`, token Bearer de Sanctum).
+- **Stack:** Flutter (Dart ≥ 3.13, análisis estricto) · Riverpod 3 · Drift · SharedPreferences · http · `flutter_map` + OpenStreetMap (FE-01) · geolocator (FE-03).
+- **Plazo:** entrega final el 11-12-2026, con una demo del sistema funcionando. **Regla de oro: nada de datos simulados en la demo.**
 
-## 4. Core Domain & SLA Rules
-1. **Recycling Point Fill States:**
-   - Valid states: `bajo`, `medio`, `alto`, `lleno`, `vacio`.
-   - Routes generated for drivers only contain `alto` and `lleno` points (`bajo` and `medio` are excluded by the backend).
-2. **Offline-First Outbox Pattern (`chofer` App):**
-   - Drivers operate in sectors of Temuco with intermittent cellular signal.
-   - When a driver marks a point as collected (`vacio`), write immediately to a local **Drift** `pending_collections` table with a client-generated UUID v4 (`uuid` package) and the exact local timestamp (`collected_at`).
-   - Update Riverpod state optimistically so the UI never blocks on network spinners.
-   - A background sync service must flush `pending_collections` to `POST /api/v1/routes/{route}/collect` when connectivity returns.
-3. **REST Polling for Real-Time GPS (<= 30s Latency SLA):**
-   - **Chofer App:** Push live GPS coordinates (`geolocator`) to `POST /api/v1/trucks/{truck}/location` every **12–15 seconds** while an active route is running.
-   - **Administrador View:** Poll `GET /api/v1/trucks/locations` every **10–15 seconds** via a Riverpod timer/stream provider. Always dispose of timers using `ref.onDispose` when the map view unmounts.
-4. **UI, Branding & Responsiveness (`NON-REQ-03`, `ADM-05`):**
-   - Use Terranova Trunkay institutional eco/recycling brand colors in `ThemeData`.
-   - Admin screens MUST use `LayoutBuilder` / responsive breakpoints so administrators get an optimal layout on both desktop web browsers and mobile phones.
-   - KPI views (`ADM-04`, `ADM-06`) must display visual charts for `KPI-01` through `KPI-06` and provide a report export action.
+## 2. Fuentes de verdad
 
-## 5. Out-of-Scope Guardrails (DO NOT BUILD)
-- No billing, invoicing, or client payment screens.
-- No AI/ML demand prediction screens.
-- No mechanical vehicle maintenance or HR modules.
+| Necesitas saber… | Lee |
+|---|---|
+| Qué hacer y en qué orden | `tasks/README.md` (tareas FE) y el índice general `../logistica-camion-back-end/tasks/README.md` |
+| Contrato de cada endpoint (campos, códigos) | `../logistica-camion-back-end/docs/API.md` (**fuente de verdad**); resumen del cliente en `docs/API.md` |
+| Rutas y controladores reales del back-end | `../logistica-camion-back-end/routes/api.php`, `app/Http/Resources/`, `app/Http/Requests/` |
+| Capas, providers, offline | `docs/ARCHITECTURE.md` |
+| Modelos de dominio, Drift, preferencias | `docs/DATA_MODEL.md` |
+| Diseño visual (paleta, componentes, zoom, contraste) | `docs/diseno.md` |
+| Decisiones vigentes | `docs/ADR/` (solo las `Aceptada` son obligatorias) |
+
+Si el código del back-end contradice `docs/API.md`, manda el código: avisa en la tarea BE correspondiente y no "adivines" campos.
+
+## 3. Flujo de trabajo para una tarea
+
+1. Elige **una** tarea `FE-xx` cuyas dependencias estén `Hecha`, incluidas las `BE-xx` (estado en el índice general del back-end).
+2. Lee la tarea, los ADR que cita, `docs/diseno.md` si hay UI y el contrato de la API.
+3. Marca la tarea `En progreso` en `tasks/README.md`, en la ficha y en el índice general del back-end (solo esa fila).
+4. Implementa siguiendo la estructura `lib/features/<feature>/{domain,data,application,presentation}`.
+5. Agrega o actualiza pruebas: dominio (parseo JSON), repositorio (`MockClient`) y widgets, con `test/support/pump_app.dart` y el harness visual en celular (360 px) y escritorio.
+6. Ejecuta `dart format lib/ test/`, `flutter analyze` (0 problemas) y las pruebas afectadas.
+7. Actualiza `docs/` si cambiaron endpoints consumidos, modelos o decisiones, y marca la tarea `Hecha` solo si se cumplen todos sus criterios.
+
+## 4. Reglas del dominio (no negociables)
+
+- **Sin datos simulados ni de ejemplo en producción.** No crees generadores de datos falsos, fallbacks a datos de ejemplo ni "modos demo". Si la API falla o el endpoint no existe, muestra un estado de error o vacío con `ErrorRetry` ([ADR-0006](docs/ADR/0006-sin-datos-simulados-en-la-app.md)). Los datos de prueba viven solo en `test/`.
+- **Estados de llenado:** `vacio`, `bajo`, `medio`, `alto`, `lleno` (`lib/features/rutas/domain/estado_llenado.dart`). Solo `alto` y `lleno` están "listos"; el filtrado lo hace la API. Hay cientos de puntos y solo dos sensores en el piloto: un punto sin estado vigente (`estado_vigente: false` o `estado_llenado: null`) se muestra como **"sin medición"**, nunca como vacío ([ADR-0013 del back-end](../logistica-camion-back-end/docs/ADR/0013-estado-de-puntos-sin-sensor.md)).
+- **Offline-first del chofer ([ADR-0004](docs/ADR/0004-drift-para-cache-y-outbox-offline.md)):** cada recolección se escribe primero en el outbox de Drift con un `sync_uuid` (UUID v4) y la hora local; la UI se actualiza de forma optimista; `SyncOutboxService` envía lotes a `POST /rutas/{id}/sincronizar-lote` y conserva lo pendiente hasta recibir un 2xx.
+- **GPS proporcional:** la app solo transmite la ubicación con una ruta `en_curso` y se detiene al finalizarla o al cerrar sesión. Pide el permiso con una explicación previa.
+- **Tiempo real por polling:** 10–15 s (`GET /gps/flota`, `POST /gps/ping`). Cancela siempre los timers con `ref.onDispose`.
+- **Contrato del back-end (no inventar rutas):** `/auth/*`, `/camiones`, `/choferes`, `/choferes/{id}/licencia`, `/puntos`, `/sectores`, `/dispositivos`, `/gps/ping`, `/gps/flota`, `/gps/dispositivos`, `/rutas`, `/rutas/generar`, `/chofer/ruta-activa`, `/rutas/{id}/iniciar|sincronizar-lote|finalizar`, `/comunicaciones/consumo`, `/kpis/dashboard|metas|alertas|exportar`.
+- **KPI = resultado contra meta**: muestra siempre el valor, la meta y si cumple; nunca un promedio suelto presentado como KPI ([ADR-0009 del back-end](../logistica-camion-back-end/docs/ADR/0009-kpi-como-resultado-contra-meta.md)).
+
+## 5. Convenciones de código
+
+- Dominio en **español** (clases, campos, textos de UI); APIs de Flutter y Dart en inglés.
+- Riverpod: `Notifier` y `AsyncNotifier` (no `StateNotifier` ni `ChangeNotifier`). Los repositorios se exponen con un `Provider` y reciben `ApiClient` (`apiClientProvider`).
+- Modelos inmutables con `fromJson` explícito y tolerante (números como `num`, fechas ISO 8601 UTC → `toLocal()` al mostrar).
+- UI: solo colores del tema (`Theme.of(context).colorScheme`, `context.eco`); ningún texto bajo 14 px ni objetivo táctil bajo 48 px; contraste ≥ 4.5:1 (`docs/diseno.md`).
+- Pantallas del administrador dentro de `ResponsiveShellScaffold` (riel lateral ≥ 850 px, barra inferior en celular); usa `isWideLayout`, no `MediaQuery`.
+- Configuración solo por `String.fromEnvironment` en `lib/core/config/app_config.dart`; nada de URLs ni claves en el código.
+- Commits en español con Conventional Commits, siguiendo `git log`: `feat(frontend): …`, `test(frontend): …`, `docs(frontend): …`. Sin coautorías de IA.
+
+## 6. Comandos
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter analyze
+flutter test test/features/rutas/rutas_section_test.dart
+dart format lib/ test/
+flutter run -d chrome --dart-define-from-file=.env
+```
+
+## 7. Límites
+
+- **No edites** `../logistica-camion-back-end` (solo lectura; `opencode.json` lo hace cumplir). Si falta un endpoint, la tarea queda `Bloqueada` por la `BE-xx` correspondiente.
+- No agregues paquetes a `pubspec.yaml` salvo los que nombra la tarea (p. ej. `flutter_map`, `latlong2` en FE-01; `flutter_secure_storage` en FE-12) o con aprobación.
+- No leas ni escribas `.env`; usa `.env.example` como referencia.
+- Fuera de alcance: facturación, predicción con IA, módulos de RR. HH. o de mantención mecánica.
