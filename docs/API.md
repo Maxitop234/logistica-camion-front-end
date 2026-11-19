@@ -1,0 +1,53 @@
+# API consumida por el cliente
+
+Resumen de **qué endpoints usa la app, desde dónde y en qué estado están**. El contrato completo (campos, validaciones, códigos) está en [`../../logistica-camion-back-end/docs/API.md`](../../logistica-camion-back-end/docs/API.md), que es la fuente de verdad.
+
+## 1. Cliente HTTP (`lib/core/api/api_client.dart`)
+
+| Aspecto | Comportamiento actual |
+|---|---|
+| URL | `AppConfig.apiBaseUrl` (`--dart-define=API_BASE_URL`) + `/api/v1` + ruta |
+| Cabeceras | `Accept: application/json`; `Authorization: Bearer <token>` si hay sesión; `Content-Type: application/json` si hay cuerpo |
+| 2xx | Devuelve el JSON decodificado (`null` si el cuerpo está vacío) |
+| 401 | Cierra la sesión local (`authProvider.logout`) y lanza `ApiException('La sesión expiró.')` |
+| Otros errores | `ApiException` con los mensajes de `errors` (422) o `message`, y su `statusCode` |
+| Sin red | `ApiException('Sin conexión con el servidor.')` (solo `ClientException`) |
+| Timeout | **No hay timeout explícito**; agregarlo en FE-12 (p. ej. 15 s) |
+| Descargas | `download()` devuelve bytes, tipo y nombre (`Content-Disposition`) |
+| Pendiente | `X-Device-Id` (UUID de instalación) en las llamadas del chofer, para la administración de GPS (FE-03) |
+
+## 2. Endpoints por funcionalidad
+
+Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
+
+| Funcionalidad | Repositorio | Método y ruta | Back-end | Comportamiento hoy | Tarea FE |
+|---|---|---|---|---|---|
+| Login | `auth_repository.dart` | `POST /auth/login` | ✅ | Real | — |
+| Logout | `auth_repository.dart` | `POST /auth/logout` | ✅ | Real (ignora fallos de red) | — |
+| Perfil | — | `GET /auth/me` | ✅ (`ruta_activa` null, BE-11) | No se usa todavía | FE-03 |
+| Camiones | `camiones_repository.dart` | `GET/POST/PUT/DELETE /camiones` | ✅ | Real; el `motivo` del DELETE se ignora (BE-02) | FE-09 (PBV) |
+| Choferes | `choferes_repository.dart` | `GET/POST/PUT/DELETE /choferes` | ✅ | Real | FE-09 |
+| Licencias | — | `/choferes/{id}/licencia[/verificar]` | ⏳ BE-12 | Sin pantalla | FE-09 |
+| Puntos y sectores | — | `/puntos`, `/sectores` | ⏳ BE-03 | Sin pantalla; los puntos del mapa son inventados | FE-05, FE-02 |
+| Kits de sensores | — | `/dispositivos[/…/lecturas]` | ⏳ BE-05, BE-06 | Sin pantalla; los "contenedores IoT" del mapa son simulados | FE-06 |
+| Flota en vivo | `fleet_map_polling_notifier.dart` | `GET /gps/flota` | ⏳ BE-07 | **Simulado** (no llama a la API) | FE-02 |
+| GPS del chofer | `location_broadcaster_notifier.dart` | `POST /gps/ping` | ⏳ BE-07 | **Simulado** (no usa geolocator ni la API) | FE-03 |
+| Administración de GPS | — | `GET /gps/dispositivos` | ⏳ BE-08 | Sin pantalla | FE-07 |
+| Comunicaciones | — | `GET /comunicaciones/consumo` | ⏳ BE-09 | Sin pantalla | FE-08 |
+| Rutas (admin) | `rutas_repository.dart` | `GET /rutas?fecha_programada&estado` | ⏳ BE-10 | Con 404 **usa `RutasEjemplo`** | FE-04, FE-11 |
+| Generar ruta | `rutas_repository.dart` | `POST /rutas/generar` | ⏳ BE-10 | Con 404 **genera una ruta de ejemplo** | FE-04, FE-11 |
+| Traza GPS | — | `GET /rutas/{id}/traza-gps` | ⏳ BE-07 | Sin uso | FE-11 |
+| Ruta del chofer | `ruta_chofer_repository.dart` | `GET /chofer/ruta-activa` | ⏳ BE-11 | Real; con 404 muestra "sin ruta" | — |
+| Iniciar / finalizar | `ruta_chofer_repository.dart` | `POST /rutas/{id}/iniciar\|finalizar` | ⏳ BE-11 | Real | — |
+| Sincronizar outbox | `ruta_chofer_repository.dart` | `POST /rutas/{id}/sincronizar-lote` | ⏳ BE-11 | Real; falta `nivel_observado` | FE-03 |
+| Tablero KPI | `kpis_repository.dart` | `GET /kpis/dashboard` | ⏳ BE-13 | Con 404 **usa `kpiDashboardEjemplo`**; formato anterior (métricas) | FE-04, FE-10 |
+| Metas KPI | — | `GET/PUT /kpis/metas` | ⏳ BE-13 | Sin pantalla | FE-10 |
+| Alertas | `alertas_repository.dart` | `GET /kpis/alertas` | ⏳ BE-14 | Revisar si también cae a datos de ejemplo | FE-04, FE-10 |
+| Exportar | `kpis_repository.dart` | `GET /kpis/exportar?formato=pdf\|csv` | ⏳ BE-14 | Real (falla con 404) | FE-10 |
+
+## 3. Reglas para consumir la API
+
+- Antes de implementar una pantalla nueva, verifica que el endpoint exista (`routes/api.php` del back-end) y que su `Resource` devuelva los campos que vas a parsear.
+- Un 404 de un endpoint **no** se trata como "no implementado → usar datos de ejemplo". Se muestra un error con reintento ([ADR-0006](ADR/0006-sin-datos-simulados-en-la-app.md)).
+- Las fechas llegan en UTC (ISO 8601) y se muestran en hora local de Chile.
+- Los mensajes de error de la API ya vienen en español y se muestran tal cual.
