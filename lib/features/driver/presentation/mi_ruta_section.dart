@@ -88,10 +88,10 @@ class SinRutaAsignada extends ConsumerWidget {
       children: <Widget>[
         const EcoHeroBanner(
           icon: Icons.event_available_rounded,
-          title: 'Sin ruta asignada para hoy',
+          title: 'No tienes rutas asignadas por el momento',
           subtitle:
-              'Cuando el administrador despache tu ruta aparecerá aquí con sus '
-              'paradas ordenadas.',
+              'Cuando el administrador genere tu ruta aparecerá aquí '
+              'automáticamente con sus paradas y recorrido.',
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(

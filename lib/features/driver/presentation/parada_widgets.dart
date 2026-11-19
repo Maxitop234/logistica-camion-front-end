@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/providers.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_map.dart';
@@ -128,7 +129,11 @@ String estadoParadaTexto(Parada p) {
   final eta = p.horaEstimada == null
       ? ''
       : ' · llegada estimada ${horaCorta(p.horaEstimada!)}';
-  return 'Pendiente$eta';
+  final tramo = <String>[
+    if (p.distanciaTramoKm != null) '${p.distanciaTramoKm!.toStringAsFixed(1)} km',
+    if (p.duracionTramoMin != null) '~${p.duracionTramoMin} min',
+  ].join(' · ');
+  return tramo.isEmpty ? 'Pendiente$eta' : 'Pendiente$eta · $tramo';
 }
 
 /// Tarjeta de una parada con su estado y el botón para registrarla.
@@ -226,6 +231,27 @@ class ParadaCard extends ConsumerWidget {
                     ? EstadoLlenado.vacio
                     : p.estadoLlenadoInicial,
               ),
+              if (!p.recolectada)
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final zoom = EcoZoomScope.of(context);
+                    final ok = await ref.read(abrirGpsExternoProvider)(
+                      p.ubicacion.latitud,
+                      p.ubicacion.longitud,
+                      p.nombre,
+                    );
+                    if (!ok) {
+                      showEcoSnackBar(
+                        messenger,
+                        'No se pudo abrir la aplicación de GPS.',
+                        zoom: zoom,
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.navigation_outlined),
+                  label: const Text('Abrir en GPS'),
+                ),
               if (!p.recolectada && puedeRegistrar)
                 FilledButton.icon(
                   onPressed: () => confirmarRecoleccion(context, ref, p),

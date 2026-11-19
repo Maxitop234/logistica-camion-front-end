@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Archivo PDF elegido desde el dispositivo del usuario.
 class PdfSeleccionado {
@@ -19,6 +20,9 @@ typedef SeleccionarPdf = Future<PdfSeleccionado?> Function();
 
 typedef PdfViewerBuilder =
     Widget Function(BuildContext context, Uint8List bytes, String sourceName);
+
+typedef AbrirGpsExterno =
+    Future<bool> Function(double latitud, double longitud, String nombre);
 
 /// Instancia de [SharedPreferences]; se inyecta en `main()` con `overrideWithValue`.
 final sharedPreferencesProvider = Provider<SharedPreferences>(
@@ -65,3 +69,21 @@ final seleccionarPdfProvider = Provider<SeleccionarPdf>(
 /// Constructor opcional de visor PDF; `null` usa `pdfrx` en producción.
 /// Los tests lo sobreescriben para evitar dependencias nativas de PDFium.
 final pdfViewerBuilderProvider = Provider<PdfViewerBuilder?>((Ref ref) => null);
+
+/// Intervalo de polling automático para detectar rutas nuevas del chofer.
+/// `null` lo desactiva (usado en tests para evitar timers pendientes).
+final intervaloPollingRutaChoferProvider = Provider<Duration?>(
+  (Ref ref) => const Duration(seconds: 15),
+);
+
+/// Abre la navegación externa hacia una coordenada (Google Maps / Waze / web)
+/// sin costo de API.
+final abrirGpsExternoProvider = Provider<AbrirGpsExterno>(
+  (Ref ref) => (double latitud, double longitud, String nombre) async {
+    final destino = '${latitud.toStringAsFixed(6)},${longitud.toStringAsFixed(6)}';
+    final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$destino',
+    );
+    return launchUrl(uri, mode: LaunchMode.externalApplication);
+  },
+);

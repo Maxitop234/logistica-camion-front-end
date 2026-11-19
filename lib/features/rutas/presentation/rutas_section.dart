@@ -133,8 +133,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           const SizedBox(height: 6),
           Text(
             'Sale y vuelve a la $plantaTerranovaNombre. Solo se incluyen '
-            'puntos con llenado Alto y Lleno; el orden de las paradas lo '
-            'optimiza Google Maps en el servidor.',
+            'puntos con llenado Alto y Lleno; el orden y recorrido por calles '
+            'se optimizan con OpenStreetMap (OSRM).',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),

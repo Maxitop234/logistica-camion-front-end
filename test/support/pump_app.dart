@@ -61,6 +61,8 @@ Future<void> pumpApp(
   Map<String, Object> prefs = const <String, Object>{},
   Size size = const Size(1200, 900),
   AppDatabase? database,
+  Duration? intervaloPollingRuta,
+  AbrirGpsExterno? abrirGpsExterno,
   List<Override> overrides = const <Override>[],
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
@@ -73,6 +75,12 @@ Future<void> pumpApp(
         sharedPreferencesProvider.overrideWithValue(sharedPrefs),
         httpClientProvider.overrideWithValue(client),
         mapTileProviderProvider.overrideWithValue(_MemoriaTileProvider()),
+        intervaloPollingRutaChoferProvider.overrideWithValue(
+          intervaloPollingRuta,
+        ),
+        abrirGpsExternoProvider.overrideWithValue(
+          abrirGpsExterno ?? (_, _, _) async => true,
+        ),
         pdfViewerBuilderProvider.overrideWithValue(
           (BuildContext context, Uint8List bytes, String sourceName) => Center(
             child: Padding(

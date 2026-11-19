@@ -66,6 +66,8 @@ class Parada {
     required this.ubicacion,
     required this.estadoLlenadoInicial,
     required this.estado,
+    this.distanciaTramoKm,
+    this.duracionTramoMin,
     this.horaEstimada,
     this.horaReal,
     this.observaciones,
@@ -88,6 +90,10 @@ class Parada {
         json['estado_llenado_inicial'] as String?,
       ),
       estado: EstadoParada.fromApi(json['estado_parada'] as String?),
+      distanciaTramoKm: json['distancia_tramo_km'] == null
+          ? null
+          : _decimal(json['distancia_tramo_km']),
+      duracionTramoMin: json['duracion_tramo_min'] as int?,
       horaEstimada: _fecha(json['hora_estimada_llegada']),
       horaReal: _fecha(json['hora_real_recoleccion']),
       observaciones: json['observaciones'] as String?,
@@ -103,6 +109,8 @@ class Parada {
   final GeoPunto ubicacion;
   final EstadoLlenado estadoLlenadoInicial;
   final EstadoParada estado;
+  final double? distanciaTramoKm;
+  final int? duracionTramoMin;
   final DateTime? horaEstimada;
   final DateTime? horaReal;
   final String? observaciones;
@@ -126,6 +134,8 @@ class Parada {
       ubicacion: ubicacion,
       estadoLlenadoInicial: estadoLlenadoInicial,
       estado: EstadoParada.recolectado,
+      distanciaTramoKm: distanciaTramoKm,
+      duracionTramoMin: duracionTramoMin,
       horaEstimada: horaEstimada,
       horaReal: hora,
       observaciones: observaciones ?? this.observaciones,
@@ -138,6 +148,8 @@ class Parada {
     'orden_parada': orden,
     'estado_llenado_inicial': estadoLlenadoInicial.name,
     'estado_parada': estado.name,
+    'distancia_tramo_km': distanciaTramoKm,
+    'duracion_tramo_min': duracionTramoMin,
     'hora_estimada_llegada': horaEstimada?.toIso8601String(),
     'hora_real_recoleccion': horaReal?.toIso8601String(),
     'observaciones': observaciones,

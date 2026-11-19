@@ -102,7 +102,7 @@ void main() {
         'auth_email': 'chofer@ecoruta.test',
       },
     );
-    expect(find.text('Sin ruta asignada para hoy'), findsOneWidget);
+    expect(find.text('No tienes rutas asignadas por el momento'), findsOneWidget);
   });
 
   testWidgets('iniciar la ruta activa el registro y la transmisión GPS', (
@@ -234,4 +234,76 @@ void main() {
     expect(backend.log.lines, contains('POST /rutas/7/finalizar'));
     expect(find.text('Ruta completada'), findsOneWidget);
   });
+
+  testWidgets(
+    'el polling detecta automáticamente una ruta asignada, muestra flechas, pantalla completa y GPS externo',
+    (tester) async {
+      var asignada = false;
+      (double, double, String)? destinoGps;
+
+      final client = MockClient((http.Request r) async {
+        final ruta = r.url.path.replaceFirst('/api/v1', '');
+        if (ruta == '/chofer/ruta-activa') {
+          if (!asignada) {
+            return jsonResponse(<String, Object?>{'data': null});
+          }
+          final json = rutaActivaJson();
+          final paradas =
+              (json['data']! as Map<String, Object?>)['paradas']!
+                  as List<Object?>;
+          (paradas[1]! as Map<String, Object?>)
+            ..['distancia_tramo_km'] = 3.4
+            ..['duracion_tramo_min'] = 7;
+          return jsonResponse(json);
+        }
+        return jsonResponse(<String, Object?>{'message': 'ok'});
+      });
+
+      await pumpApp(
+        tester,
+        client: client,
+        size: const Size(1280, 900),
+        intervaloPollingRuta: const Duration(seconds: 15),
+        abrirGpsExterno: (double lat, double lng, String nombre) async {
+          destinoGps = (lat, lng, nombre);
+          return true;
+        },
+        prefs: <String, Object>{
+          'auth_token': '1|abc',
+          'auth_role': 'chofer',
+          'auth_email': 'chofer@ecoruta.test',
+        },
+      );
+
+      expect(
+        find.text('No tienes rutas asignadas por el momento'),
+        findsOneWidget,
+      );
+
+      // El administrador genera una ruta: tras el ciclo de 15 s aparece sola.
+      asignada = true;
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ruta del 18-11-2026'), findsOneWidget);
+      expect(find.textContaining('3.4 km · ~7 min'), findsOneWidget);
+      // Flechas direccionales dibujadas sobre la polilínea.
+      expect(find.byIcon(Icons.navigation_rounded), findsWidgets);
+
+      // Botón "Abrir en GPS" sin costo de API.
+      await tester.tap(find.text('Abrir en GPS'));
+      await tester.pump();
+      expect(destinoGps?.$3, 'Condominio Los Pablos');
+
+      // Pantalla completa del mapa y salida.
+      await tester.ensureVisible(find.byTooltip('Pantalla completa'));
+      await tester.tap(find.byTooltip('Pantalla completa'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Salir de pantalla completa'), findsWidgets);
+
+      await tester.tap(find.byTooltip('Salir de pantalla completa').first);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Pantalla completa'), findsOneWidget);
+    },
+  );
 }

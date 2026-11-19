@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -107,6 +109,13 @@ class MapaMarcador {
   final bool destacado;
 }
 
+class _FlechaRuta {
+  const _FlechaRuta({required this.punto, required this.anguloRad});
+
+  final LatLng punto;
+  final double anguloRad;
+}
+
 /// Centro de Temuco usado cuando el mapa no recibe puntos.
 const LatLng _centroTemuco = LatLng(-38.7359, -72.5904);
 const double _zoomInicial = 13.0;
@@ -136,15 +145,19 @@ Widget _tileBuilderOscuro(
   );
 }
 
-/// Mapa interactivo con teselas de OpenStreetMap: muestra polilíneas de ruta,
-/// marcadores de camiones/contenedores/paradas, controles de zoom/encuadre y
-/// atribución obligatoria de OSM.
+/// Mapa interactivo con teselas de OpenStreetMap: muestra polilíneas de ruta
+/// con flechas direccionales, marcadores, controles de zoom/encuadre/pantalla
+/// completa y atribución obligatoria de OSM.
 class EcoMap extends ConsumerStatefulWidget {
   const EcoMap({
     super.key,
     required this.marcadores,
     this.trazado = const <GeoPunto>[],
     this.semanticLabel = 'Mapa de OpenStreetMap',
+    this.mostrarFlechas = true,
+    this.permitirPantallaCompleta = true,
+    this.expandirAlto = false,
+    this.onSalirPantallaCompleta,
   });
 
   final List<MapaMarcador> marcadores;
@@ -152,6 +165,10 @@ class EcoMap extends ConsumerStatefulWidget {
   /// Recorrido planificado (polilínea) que se dibuja bajo los marcadores.
   final List<GeoPunto> trazado;
   final String semanticLabel;
+  final bool mostrarFlechas;
+  final bool permitirPantallaCompleta;
+  final bool expandirAlto;
+  final VoidCallback? onSalirPantallaCompleta;
 
   @override
   ConsumerState<EcoMap> createState() => _EcoMapState();
@@ -271,6 +288,97 @@ class _EcoMapState extends ConsumerState<EcoMap> {
     );
   }
 
+  Future<void> _abrirPantallaCompleta() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (BuildContext ctx) => Scaffold(
+          appBar: AppBar(
+            title: Text(widget.semanticLabel),
+            leading: IconButton(
+              tooltip: 'Salir de pantalla completa',
+              icon: const Icon(Icons.fullscreen_exit_rounded),
+              onPressed: () => Navigator.of(ctx).pop(),
+            ),
+          ),
+          body: SafeArea(
+            top: false,
+            child: EcoMap(
+              marcadores: widget.marcadores,
+              trazado: widget.trazado,
+              semanticLabel: widget.semanticLabel,
+              mostrarFlechas: widget.mostrarFlechas,
+              permitirPantallaCompleta: false,
+              expandirAlto: true,
+              onSalirPantallaCompleta: () => Navigator.of(ctx).pop(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Calcula flechas direccionales espaciadas a lo largo de la polilínea con su
+  /// rumbo geográfico (en radianes, 0 = Norte).
+  List<_FlechaRuta> _calcularFlechas() {
+    if (!widget.mostrarFlechas || widget.trazado.length < 2) {
+      return const <_FlechaRuta>[];
+    }
+    final pts = widget.trazado;
+    var largoTotal = 0.0;
+    for (var i = 0; i < pts.length - 1; i++) {
+      largoTotal += _distanciaGrados(pts[i], pts[i + 1]);
+    }
+    if (largoTotal < 0.0008) {
+      return const <_FlechaRuta>[];
+    }
+    // Entre 5 y 14 flechas distribuidas equitativamente sobre la ruta.
+    final cantidad = (largoTotal / 0.005).round().clamp(5, 14);
+    final paso = largoTotal / (cantidad + 1);
+    final flechas = <_FlechaRuta>[];
+    var objetivo = paso;
+    var acumulado = 0.0;
+
+    for (var i = 0; i < pts.length - 1 && flechas.length < cantidad; i++) {
+      final a = pts[i];
+      final b = pts[i + 1];
+      final seg = _distanciaGrados(a, b);
+      if (seg <= 1e-9) {
+        continue;
+      }
+      final angulo = _rumboRad(a, b);
+      while (acumulado + seg >= objetivo && flechas.length < cantidad) {
+        final t = (objetivo - acumulado) / seg;
+        flechas.add(
+          _FlechaRuta(
+            punto: LatLng(
+              a.latitud + (b.latitud - a.latitud) * t,
+              a.longitud + (b.longitud - a.longitud) * t,
+            ),
+            anguloRad: angulo,
+          ),
+        );
+        objetivo += paso;
+      }
+      acumulado += seg;
+    }
+    return flechas;
+  }
+
+  double _distanciaGrados(GeoPunto a, GeoPunto b) {
+    final cosLat = math.cos((a.latitud + b.latitud) / 2 * math.pi / 180);
+    final dx = (b.longitud - a.longitud) * cosLat;
+    final dy = b.latitud - a.latitud;
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  double _rumboRad(GeoPunto a, GeoPunto b) {
+    final cosLat = math.cos((a.latitud + b.latitud) / 2 * math.pi / 180);
+    final dx = (b.longitud - a.longitud) * cosLat;
+    final dy = b.latitud - a.latitud;
+    return math.atan2(dx, dy);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -281,16 +389,20 @@ class _EcoMapState extends ConsumerState<EcoMap> {
     final fitInicial = _cameraFitPara(puntos);
     final centroInicial = puntos.isEmpty ? _centroTemuco : puntos.first;
     final zoomInicial = puntos.isEmpty ? _zoomInicial : _zoomPuntoUnico;
+    final flechas = _calcularFlechas();
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final ancho = constraints.maxWidth;
-        final alto = (ancho * 0.6).clamp(240.0, 420.0);
+        final alto = widget.expandirAlto && constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : (ancho * 0.6).clamp(260.0, 420.0);
+        final radio = widget.expandirAlto ? 0.0 : 18.0;
         return Semantics(
           label: widget.semanticLabel,
           container: true,
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(radio),
             child: SizedBox(
               width: ancho,
               height: alto,
@@ -341,6 +453,43 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                             ),
                           ],
                         ),
+                      if (flechas.isNotEmpty)
+                        MarkerLayer(
+                          markers: <Marker>[
+                            for (final _FlechaRuta f in flechas)
+                              Marker(
+                                point: f.punto,
+                                width: 22,
+                                height: 22,
+                                child: IgnorePointer(
+                                  child: ExcludeSemantics(
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: scheme.surface.withValues(
+                                          alpha: 0.92,
+                                        ),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: scheme.primary,
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Transform.rotate(
+                                          angle: f.anguloRad,
+                                          child: Icon(
+                                            Icons.navigation_rounded,
+                                            size: 13,
+                                            color: scheme.primary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       MarkerLayer(
                         markers: <Marker>[
                           for (final MapaMarcador m in widget.marcadores)
@@ -356,6 +505,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                       onAcercar: () => _cambiarZoom(1),
                       onAlejar: () => _cambiarZoom(-1),
                       onCentrar: _encuadrar,
+                      onPantallaCompleta: widget.permitirPantallaCompleta
+                          ? _abrirPantallaCompleta
+                          : widget.onSalirPantallaCompleta,
+                      enPantallaCompleta: !widget.permitirPantallaCompleta,
                     ),
                   ),
                   Positioned(
@@ -443,17 +596,21 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   }
 }
 
-/// Botones de acercar, alejar y encuadrar el mapa (mínimo 48×48 px cada uno).
+/// Botones de acercar, alejar, encuadrar y pantalla completa (>= 48×48 px).
 class _ControlesMapa extends StatelessWidget {
   const _ControlesMapa({
     required this.onAcercar,
     required this.onAlejar,
     required this.onCentrar,
+    this.onPantallaCompleta,
+    this.enPantallaCompleta = false,
   });
 
   final VoidCallback onAcercar;
   final VoidCallback onAlejar;
   final VoidCallback onCentrar;
+  final VoidCallback? onPantallaCompleta;
+  final bool enPantallaCompleta;
 
   @override
   Widget build(BuildContext context) {
@@ -470,9 +627,7 @@ class _ControlesMapa extends StatelessWidget {
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.7),
-          ),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -498,6 +653,21 @@ class _ControlesMapa extends StatelessWidget {
               icon: const Icon(Icons.center_focus_strong_rounded),
               onPressed: onCentrar,
             ),
+            if (onPantallaCompleta != null) ...<Widget>[
+              Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+              IconButton(
+                tooltip: enPantallaCompleta
+                    ? 'Salir de pantalla completa'
+                    : 'Pantalla completa',
+                style: estilo,
+                icon: Icon(
+                  enPantallaCompleta
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                ),
+                onPressed: onPantallaCompleta,
+              ),
+            ],
           ],
         ),
       ),

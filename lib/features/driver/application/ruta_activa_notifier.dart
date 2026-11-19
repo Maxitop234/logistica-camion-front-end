@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/database/app_database.dart';
+import '../../../core/providers.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../data/ruta_chofer_repository.dart';
 import 'sync_outbox_service.dart';
@@ -27,10 +29,25 @@ final rutaActivaProvider =
 /// guarda en Drift (`CachedRoutes`); sin señal usa la copia guardada. Las
 /// recolecciones se aplican de forma optimista y pasan por la cola offline.
 class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
+  Timer? _pollingTimer;
+
   AppDatabase get _db => ref.read(appDatabaseProvider);
 
   @override
   Future<JornadaChofer> build() async {
+    _pollingTimer?.cancel();
+    final intervalo = ref.watch(intervaloPollingRutaChoferProvider);
+    if (intervalo != null) {
+      _pollingTimer = Timer.periodic(
+        intervalo,
+        (_) => unawaited(_consultarActualizacion()),
+      );
+      ref.onDispose(() {
+        _pollingTimer?.cancel();
+        _pollingTimer = null;
+      });
+    }
+
     // Cuando la cola se vacía, se quitan las marcas "por sincronizar".
     ref.listen<SyncState>(syncOutboxProvider, (
       SyncState? antes,
@@ -66,6 +83,35 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
     ruta = await _aplicarPendientes(ruta);
     await _guardar(ruta);
     return JornadaChofer(ruta: ruta, desdeCache: desdeCache);
+  }
+
+  /// Consulta silenciosamente si el administrador asignó o actualizó una ruta.
+  Future<void> _consultarActualizacion() async {
+    final actual = state.value?.ruta;
+    if (actual != null && actual.estado == EstadoRuta.enCurso) {
+      return;
+    }
+    try {
+      final remota = await ref.read(rutaChoferRepositoryProvider).rutaActiva();
+      if (!ref.mounted) {
+        return;
+      }
+      if (remota == null) {
+        if (actual != null) {
+          await _db.borrarRutas();
+          state = const AsyncData<JornadaChofer>(JornadaChofer());
+        }
+        return;
+      }
+      final conPendientes = await _aplicarPendientes(remota);
+      if (!ref.mounted) {
+        return;
+      }
+      await _guardar(conPendientes);
+      state = AsyncData<JornadaChofer>(JornadaChofer(ruta: conPendientes));
+    } on ApiException {
+      // Sin red o error puntual: se conserva el estado actual hasta el próximo ciclo.
+    }
   }
 
   /// Marca como recolectadas (y por sincronizar) las paradas que siguen en la

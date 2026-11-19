@@ -164,6 +164,9 @@ class _ParadaFila extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final p = parada;
     final detalle = <String>[
+      if (p.distanciaTramoKm != null)
+        '${p.distanciaTramoKm!.toStringAsFixed(1)} km',
+      if (p.duracionTramoMin != null) '~${p.duracionTramoMin} min',
       if (p.horaEstimada != null)
         'llegada estimada ${horaCorta(p.horaEstimada!)}',
       if (p.horaReal != null) 'recolectado ${horaCorta(p.horaReal!)}',
