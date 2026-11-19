@@ -5,7 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
-import '../../../core/widgets/eco_schematic_map.dart';
+import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
@@ -17,7 +17,7 @@ import '../application/ruta_activa_notifier.dart';
 import 'parada_widgets.dart';
 
 /// Sección "Mi ruta": resumen de la ruta del día, siguiente parada, mapa
-/// esquemático y estado de la transmisión GPS.
+/// interactivo y estado de la transmisión GPS.
 class MiRutaSection extends ConsumerWidget {
   const MiRutaSection({super.key});
 
@@ -350,12 +350,11 @@ class _MapaRutaCard extends ConsumerWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Vista esquemática. El mapa de Google Maps se mostrará al '
-            'configurar la API key.',
+            'Mapa OpenStreetMap con paradas ordenadas y posición del camión.',
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
-          EcoSchematicMap(
+          EcoMap(
             semanticLabel: 'Mapa de la ruta con ${ruta.paradas.length} paradas',
             trazado: _trazado(),
             marcadores: <MapaMarcador>[

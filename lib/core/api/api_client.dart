@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -55,6 +56,30 @@ class ApiClient {
     return response.body.isEmpty ? null : jsonDecode(response.body);
   }
 
+  /// Sube un archivo mediante `multipart/form-data` desde bytes en memoria
+  /// (compatible con Web, Linux y móvil) y devuelve el JSON decodificado.
+  Future<Object?> uploadFile(
+    String path, {
+    required String field,
+    required String filename,
+    required Uint8List bytes,
+  }) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('${AppConfig.apiBaseUrl}${AppConfig.apiPrefix}$path'),
+    );
+    request.headers['Accept'] = 'application/json';
+    final bearer = token();
+    if (bearer != null) {
+      request.headers['Authorization'] = 'Bearer $bearer';
+    }
+    request.files.add(
+      http.MultipartFile.fromBytes(field, bytes, filename: filename),
+    );
+    final response = await _ejecutar(request);
+    return response.body.isEmpty ? null : jsonDecode(response.body);
+  }
+
   /// Descarga un archivo binario (p. ej. un reporte PDF o CSV).
   Future<ArchivoDescargado> download(String path) async {
     final response = await _enviar('GET', path, accept: '*/*');
@@ -89,6 +114,10 @@ class ApiClient {
       request.body = jsonEncode(body);
     }
 
+    return _ejecutar(request);
+  }
+
+  Future<http.Response> _ejecutar(http.BaseRequest request) async {
     final http.Response response;
     try {
       response = await http.Response.fromStream(await client.send(request));

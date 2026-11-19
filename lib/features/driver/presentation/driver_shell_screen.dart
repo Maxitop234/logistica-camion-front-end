@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/responsive_shell_scaffold.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../licencia/application/licencia_notifiers.dart';
+import '../../licencia/presentation/mi_licencia_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/ruta_activa_notifier.dart';
 import 'mi_ruta_section.dart';
@@ -10,8 +12,9 @@ import 'perfil_chofer.dart';
 import 'recoleccion_section.dart';
 
 /// Vista base (Shell) para el rol `chofer`.
-/// Dos secciones: "Mi ruta" (ruta del día, siguiente parada, mapa y GPS) y
-/// "Recolección" (registro de paradas con cola offline), con configuración y
+/// Tres secciones: "Mi ruta" (ruta del día, siguiente parada, mapa y GPS),
+/// "Recolección" (registro de paradas con cola offline) y "Mi licencia"
+/// (carga y verificación de Hoja de Vida del Conductor), con configuración y
 /// cierre de sesión en la cabecera.
 class DriverShellScreen extends ConsumerStatefulWidget {
   const DriverShellScreen({super.key});
@@ -48,6 +51,11 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
           icon: Icons.checklist_outlined,
           selectedIcon: Icons.checklist_rtl_rounded,
         ),
+        ShellDestination(
+          label: 'Mi licencia',
+          icon: Icons.verified_user_outlined,
+          selectedIcon: Icons.verified_user_rounded,
+        ),
       ],
       selectedIndex: _selectedIndex,
       onDestinationSelected: (int i) => setState(() => _selectedIndex = i),
@@ -63,16 +71,20 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
       body: KeyedSubtree(
         key: ValueKey<int>(_selectedIndex),
         child: RefreshIndicator(
-          onRefresh: () => ref.refresh(rutaActivaProvider.future),
+          onRefresh: () => _selectedIndex == 2
+              ? ref.refresh(licenciaChoferProvider.future)
+              : ref.refresh(rutaActivaProvider.future),
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(20),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
-                child: _selectedIndex == 0
-                    ? const MiRutaSection()
-                    : const RecoleccionSection(),
+                child: switch (_selectedIndex) {
+                  0 => const MiRutaSection(),
+                  1 => const RecoleccionSection(),
+                  _ => const MiLicenciaSection(),
+                },
               ),
             ),
           ),

@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
-import '../../../core/widgets/eco_schematic_map.dart';
+import '../../../core/widgets/eco_map.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../domain/flota_en_vivo.dart';
@@ -56,7 +56,7 @@ class FlotaEnVivoSection extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              EcoSchematicMap(
+              EcoMap(
                 semanticLabel:
                     'Mapa de Temuco con ${flota.camiones.length} camiones y '
                     '${flota.contenedores.length} contenedores',

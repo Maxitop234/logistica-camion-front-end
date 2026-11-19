@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../../core/format/formatos.dart';
 import '../../../core/widgets/eco_card.dart';
-import '../../../core/widgets/eco_schematic_map.dart';
+import '../../../core/widgets/eco_map.dart';
 import '../domain/estado_llenado.dart';
 import '../domain/planta.dart';
 import '../domain/polyline.dart';
 import '../domain/ruta_activa.dart';
 
-/// Recorrido a dibujar: la polilínea de Google Maps si viene; si no, la
+/// Recorrido a dibujar: la polilínea de la ruta si viene; si no, la
 /// planta, las paradas en orden y el regreso a la planta.
 List<GeoPunto> trazadoDeRuta(RutaActiva ruta, {bool incluirPlanta = true}) {
   final codificada = ruta.encodedPolyline;
@@ -78,7 +78,7 @@ class RutaDetalle extends StatelessWidget {
       children: <Widget>[
         ResumenRutaChips(ruta: ruta),
         const SizedBox(height: 16),
-        EcoSchematicMap(
+        EcoMap(
           semanticLabel: 'Mapa de la ruta ${ruta.id}',
           trazado: trazadoDeRuta(ruta),
           marcadores: <MapaMarcador>[
@@ -88,7 +88,7 @@ class RutaDetalle extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'Vista esquemática. Sale y vuelve a la $plantaTerranovaNombre.',
+          'Mapa OpenStreetMap. Sale y vuelve a la $plantaTerranovaNombre.',
           style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 16),

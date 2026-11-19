@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
-import '../../../core/zoom/eco_overlays.dart';
-import '../../../core/zoom/eco_scale.dart';
+import '../../../core/theme/eco_colors.dart';
+import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/widgets/motivo_dialog.dart';
+import '../../../core/zoom/eco_overlays.dart';
+import '../../../core/zoom/eco_scale.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 import 'chofer_form_dialog.dart';
+import 'chofer_licencia_dialog.dart';
 
-/// Mantenedor de choferes: listar, crear, editar y desactivar cuenta.
+/// Mantenedor de choferes: listar, crear, editar, revisar licencia y desactivar.
 class ChoferesScreen extends ConsumerWidget {
   const ChoferesScreen({super.key});
 
@@ -42,6 +45,8 @@ class ChoferesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final choferes = ref.watch(choferesProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,8 +56,9 @@ class ChoferesScreen extends ConsumerWidget {
             Expanded(
               child: Text(
                 'Choferes',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             FilledButton.icon(
@@ -78,36 +84,117 @@ class ChoferesScreen extends ConsumerWidget {
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (BuildContext context, int i) {
                       final chofer = lista[i];
+                      final lic = chofer.licencia;
                       return Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.badge_outlined),
-                          title: Text(chofer.nombre),
-                          subtitle: Text(
-                            '${chofer.email} · Licencia ${chofer.licenciaClase} · '
-                            '${!chofer.isActive
-                                ? 'Cuenta inactiva'
-                                : chofer.disponible
-                                ? 'Disponible'
-                                : 'No disponible'}'
-                            '${chofer.camionPatente != null ? ' · Camión ${chofer.camionPatente}' : ''}',
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              IconButton(
-                                tooltip: 'Editar ${chofer.nombre}',
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => showChoferFormDialog(
-                                  context,
-                                  chofer: chofer,
-                                ),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      Icons.badge_outlined,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          chofer.nombre,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            fontSize: 16,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${chofer.email} · Licencia ${chofer.licenciaClase} · '
+                                          '${!chofer.isActive
+                                              ? 'Cuenta inactiva'
+                                              : chofer.disponible
+                                              ? 'Disponible'
+                                              : 'No disponible'}'
+                                          '${chofer.camionPatente != null ? ' · Camión ${chofer.camionPatente}' : ''}',
+                                          style: TextStyle(
+                                            fontSize: 14,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              IconButton(
-                                tooltip: 'Desactivar ${chofer.nombre}',
-                                icon: const Icon(Icons.person_off_outlined),
-                                onPressed: chofer.isActive
-                                    ? () => _desactivar(context, ref, chofer)
-                                    : null,
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: <Widget>[
+                                  EcoStatusBadge(
+                                    label: lic.etiquetaCorta,
+                                    ok: lic.esVerificada,
+                                  ),
+                                  if (lic.borradoHabilitado)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: eco.pendienteContenedor,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        'Borrado habilitado',
+                                        style: TextStyle(
+                                          color: eco.onPendienteContenedor,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ),
+                                  OutlinedButton.icon(
+                                    onPressed: () => showChoferLicenciaDialog(
+                                      context,
+                                      chofer,
+                                    ),
+                                    icon: Icon(
+                                      lic.esVerificada
+                                          ? Icons.verified_user_rounded
+                                          : Icons.picture_as_pdf_outlined,
+                                    ),
+                                    label: Text(
+                                      lic.tieneArchivo
+                                          ? 'Revisar PDF'
+                                          : 'Licencia',
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Editar ${chofer.nombre}',
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => showChoferFormDialog(
+                                      context,
+                                      chofer: chofer,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Desactivar ${chofer.nombre}',
+                                    icon: const Icon(Icons.person_off_outlined),
+                                    onPressed: chofer.isActive
+                                        ? () =>
+                                              _desactivar(context, ref, chofer)
+                                        : null,
+                                  ),
+                                ],
                               ),
                             ],
                           ),

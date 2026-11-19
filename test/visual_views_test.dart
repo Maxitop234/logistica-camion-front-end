@@ -14,6 +14,37 @@ http.Response _datos(String metodo, String ruta) {
   if (ruta.startsWith('/rutas') || ruta.startsWith('/kpis')) {
     return jsonResponse(<String, Object?>{'message': 'Not found'}, 404);
   }
+  if (ruta == '/notificaciones/licencias') {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 10,
+          'motivo': 'Subí un archivo equivocado por error.',
+          'estado': 'pendiente',
+          'created_at': '2026-11-19T15:00:00Z',
+          'chofer': <String, Object?>{
+            'id': 7,
+            'nombre': 'Pedro Soto Muñoz de la Fuente',
+            'email': 'pedro.soto.muy.largo@ecoruta.test',
+            'licencia_clase': 'A4',
+            'licencia_estado': 'pendiente',
+            'tiene_archivo': true,
+          },
+        },
+      ],
+      'meta': <String, Object?>{'pendientes_count': 1},
+    });
+  }
+  if (ruta.endsWith('/licencia/archivo')) {
+    return http.Response.bytes(
+      '%PDF-1.4\n%%EOF\n'.codeUnits,
+      200,
+      headers: <String, String>{
+        'content-type': 'application/pdf',
+        'content-disposition': 'inline; filename="hoja_vida_conductor.pdf"',
+      },
+    );
+  }
   if (ruta.startsWith('/camiones')) {
     return jsonResponse(<String, Object?>{
       'data': <Object?>[
@@ -45,6 +76,15 @@ http.Response _datos(String metodo, String ruta) {
         'licencia_clase': 'A4',
         'disponible': true,
         'camion_actual': <String, Object?>{'id': 1, 'patente': 'AA1111'},
+        'licencia': <String, Object?>{
+          'estado': 'pendiente',
+          'tiene_archivo': true,
+          'archivo_nombre': 'hoja_vida_conductor.pdf',
+          'subida_en': '2026-11-19T14:30:00Z',
+          'borrado_habilitado': false,
+          'puede_subir': false,
+          'bloqueada': true,
+        },
       },
     ],
   });
@@ -207,5 +247,56 @@ void main() {
     for (final t in <String>['Claro', 'Oscuro', 'Sistema']) {
       expect(find.text(t), findsOneWidget);
     }
+  });
+
+  testVisual('licencia del chofer y notificaciones del administrador', (
+    tester,
+    c,
+  ) async {
+    await pumpVisual(
+      tester,
+      c,
+      role: 'chofer',
+      handler: (_, ruta) {
+        if (ruta == '/chofer/licencia') {
+          return jsonResponse(<String, Object?>{
+            'data': <String, Object?>{
+              'estado': 'pendiente',
+              'tiene_archivo': true,
+              'archivo_nombre': 'hoja_vida_conductor.pdf',
+              'subida_en': '2026-11-19T14:30:00Z',
+              'borrado_habilitado': false,
+              'puede_subir': false,
+              'bloqueada': true,
+              'ultima_solicitud': <String, Object?>{
+                'id': 10,
+                'motivo': 'Subí un archivo equivocado.',
+                'estado': 'pendiente',
+                'created_at': '2026-11-19T15:00:00Z',
+              },
+            },
+          });
+        }
+        return jsonResponse(rutaActivaJson());
+      },
+    );
+    await goToSection(tester, 'Mi licencia');
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+
+    // Panel de notificaciones y diálogo de revisión PDF en el administrador.
+    await pumpVisual(tester, c, role: 'administrador', handler: _datos);
+    await tester.tap(find.byTooltip('Notificaciones (1 pendientes)'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+
+    await goToSection(tester, 'Choferes');
+    await tester.tap(find.text('Revisar PDF'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
   });
 }

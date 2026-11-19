@@ -5,7 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
-import '../../../core/widgets/eco_schematic_map.dart';
+import '../../../core/widgets/eco_map.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../rutas/domain/estado_llenado.dart';

@@ -8,6 +8,7 @@ import '../../camiones/presentation/camiones_screen.dart';
 import '../../choferes/presentation/choferes_screen.dart';
 import '../../flota/presentation/flota_en_vivo_section.dart';
 import '../../kpis/presentation/kpis_section.dart';
+import '../../licencia/presentation/notificaciones_licencia_dialog.dart';
 import '../../rutas/presentation/rutas_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 
@@ -78,6 +79,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
 
     return ResponsiveShellScaffold(
       title: 'Portal Administrador · EcoRuta Temuco',
+      compactTitle: 'Admin · EcoRuta',
       subtitle: 'Somos Terranova · Centro de Control Operativo',
       destinations: <ShellDestination>[
         for (final _AdminSectionMeta section in _sections)
@@ -90,6 +92,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       selectedIndex: _selectedIndex,
       onDestinationSelected: _onSelectSection,
       actions: <Widget>[
+        const NotificacionesLicenciaButton(),
         const SettingsButton(),
         IconButton(
           icon: const Icon(Icons.logout_rounded),

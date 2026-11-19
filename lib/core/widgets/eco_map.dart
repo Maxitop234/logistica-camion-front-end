@@ -1,0 +1,526 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../../features/rutas/domain/estado_llenado.dart';
+import '../../features/rutas/domain/ruta_activa.dart';
+import '../providers.dart';
+import '../theme/eco_colors.dart';
+
+/// Par de colores (fondo / texto) y color de borde para un estado de llenado.
+/// Todos salen del tema, así cumplen el contraste en claro y oscuro.
+({Color fondo, Color texto, Color borde}) coloresLlenado(
+  BuildContext context,
+  EstadoLlenado estado,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  final eco = context.eco;
+  return switch (estado) {
+    EstadoLlenado.vacio => (
+      fondo: eco.exitoContenedor,
+      texto: eco.onExitoContenedor,
+      borde: eco.exito,
+    ),
+    EstadoLlenado.bajo => (
+      fondo: scheme.secondaryContainer,
+      texto: scheme.onSecondaryContainer,
+      borde: scheme.secondary,
+    ),
+    EstadoLlenado.medio => (
+      fondo: scheme.tertiaryContainer,
+      texto: scheme.onTertiaryContainer,
+      borde: scheme.tertiary,
+    ),
+    EstadoLlenado.alto => (
+      fondo: eco.pendienteContenedor,
+      texto: eco.onPendienteContenedor,
+      borde: eco.pendiente,
+    ),
+    EstadoLlenado.lleno => (
+      fondo: scheme.errorContainer,
+      texto: scheme.onErrorContainer,
+      borde: scheme.error,
+    ),
+  };
+}
+
+/// Insignia con el estado de llenado (color y texto).
+class EstadoLlenadoBadge extends StatelessWidget {
+  const EstadoLlenadoBadge({super.key, required this.estado, this.sufijo});
+
+  final EstadoLlenado estado;
+
+  /// Texto adicional, por ejemplo el porcentaje (`"· 92 %"`).
+  final String? sufijo;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = coloresLlenado(context, estado);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.fondo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        sufijo == null ? estado.etiqueta : '${estado.etiqueta} $sufijo',
+        style: TextStyle(
+          color: c.texto,
+          fontWeight: FontWeight.w800,
+          fontSize: 14,
+        ),
+      ),
+    );
+  }
+}
+
+/// Un marcador sobre el mapa de OpenStreetMap.
+class MapaMarcador {
+  const MapaMarcador({
+    required this.posicion,
+    required this.descripcion,
+    required this.fondo,
+    required this.texto,
+    required this.borde,
+    this.icono,
+    this.etiqueta,
+    this.destacado = false,
+  });
+
+  final GeoPunto posicion;
+
+  /// Texto del tooltip y de lectores de pantalla.
+  final String descripcion;
+  final Color fondo;
+  final Color texto;
+  final Color borde;
+
+  /// Ícono dentro del marcador (p. ej. camión) o, si es null, [etiqueta].
+  final IconData? icono;
+
+  /// Texto corto dentro del marcador (p. ej. número de parada).
+  final String? etiqueta;
+
+  /// Marcador más grande (p. ej. la siguiente parada o un camión).
+  final bool destacado;
+}
+
+/// Centro de Temuco usado cuando el mapa no recibe puntos.
+const LatLng _centroTemuco = LatLng(-38.7359, -72.5904);
+const double _zoomInicial = 13.0;
+const double _zoomPuntoUnico = 14.5;
+const double _zoomMinimo = 10.0;
+const double _zoomMaximo = 18.0;
+const double _zoomMaximoEncuadre = 15.5;
+
+/// Matriz de filtro oscuro suave (inversión + rotación de tono 180° atenuada):
+/// oscurece las teselas claras de OSM conservando azules para agua y verdes
+/// para parques sin brillos fuertes sobre el tema oscuro.
+const List<double> _matrizModoOscuro = <double>[
+  0.505, -1.258, -0.127, 0, 236,
+  -0.375, -0.378, -0.127, 0, 236,
+  -0.375, -1.258, 0.753, 0, 236,
+  0, 0, 0, 1, 0,
+];
+
+Widget _tileBuilderOscuro(
+  BuildContext context,
+  Widget tileWidget,
+  TileImage tile,
+) {
+  return ColorFiltered(
+    colorFilter: const ColorFilter.matrix(_matrizModoOscuro),
+    child: tileWidget,
+  );
+}
+
+/// Mapa interactivo con teselas de OpenStreetMap: muestra polilíneas de ruta,
+/// marcadores de camiones/contenedores/paradas, controles de zoom/encuadre y
+/// atribución obligatoria de OSM.
+class EcoMap extends ConsumerStatefulWidget {
+  const EcoMap({
+    super.key,
+    required this.marcadores,
+    this.trazado = const <GeoPunto>[],
+    this.semanticLabel = 'Mapa de OpenStreetMap',
+  });
+
+  final List<MapaMarcador> marcadores;
+
+  /// Recorrido planificado (polilínea) que se dibuja bajo los marcadores.
+  final List<GeoPunto> trazado;
+  final String semanticLabel;
+
+  @override
+  ConsumerState<EcoMap> createState() => _EcoMapState();
+}
+
+class _EcoMapState extends ConsumerState<EcoMap> {
+  final MapController _controller = MapController();
+
+  @override
+  void didUpdateWidget(EcoMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_trazadoCambio(oldWidget.trazado, widget.trazado)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _encuadrar();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool _trazadoCambio(List<GeoPunto> a, List<GeoPunto> b) {
+    if (a.length != b.length) {
+      return true;
+    }
+    if (a.isEmpty) {
+      return false;
+    }
+    return a.first.latitud != b.first.latitud ||
+        a.first.longitud != b.first.longitud ||
+        a.last.latitud != b.last.latitud ||
+        a.last.longitud != b.last.longitud;
+  }
+
+  List<LatLng> _puntosTotales() => <LatLng>[
+    for (final MapaMarcador m in widget.marcadores)
+      LatLng(m.posicion.latitud, m.posicion.longitud),
+    for (final GeoPunto p in widget.trazado) LatLng(p.latitud, p.longitud),
+  ];
+
+  CameraFit? _cameraFitPara(List<LatLng> puntos) {
+    if (puntos.isEmpty) {
+      return null;
+    }
+    final bounds = LatLngBounds.fromPoints(puntos);
+    final sinExtension =
+        (bounds.north - bounds.south).abs() < 1e-6 &&
+        (bounds.east - bounds.west).abs() < 1e-6;
+    if (sinExtension) {
+      return null;
+    }
+    return CameraFit.bounds(
+      bounds: bounds,
+      padding: const EdgeInsets.fromLTRB(40, 40, 72, 56),
+      maxZoom: _zoomMaximoEncuadre,
+    );
+  }
+
+  void _encuadrar() {
+    final puntos = _puntosTotales();
+    final fit = _cameraFitPara(puntos);
+    if (fit != null) {
+      _controller.fitCamera(fit);
+    } else if (puntos.isNotEmpty) {
+      _controller.move(puntos.first, _zoomPuntoUnico);
+    } else {
+      _controller.move(_centroTemuco, _zoomInicial);
+    }
+  }
+
+  void _cambiarZoom(double delta, {Offset? focoLocal}) {
+    final camara = _controller.camera;
+    final nuevoZoom = (camara.zoom + delta).clamp(_zoomMinimo, _zoomMaximo);
+    if (nuevoZoom == camara.zoom) {
+      return;
+    }
+    if (focoLocal == null) {
+      _controller.move(camara.center, nuevoZoom);
+      return;
+    }
+    // Mantiene bajo el cursor el punto geográfico al acercar o alejar.
+    final puntoBajoCursor = camara.screenOffsetToLatLng(focoLocal);
+    final mundoBajoCursor = camara.projectAtZoom(puntoBajoCursor, nuevoZoom);
+    final centroPantalla = Offset(
+      camara.nonRotatedSize.width / 2,
+      camara.nonRotatedSize.height / 2,
+    );
+    final nuevoCentro = camara.unprojectAtZoom(
+      mundoBajoCursor - (focoLocal - centroPantalla),
+      nuevoZoom,
+    );
+    _controller.move(nuevoCentro, nuevoZoom);
+  }
+
+  /// Intercepta la rueda del mouse sobre el mapa para que haga zoom sin
+  /// desplazar el `SingleChildScrollView` padre: hacia adelante (`dy < 0`)
+  /// acerca y hacia atrás (`dy > 0`) aleja.
+  void _manejarRueda(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) {
+      return;
+    }
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (PointerSignalEvent _) {
+        if (!mounted) {
+          return;
+        }
+        final paso = (event.scrollDelta.dy.abs() * 0.006).clamp(0.25, 1.0);
+        final delta = event.scrollDelta.dy < 0 ? paso : -paso;
+        _cambiarZoom(delta, focoLocal: event.localPosition);
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final esOscuro = Theme.of(context).brightness == Brightness.dark;
+    final tileProvider = ref.watch(mapTileProviderProvider);
+    final puntos = _puntosTotales();
+    final fitInicial = _cameraFitPara(puntos);
+    final centroInicial = puntos.isEmpty ? _centroTemuco : puntos.first;
+    final zoomInicial = puntos.isEmpty ? _zoomInicial : _zoomPuntoUnico;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final ancho = constraints.maxWidth;
+        final alto = (ancho * 0.6).clamp(240.0, 420.0);
+        return Semantics(
+          label: widget.semanticLabel,
+          container: true,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: SizedBox(
+              width: ancho,
+              height: alto,
+              child: Stack(
+                children: <Widget>[
+                  FlutterMap(
+                    mapController: _controller,
+                    options: MapOptions(
+                      initialCenter: centroInicial,
+                      initialZoom: zoomInicial,
+                      initialCameraFit: fitInicial,
+                      minZoom: _zoomMinimo,
+                      maxZoom: _zoomMaximo,
+                      backgroundColor: scheme.surfaceContainerHighest,
+                      // La rueda del mouse la gestiona `_manejarRueda` para
+                      // bloquear el scroll padre y hacer zoom bajo el cursor.
+                      interactionOptions: const InteractionOptions(
+                        flags:
+                            InteractiveFlag.drag |
+                            InteractiveFlag.pinchZoom |
+                            InteractiveFlag.doubleTapZoom |
+                            InteractiveFlag.doubleTapDragZoom,
+                      ),
+                    ),
+                    children: <Widget>[
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'cl.terranova.ecoruta',
+                        tileProvider: tileProvider,
+                        tileBuilder: esOscuro ? _tileBuilderOscuro : null,
+                        tileDisplay: tileProvider != null
+                            ? const TileDisplay.instantaneous()
+                            : const TileDisplay.fadeIn(),
+                      ),
+                      if (widget.trazado.length >= 2)
+                        PolylineLayer(
+                          polylines: <Polyline>[
+                            Polyline(
+                              points: <LatLng>[
+                                for (final GeoPunto p in widget.trazado)
+                                  LatLng(p.latitud, p.longitud),
+                              ],
+                              strokeWidth: 4.5,
+                              color: scheme.primary,
+                              borderStrokeWidth: 2.5,
+                              borderColor: eco.hero,
+                            ),
+                          ],
+                        ),
+                      MarkerLayer(
+                        markers: <Marker>[
+                          for (final MapaMarcador m in widget.marcadores)
+                            _marcador(m),
+                        ],
+                      ),
+                    ],
+                  ),
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: _ControlesMapa(
+                      onAcercar: () => _cambiarZoom(1),
+                      onAlejar: () => _cambiarZoom(-1),
+                      onCentrar: _encuadrar,
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    bottom: 10,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.surface.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: scheme.outlineVariant.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Text(
+                            '© OpenStreetMap contributors',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  // Capa translúcida arriba en el Stack: entra primera en el
+                  // hit-test para ganar el PointerScrollEvent antes que
+                  // FlutterMap y el SingleChildScrollView padre, dejando pasar
+                  // todos los clics, arrastres y tooltips hacia abajo.
+                  Positioned.fill(
+                    child: Listener(
+                      behavior: HitTestBehavior.translucent,
+                      onPointerSignal: _manejarRueda,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Marker _marcador(MapaMarcador m) {
+    final lado = m.destacado ? 40.0 : 32.0;
+    return Marker(
+      point: LatLng(m.posicion.latitud, m.posicion.longitud),
+      width: lado,
+      height: lado,
+      child: Tooltip(
+        message: m.descripcion,
+        child: Semantics(
+          label: m.descripcion,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: m.fondo,
+              shape: BoxShape.circle,
+              border: Border.all(color: m.borde, width: m.destacado ? 3 : 2),
+            ),
+            child: Center(
+              child: m.icono != null
+                  ? Icon(m.icono, size: lado * 0.55, color: m.texto)
+                  : ExcludeSemantics(
+                      child: Text(
+                        m.etiqueta ?? '',
+                        style: TextStyle(
+                          color: m.texto,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          height: 1,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botones de acercar, alejar y encuadrar el mapa (mínimo 48×48 px cada uno).
+class _ControlesMapa extends StatelessWidget {
+  const _ControlesMapa({
+    required this.onAcercar,
+    required this.onAlejar,
+    required this.onCentrar,
+  });
+
+  final VoidCallback onAcercar;
+  final VoidCallback onAlejar;
+  final VoidCallback onCentrar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final estilo = IconButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      tapTargetSize: MaterialTapTargetSize.padded,
+      foregroundColor: scheme.onSurface,
+    );
+    return SizedBox(
+      width: 48,
+      child: Material(
+        color: scheme.surface.withValues(alpha: 0.92),
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.7),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            IconButton(
+              tooltip: 'Acercar mapa',
+              style: estilo,
+              icon: const Icon(Icons.add_rounded),
+              onPressed: onAcercar,
+            ),
+            Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+            IconButton(
+              tooltip: 'Alejar mapa',
+              style: estilo,
+              icon: const Icon(Icons.remove_rounded),
+              onPressed: onAlejar,
+            ),
+            Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+            IconButton(
+              tooltip: 'Centrar mapa',
+              style: estilo,
+              icon: const Icon(Icons.center_focus_strong_rounded),
+              onPressed: onCentrar,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Leyenda de los estados de llenado (más elementos extra al inicio).
+class LeyendaLlenado extends StatelessWidget {
+  const LeyendaLlenado({super.key, this.extras = const <Widget>[]});
+
+  final List<Widget> extras;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        ...extras,
+        for (final EstadoLlenado e in EstadoLlenado.values)
+          EstadoLlenadoBadge(estado: e),
+      ],
+    );
+  }
+}

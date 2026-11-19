@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,20 @@ import 'package:logistica_camion_front_end/core/database/app_database.dart';
 import 'package:logistica_camion_front_end/core/providers.dart';
 import 'package:logistica_camion_front_end/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// PNG transparente de 1×1 para pruebas de mapa sin red.
+final Uint8List _teselaTransparente = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
+/// Proveedor de teselas en memoria para pruebas (sin peticiones HTTP).
+class _MemoriaTileProvider extends TileProvider {
+  @override
+  ImageProvider<Object> getImage(
+    TileCoordinates coordinates,
+    TileLayer options,
+  ) => MemoryImage(_teselaTransparente);
+}
 
 /// Respuesta de login válida del backend para el [role] indicado.
 http.Response loginOk(String role, {String nombre = 'Usuario Ejemplo'}) =>
@@ -56,6 +72,18 @@ Future<void> pumpApp(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPrefs),
         httpClientProvider.overrideWithValue(client),
+        mapTileProviderProvider.overrideWithValue(_MemoriaTileProvider()),
+        pdfViewerBuilderProvider.overrideWithValue(
+          (BuildContext context, Uint8List bytes, String sourceName) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Vista previa PDF · ${bytes.length} bytes',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
+        ),
         appDatabaseProvider.overrideWith((Ref ref) {
           if (database != null) {
             return database;
