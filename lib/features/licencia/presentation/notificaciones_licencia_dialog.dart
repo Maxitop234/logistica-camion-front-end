@@ -31,7 +31,9 @@ class NotificacionesLicenciaButton extends ConsumerWidget {
         0;
     final total = pendientesLicencia + pendientesReactivacion;
     return IconButton(
-      tooltip: total > 0 ? 'Notificaciones ($total pendientes)' : 'Notificaciones',
+      tooltip: total > 0
+          ? 'Notificaciones ($total pendientes)'
+          : 'Notificaciones',
       icon: Badge.count(
         count: total,
         isLabelVisible: total > 0,
@@ -223,9 +225,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                   Expanded(
                     child: Text(
                       'Notificaciones · Solicitudes',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
                   IconButton(
@@ -259,8 +260,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                       ),
                     )
                   : licencias.isEmpty &&
-                      reactivaciones.isEmpty &&
-                      pendientesRevision.isEmpty
+                        reactivaciones.isEmpty &&
+                        pendientesRevision.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
@@ -356,8 +357,8 @@ class _TarjetaRevisionPdf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final eco = context.eco;
     final lic = chofer.licencia;
+    final visual = LicenciaEstadoVisual.desde(context, lic);
     return EcoCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -397,11 +398,11 @@ class _TarjetaRevisionPdf extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton.icon(
             style: FilledButton.styleFrom(
-              backgroundColor: eco.infoContenedor,
-              foregroundColor: eco.onInfoContenedor,
+              backgroundColor: visual.fondo,
+              foregroundColor: visual.primerPlano,
             ),
             onPressed: onRevisar,
-            icon: const Icon(Icons.find_in_page_outlined),
+            icon: Icon(visual.icono),
             label: const Text('Revisar PDF'),
           ),
         ],
@@ -473,7 +474,10 @@ class _TarjetaReactivacion extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 6),
-          Text('Motivo del chofer: ${s.motivo}', style: const TextStyle(fontSize: 15)),
+          Text(
+            'Motivo del chofer: ${s.motivo}',
+            style: const TextStyle(fontSize: 15),
+          ),
           if (s.motivoRechazo != null &&
               s.motivoRechazo!.isNotEmpty) ...<Widget>[
             const SizedBox(height: 6),

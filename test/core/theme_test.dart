@@ -61,6 +61,10 @@ void main() {
           ),
           'onSurface/barra de navegación': (s.onSurface, s.surfaceContainer),
           'onError/error': (s.onError, s.error),
+          'onErrorContainer/errorContainer': (
+            s.onErrorContainer,
+            s.errorContainer,
+          ),
           'error/tarjeta': (s.error, tarjeta),
           'error/fondo abajo': (s.error, eco.fondoInferior),
           'onHero/hero': (eco.onHero, hero),
@@ -74,6 +78,10 @@ void main() {
             eco.pendienteContenedor,
           ),
           'onInfo/infoContenedor': (eco.onInfoContenedor, eco.infoContenedor),
+          'onNeutro/neutroContenedor': (
+            eco.onNeutroContenedor,
+            eco.neutroContenedor,
+          ),
           'info/tarjeta': (eco.info, tarjeta),
           'info/fondo abajo': (eco.info, eco.fondoInferior),
           'exito/tarjeta': (eco.exito, tarjeta),

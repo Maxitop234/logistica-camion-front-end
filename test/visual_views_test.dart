@@ -165,8 +165,15 @@ http.Response _datos(String metodo, String ruta) {
           'lentes': false,
         },
         'licencia': <String, Object?>{
-          'estado': 'pendiente',
+          'estado': 'rechazada',
           'tiene_archivo': false,
+          'motivo_rechazo': 'El documento no es la Hoja de Vida del Conductor',
+          'rechazada_en': '2026-11-20T14:30:00Z',
+          'rechazada_por': <String, Object?>{
+            'id': 1,
+            'nombre': 'María Administradora',
+            'email': 'admin@ecoruta.test',
+          },
           'borrado_habilitado': false,
           'puede_subir': true,
           'bloqueada': false,
@@ -392,7 +399,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await goToSection(tester, 'Choferes');
-    await tester.tap(find.text('Revisar PDF'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Licencia').first);
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
@@ -475,8 +482,7 @@ void main() {
                 'id': 1,
                 'tipo': 'licencia_verificada',
                 'titulo': 'Licencia verificada',
-                'mensaje':
-                    'Tu Hoja de Vida del Conductor fue verificada por el administrador.',
+                'mensaje': 'Tu Hoja de Vida del Conductor fue verificada por el administrador.',
                 'leida': false,
                 'created_at': '2026-11-20T13:00:00Z',
               },
@@ -484,8 +490,7 @@ void main() {
                 'id': 2,
                 'tipo': 'licencia_desverificada',
                 'titulo': 'Verificación de licencia removida',
-                'mensaje':
-                    'Tu documento PDF permanece guardado pendiente de revisión.',
+                'mensaje': 'Tu documento PDF permanece guardado pendiente de revisión.',
                 'leida': true,
                 'created_at': '2026-11-20T12:00:00Z',
               },

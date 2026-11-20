@@ -93,6 +93,9 @@ class LicenciaChofer {
     this.subidaEn,
     this.verificadaEn,
     this.verificadaPor,
+    this.motivoRechazo,
+    this.rechazadaEn,
+    this.rechazadaPor,
     this.borradoHabilitado = false,
     this.puedeSubir = true,
     this.bloqueada = false,
@@ -106,6 +109,9 @@ class LicenciaChofer {
       subidaEn = null,
       verificadaEn = null,
       verificadaPor = null,
+      motivoRechazo = null,
+      rechazadaEn = null,
+      rechazadaPor = null,
       borradoHabilitado = false,
       puedeSubir = true,
       bloqueada = false,
@@ -113,6 +119,7 @@ class LicenciaChofer {
 
   factory LicenciaChofer.fromJson(Map<String, dynamic> json) {
     final verificadaPor = json['verificada_por'] as Map<String, dynamic>?;
+    final rechazadaPor = json['rechazada_por'] as Map<String, dynamic>?;
     final ultima = json['ultima_solicitud'] as Map<String, dynamic>?;
     final tieneArchivo = (json['tiene_archivo'] as bool?) ?? false;
     final estado = (json['estado'] as String?) ?? 'pendiente';
@@ -126,6 +133,11 @@ class LicenciaChofer {
       verificadaPor: verificadaPor == null
           ? null
           : UsuarioResumen.fromJson(verificadaPor),
+      motivoRechazo: json['motivo_rechazo'] as String?,
+      rechazadaEn: _parseFecha(json['rechazada_en']),
+      rechazadaPor: rechazadaPor == null
+          ? null
+          : UsuarioResumen.fromJson(rechazadaPor),
       borradoHabilitado: borradoHabilitado,
       puedeSubir:
           (json['puede_subir'] as bool?) ??
@@ -144,6 +156,9 @@ class LicenciaChofer {
   final DateTime? subidaEn;
   final DateTime? verificadaEn;
   final UsuarioResumen? verificadaPor;
+  final String? motivoRechazo;
+  final DateTime? rechazadaEn;
+  final UsuarioResumen? rechazadaPor;
   final bool borradoHabilitado;
   final bool puedeSubir;
   final bool bloqueada;
@@ -151,16 +166,25 @@ class LicenciaChofer {
 
   bool get esVerificada => estado == 'verificada';
 
+  bool get esRechazada => estado == 'rechazada';
+
+  bool get esEnRevision => !esVerificada && !esRechazada && tieneArchivo;
+
+  bool get esSinPdf => !esVerificada && !esRechazada && !tieneArchivo;
+
   bool get tieneSolicitudPendiente => ultimaSolicitud?.esPendiente ?? false;
 
   String get etiquetaCorta {
     if (esVerificada) {
-      return 'Licencia verificada';
+      return 'Verificada';
+    }
+    if (esRechazada) {
+      return 'Rechazada';
     }
     if (tieneArchivo) {
-      return 'Pendiente con PDF';
+      return 'En revisión';
     }
-    return 'Pendiente sin PDF';
+    return 'Sin PDF';
   }
 }
 

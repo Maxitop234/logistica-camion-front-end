@@ -154,7 +154,24 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
     }
     await _ejecutarAccion(
       () => ref.read(licenciaRepositoryProvider).desverificarChofer(chofer.id),
-      'Verificación removida. El PDF de ${chofer.nombre} quedó pendiente de revisión.',
+      'Verificación removida. El PDF de ${chofer.nombre} quedó en revisión.',
+    );
+  }
+
+  Future<void> _rechazar(Chofer chofer) async {
+    final motivo = await showEcoDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) =>
+          _MotivoRechazoLicenciaDialog(nombreChofer: chofer.nombre),
+    );
+    if (motivo == null || !mounted) {
+      return;
+    }
+    await _ejecutarAccion(
+      () => ref
+          .read(licenciaRepositoryProvider)
+          .rechazarChofer(chofer.id, motivo: motivo),
+      'Licencia de ${chofer.nombre} rechazada. Podrá subir un nuevo PDF.',
     );
   }
 
@@ -321,13 +338,77 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
                         ),
                       ),
                     ],
+                    if (licencia.esRechazada) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Icon(Icons.gpp_bad, color: scheme.onErrorContainer),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    'Licencia rechazada',
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      color: scheme.onErrorContainer,
+                                    ),
+                                  ),
+                                  if (licencia.motivoRechazo != null &&
+                                      licencia
+                                          .motivoRechazo!
+                                          .isNotEmpty) ...<Widget>[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Motivo: ${licencia.motivoRechazo}',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: scheme.onErrorContainer,
+                                      ),
+                                    ),
+                                  ],
+                                  if (licencia.rechazadaEn != null ||
+                                      licencia.rechazadaPor !=
+                                          null) ...<Widget>[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Rechazada'
+                                      '${licencia.rechazadaEn != null ? ' el ${fechaHoraLocal(licencia.rechazadaEn!)}' : ''}'
+                                      '${licencia.rechazadaPor != null ? ' por ${licencia.rechazadaPor!.nombre}' : ''}',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        color: scheme.onErrorContainer,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     if (!licencia.tieneArchivo)
                       EcoCard(
                         padding: const EdgeInsets.all(16),
                         child: Text(
-                          'Este chofer aún no ha subido su Hoja de Vida del '
-                          'Conductor en PDF.',
+                          licencia.esRechazada
+                              ? 'El documento anterior fue eliminado tras el '
+                                    'rechazo. El chofer ya puede subir un nuevo PDF.'
+                              : 'Este chofer aún no ha subido su Hoja de Vida '
+                                    'del Conductor en PDF.',
                           style: TextStyle(
                             fontSize: 14,
                             color: scheme.onSurfaceVariant,
@@ -379,14 +460,26 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
                       spacing: 10,
                       runSpacing: 10,
                       children: <Widget>[
-                        if (licencia.tieneArchivo && !licencia.esVerificada)
+                        if (licencia.esEnRevision) ...<Widget>[
                           FilledButton.icon(
                             onPressed: _procesando
                                 ? null
                                 : () => _verificar(chofer),
-                            icon: const Icon(Icons.verified_user_rounded),
+                            icon: const Icon(Icons.verified),
                             label: const Text('Marcar como verificada'),
                           ),
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: scheme.errorContainer,
+                              foregroundColor: scheme.onErrorContainer,
+                            ),
+                            onPressed: _procesando
+                                ? null
+                                : () => _rechazar(chofer),
+                            icon: const Icon(Icons.gpp_bad),
+                            label: const Text('Rechazar'),
+                          ),
+                        ],
                         if (licencia.esVerificada)
                           OutlinedButton.icon(
                             onPressed: _procesando
@@ -418,6 +511,98 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MotivoRechazoLicenciaDialog extends StatefulWidget {
+  const _MotivoRechazoLicenciaDialog({required this.nombreChofer});
+
+  final String nombreChofer;
+
+  @override
+  State<_MotivoRechazoLicenciaDialog> createState() =>
+      _MotivoRechazoLicenciaDialogState();
+}
+
+class _MotivoRechazoLicenciaDialogState
+    extends State<_MotivoRechazoLicenciaDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _motivo = TextEditingController();
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('Rechazar licencia'),
+      content: SizedBox(
+        width: 460,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Se eliminará el PDF actual de ${widget.nombreChofer} y '
+                  'quedará en estado «Rechazada» para que pueda subir uno '
+                  'nuevo. Indica el motivo del rechazo:',
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _motivo,
+                  autofocus: true,
+                  maxLines: 3,
+                  minLines: 2,
+                  maxLength: 255,
+                  decoration: const InputDecoration(
+                    labelText: 'Motivo del rechazo',
+                    hintText:
+                        'Ej. El documento no es la Hoja de Vida del Conductor',
+                    hintMaxLines: 2,
+                    errorMaxLines: 3,
+                  ),
+                  validator: (String? v) {
+                    final texto = v?.trim() ?? '';
+                    if (texto.isEmpty) {
+                      return 'Indica el motivo del rechazo';
+                    }
+                    if (texto.length < 5) {
+                      return 'Escribe al menos 5 caracteres';
+                    }
+                    return null;
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: scheme.error,
+            foregroundColor: scheme.onError,
+          ),
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(_motivo.text.trim());
+            }
+          },
+          child: const Text('Confirmar rechazo'),
+        ),
+      ],
     );
   }
 }

@@ -24,6 +24,8 @@ Map<String, Object?> _licenciaJson({
   bool borradoHabilitado = false,
   Map<String, Object?>? ultimaSolicitud,
   Map<String, Object?>? verificadaPor,
+  String? motivoRechazo,
+  Map<String, Object?>? rechazadaPor,
 }) => <String, Object?>{
   'estado': estado,
   'tiene_archivo': tieneArchivo,
@@ -31,6 +33,9 @@ Map<String, Object?> _licenciaJson({
   'subida_en': tieneArchivo ? '2026-11-19T15:00:00Z' : null,
   'verificada_en': estado == 'verificada' ? '2026-11-19T16:00:00Z' : null,
   'verificada_por': verificadaPor,
+  'motivo_rechazo': motivoRechazo,
+  'rechazada_en': estado == 'rechazada' ? '2026-11-20T15:00:00Z' : null,
+  'rechazada_por': rechazadaPor,
   'borrado_habilitado': borradoHabilitado,
   'puede_subir': !tieneArchivo && estado != 'verificada',
   'bloqueada': tieneArchivo && !borradoHabilitado,
@@ -123,7 +128,7 @@ void main() {
         ],
       );
 
-      expect(find.text('Pendiente sin PDF'), findsOneWidget);
+      expect(find.text('Sin PDF'), findsOneWidget);
       expect(find.text('Subir documento'), findsNothing);
 
       await tester.tap(find.text('Seleccionar PDF'));
@@ -155,7 +160,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log, contains('POST /chofer/licencia'));
-      expect(find.text('Pendiente con PDF'), findsOneWidget);
+      expect(find.text('En revisión'), findsOneWidget);
       expect(find.text('Ver mi documento'), findsOneWidget);
       expect(find.text('Eliminar documento'), findsOneWidget);
     },
@@ -262,7 +267,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log, contains('DELETE /chofer/licencia'));
-      expect(find.text('Pendiente sin PDF'), findsOneWidget);
+      expect(find.text('Sin PDF'), findsOneWidget);
       expect(find.text('Seleccionar PDF'), findsOneWidget);
     },
   );
@@ -317,6 +322,21 @@ void main() {
             'data': _choferConLicencia(licenciaActual),
           });
         }
+        if (ruta == '/choferes/7/licencia/rechazar' && metodo == 'POST') {
+          licenciaActual = _licenciaJson(
+            estado: 'rechazada',
+            tieneArchivo: false,
+            motivoRechazo: 'El documento no es la Hoja de Vida del Conductor',
+            rechazadaPor: <String, Object?>{
+              'id': 1,
+              'nombre': 'Admin Prueba',
+              'email': 'admin@ecoruta.test',
+            },
+          );
+          return jsonResponse(<String, Object?>{
+            'data': _choferConLicencia(licenciaActual),
+          });
+        }
         if (ruta == '/choferes/7/licencia' && metodo == 'DELETE') {
           licenciaActual = _licenciaJson();
           return jsonResponse(<String, Object?>{
@@ -329,9 +349,9 @@ void main() {
       }, size: const Size(1280, 900));
 
       expect(find.text('Pedro Soto'), findsOneWidget);
-      expect(find.text('Pendiente con PDF'), findsOneWidget);
+      expect(find.text('En revisión'), findsOneWidget);
 
-      await tester.tap(find.text('Revisar PDF'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Licencia'));
       await tester.pumpAndSettle();
 
       expect(find.text('Licencia · Pedro Soto'), findsOneWidget);
@@ -345,10 +365,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log.lines, contains('POST /choferes/7/licencia/verificar'));
-      expect(find.text('Licencia verificada'), findsOneWidget);
+      expect(find.text('Verificada'), findsOneWidget);
 
       // Puede quitar verificación sin eliminar el PDF.
-      await tester.tap(find.text('Revisar PDF'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Licencia'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Quitar verificación'));
       await tester.pumpAndSettle();
@@ -358,20 +378,125 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log.lines, contains('POST /choferes/7/licencia/desverificar'));
-      expect(find.text('Pendiente con PDF'), findsOneWidget);
+      expect(find.text('En revisión'), findsOneWidget);
 
-      // Vuelve a verificar y luego destraba eliminando el PDF.
-      await tester.tap(find.text('Revisar PDF'));
+      // Puede rechazar con motivo obligatorio estando En revisión.
+      await tester.tap(find.widgetWithText(FilledButton, 'Licencia'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Destrabar licencia'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+
+      // Motivo obligatorio.
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirmar rechazo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Indica el motivo del rechazo'), findsOneWidget);
+
+      await tester.enterText(
+        find.byType(TextFormField),
+        'El documento no es la Hoja de Vida del Conductor',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Confirmar rechazo'));
+      await tester.pumpAndSettle();
+
+      expect(log.lines, contains('POST /choferes/7/licencia/rechazar'));
+      expect(log.bodies.last, <String, Object?>{
+        'motivo': 'El documento no es la Hoja de Vida del Conductor',
+      });
+      expect(find.text('Rechazada'), findsOneWidget);
+
+      // Al reabrir Licencia de un chofer rechazado se muestra el motivo y quién rechazó.
+      await tester.tap(find.widgetWithText(FilledButton, 'Licencia'));
+      await tester.pumpAndSettle();
+      expect(find.text('Licencia rechazada'), findsOneWidget);
+      expect(
+        find.text('Motivo: El documento no es la Hoja de Vida del Conductor'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('por Admin Prueba'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'chofer ve estado Rechazada en rojo con motivo y al subir nuevo PDF pasa a En revisión',
+    (tester) async {
+      var rechazada = true;
+      final log = <String>[];
+
+      final client = MockClient((http.Request r) async {
+        final ruta = r.url.path.replaceFirst('/api/v1', '');
+        log.add('${r.method} $ruta');
+        if (ruta == '/chofer/ruta-activa') {
+          return jsonResponse(rutaActivaJson());
+        }
+        if (ruta == '/chofer/licencia' && r.method == 'POST') {
+          rechazada = false;
+          return jsonResponse(<String, Object?>{
+            'data': _licenciaJson(
+              estado: 'pendiente',
+              tieneArchivo: true,
+              archivoNombre: 'hoja_correcta.pdf',
+            ),
+          }, 201);
+        }
+        if (ruta == '/chofer/licencia') {
+          return jsonResponse(<String, Object?>{
+            'data': rechazada
+                ? _licenciaJson(
+                    estado: 'rechazada',
+                    tieneArchivo: false,
+                    motivoRechazo: 'Falta página del Registro Civil',
+                  )
+                : _licenciaJson(
+                    estado: 'pendiente',
+                    tieneArchivo: true,
+                    archivoNombre: 'hoja_correcta.pdf',
+                  ),
+          });
+        }
+        return jsonResponse(<String, Object?>{'data': null});
+      });
+
+      await _abrirMiLicencia(
+        tester,
+        client: client,
+        overrides: <Override>[
+          seleccionarPdfProvider.overrideWithValue(
+            () async => PdfSeleccionado(
+              nombre: 'hoja_correcta.pdf',
+              bytes: _pdfEjemplo,
+            ),
+          ),
+        ],
+      );
+
+      expect(find.text('Rechazada'), findsOneWidget);
+      expect(find.byIcon(Icons.gpp_bad), findsWidgets);
+      expect(
+        find.textContaining(
+          'Motivo del rechazo: Falta página del Registro Civil',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Seleccionar PDF'), findsOneWidget);
+
+      await tester.tap(find.text('Seleccionar PDF'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Subir documento'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Continuar'));
       await tester.pumpAndSettle();
       await tester.tap(
-        find.widgetWithText(FilledButton, 'Destrabar y eliminar PDF'),
+        find.widgetWithText(FilledButton, 'Confirmar subida definitiva'),
       );
       await tester.pumpAndSettle();
 
-      expect(log.lines, contains('DELETE /choferes/7/licencia'));
-      expect(find.text('Pendiente sin PDF'), findsOneWidget);
+      expect(log, contains('POST /chofer/licencia'));
+      expect(find.text('En revisión'), findsOneWidget);
+      expect(find.text('Rechazada'), findsNothing);
     },
   );
 

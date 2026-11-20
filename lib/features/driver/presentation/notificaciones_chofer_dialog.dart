@@ -112,9 +112,8 @@ class _NotificacionesChoferDialogState
                   Expanded(
                     child: Text(
                       'Mis notificaciones',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
                   IconButton(
@@ -156,8 +155,7 @@ class _NotificacionesChoferDialogState
                     message: e is ApiException
                         ? e.message
                         : 'No se pudieron cargar tus notificaciones.',
-                    onRetry: () =>
-                        ref.invalidate(notificacionesChoferProvider),
+                    onRetry: () => ref.invalidate(notificacionesChoferProvider),
                   ),
                 ),
                 data: (_) => lista.isEmpty
@@ -208,30 +206,37 @@ class _TarjetaNotificacionChofer extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
-    final (IconData icono, Color fondoIcono, Color fgIcono) =
-        switch (notificacion.tipo) {
-          'licencia_verificada' || 'cuenta_reactivada' || 'borrado_aprobado' =>
-            (
-              Icons.check_circle_outline_rounded,
-              eco.exitoContenedor,
-              eco.onExitoContenedor,
-            ),
-          'licencia_desverificada' || 'licencia_destrabada' => (
-            Icons.info_outline_rounded,
-            eco.infoContenedor,
-            eco.onInfoContenedor,
-          ),
-          'borrado_rechazado' || 'reactivacion_rechazada' => (
-            Icons.cancel_outlined,
-            scheme.errorContainer,
-            scheme.onErrorContainer,
-          ),
-          _ => (
-            Icons.notifications_none_rounded,
-            scheme.secondaryContainer,
-            scheme.onSecondaryContainer,
-          ),
-        };
+    final (
+      IconData icono,
+      Color fondoIcono,
+      Color fgIcono,
+    ) = switch (notificacion.tipo) {
+      'licencia_verificada' || 'cuenta_reactivada' || 'borrado_aprobado' => (
+        Icons.check_circle_outline_rounded,
+        eco.exitoContenedor,
+        eco.onExitoContenedor,
+      ),
+      'licencia_desverificada' || 'licencia_destrabada' => (
+        Icons.info_outline_rounded,
+        eco.infoContenedor,
+        eco.onInfoContenedor,
+      ),
+      'licencia_rechazada' => (
+        Icons.gpp_bad,
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+      ),
+      'borrado_rechazado' || 'reactivacion_rechazada' => (
+        Icons.cancel_outlined,
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+      ),
+      _ => (
+        Icons.notifications_none_rounded,
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+      ),
+    };
 
     return EcoCard(
       padding: const EdgeInsets.all(16),

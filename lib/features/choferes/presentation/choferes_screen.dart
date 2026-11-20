@@ -121,9 +121,8 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
             Expanded(
               child: Text(
                 'Choferes',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             FilledButton.icon(
@@ -192,17 +191,12 @@ class _ChoferCard extends StatelessWidget {
     final eco = context.eco;
     final lic = chofer.licencia;
     final esInactivo = !chofer.isActive;
-    final pdfPorRevisar = !lic.esVerificada && lic.tieneArchivo;
 
     final (String estadoTexto, Color bgEstado, Color fgEstado) = esInactivo
         ? ('Cuenta inactiva', scheme.errorContainer, scheme.onErrorContainer)
         : chofer.disponible
         ? ('Disponible', eco.exitoContenedor, eco.onExitoContenedor)
-        : (
-            'No disponible',
-            eco.pendienteContenedor,
-            eco.onPendienteContenedor,
-          );
+        : ('No disponible', eco.pendienteContenedor, eco.onPendienteContenedor);
 
     final String? notaDisponibilidad = esInactivo
         ? 'Cuenta inactiva'
@@ -349,7 +343,8 @@ class _ChoferCard extends StatelessWidget {
                       ? onToggleDisponible
                       : null,
                 ),
-                if (esInactivo && chofer.motivoDesactivacion != null) ...<Widget>[
+                if (esInactivo &&
+                    chofer.motivoDesactivacion != null) ...<Widget>[
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
@@ -389,7 +384,7 @@ class _ChoferCard extends StatelessWidget {
                 ],
               ],
             ),
-            // 3. Pie: Reactivar (si inactivo), Revisar PDF / Licencia y Editar.
+            // 3. Pie: Reactivar (si inactivo), Licencia y Editar.
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: Wrap(
@@ -402,26 +397,10 @@ class _ChoferCard extends StatelessWidget {
                       icon: const Icon(Icons.person_add_alt_1_rounded),
                       label: const Text('Reactivar'),
                     ),
-                  if (pdfPorRevisar)
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: eco.infoContenedor,
-                        foregroundColor: eco.onInfoContenedor,
-                      ),
-                      onPressed: onRevisarLicencia,
-                      icon: const Icon(Icons.find_in_page_outlined),
-                      label: const Text('Revisar PDF'),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      onPressed: onRevisarLicencia,
-                      icon: Icon(
-                        lic.esVerificada
-                            ? Icons.verified_user_rounded
-                            : Icons.upload_file_outlined,
-                      ),
-                      label: Text(lic.tieneArchivo ? 'Revisar PDF' : 'Licencia'),
-                    ),
+                  LicenciaEstadoButton(
+                    licencia: lic,
+                    onPressed: onRevisarLicencia,
+                  ),
                   Tooltip(
                     message: 'Editar ${chofer.nombre}',
                     child: FilledButton.tonalIcon(

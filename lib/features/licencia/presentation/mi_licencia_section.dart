@@ -14,6 +14,7 @@ import '../../../core/zoom/eco_scale.dart';
 import '../application/licencia_notifiers.dart';
 import '../data/licencia_repository.dart';
 import '../domain/licencia_chofer.dart';
+import 'licencia_estado_badge.dart';
 
 /// Límite de tamaño permitido por el servidor (5 MB).
 const int _tamanoMaximoPdfBytes = 5 * 1024 * 1024;
@@ -75,9 +76,8 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
     // Paso 1: confirmación con casilla explícita de revisión y bloqueo.
     final paso1 = await showEcoDialog<bool>(
       context: context,
-      builder: (BuildContext ctx) => _Paso1ConfirmacionDialog(
-        nombreArchivo: pdf.nombre,
-      ),
+      builder: (BuildContext ctx) =>
+          _Paso1ConfirmacionDialog(nombreArchivo: pdf.nombre),
     );
     if (paso1 != true || !mounted) {
       return;
@@ -126,7 +126,7 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
         });
         showEcoSnackBar(
           messenger,
-          'Documento subido. Tu licencia está pendiente de verificación.',
+          'Documento subido. Tu licencia quedó en revisión.',
           zoom: zoom,
         );
       }
@@ -387,20 +387,19 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
                   children: <Widget>[
                     Text(
                       'Estado actual',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
-                    EcoStatusBadge(
-                      label: licencia.etiquetaCorta,
-                      ok: licencia.esVerificada,
-                    ),
+                    LicenciaEstadoBadge(licencia: licencia),
                   ],
                 ),
                 const SizedBox(height: 10),
                 Text(
                   licencia.esVerificada
                       ? 'Tu licencia fue verificada por administración.'
+                      : licencia.esRechazada
+                      ? 'Tu documento anterior fue rechazado por administración. '
+                            'Revisa el motivo y sube nuevamente tu Hoja de Vida del Conductor en PDF.'
                       : licencia.tieneArchivo
                       ? 'Tu PDF fue recibido y está en revisión. Por seguridad no '
                             'puedes reemplazarlo ni borrarlo sin autorización del administrador.'
@@ -411,6 +410,18 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                if (licencia.esRechazada) ...<Widget>[
+                  const SizedBox(height: 12),
+                  _BannerAviso(
+                    icono: Icons.gpp_bad,
+                    fondo: scheme.errorContainer,
+                    texto: scheme.onErrorContainer,
+                    mensaje:
+                        'Motivo del rechazo: '
+                        '${licencia.motivoRechazo ?? 'Documento rechazado por administración.'}'
+                        '${licencia.rechazadaEn != null ? ' (${fechaHoraLocal(licencia.rechazadaEn!)})' : ''}',
+                  ),
+                ],
                 if (licencia.subidaEn != null) ...<Widget>[
                   const SizedBox(height: 8),
                   Text(
@@ -489,9 +500,8 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
                 children: <Widget>[
                   Text(
                     'Subir Hoja de Vida del Conductor (PDF)',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -537,9 +547,8 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
                     const SizedBox(height: 16),
                     Text(
                       'Vista previa obligatoria antes de subir',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 8),
                     EcoPdfViewer(

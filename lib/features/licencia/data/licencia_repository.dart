@@ -22,14 +22,12 @@ class LicenciaRepository {
     required String nombre,
     required Uint8List bytes,
   }) async {
-    final json =
-        await _api.uploadFile(
-              '/chofer/licencia',
-              field: 'archivo',
-              filename: nombre,
-              bytes: bytes,
-            )
-            as Map<String, dynamic>;
+    final json = await _api.uploadFile(
+      '/chofer/licencia',
+      field: 'archivo',
+      filename: nombre,
+      bytes: bytes,
+    ) as Map<String, dynamic>;
     return LicenciaChofer.fromJson(json['data'] as Map<String, dynamic>);
   }
 
@@ -37,13 +35,11 @@ class LicenciaRepository {
       _api.download('/chofer/licencia/archivo');
 
   Future<SolicitudBorradoLicencia> solicitarBorrado(String motivo) async {
-    final json =
-        await _api.send(
-              'POST',
-              '/chofer/licencia/solicitud-borrado',
-              body: <String, Object?>{'motivo': motivo},
-            )
-            as Map<String, dynamic>;
+    final json = await _api.send(
+      'POST',
+      '/chofer/licencia/solicitud-borrado',
+      body: <String, Object?>{'motivo': motivo},
+    ) as Map<String, dynamic>;
     return SolicitudBorradoLicencia.fromJson(
       json['data'] as Map<String, dynamic>,
     );
@@ -63,6 +59,13 @@ class LicenciaRepository {
 
   Future<void> desverificarChofer(int choferId) =>
       _api.send('POST', '/choferes/$choferId/licencia/desverificar');
+
+  Future<void> rechazarChofer(int choferId, {required String motivo}) =>
+      _api.send(
+        'POST',
+        '/choferes/$choferId/licencia/rechazar',
+        body: <String, Object?>{'motivo': motivo},
+      );
 
   Future<void> destrabarChofer(int choferId) =>
       _api.send('DELETE', '/choferes/$choferId/licencia');
@@ -108,14 +111,12 @@ class LicenciaRepository {
   Future<void> aprobarSolicitud(int solicitudId) =>
       _api.send('POST', '/notificaciones/licencias/$solicitudId/aprobar');
 
-  Future<void> rechazarSolicitud(
-    int solicitudId, {
-    String? respuestaAdmin,
-  }) => _api.send(
-    'POST',
-    '/notificaciones/licencias/$solicitudId/rechazar',
-    body: <String, Object?>{'respuesta_admin': respuestaAdmin},
-  );
+  Future<void> rechazarSolicitud(int solicitudId, {String? respuestaAdmin}) =>
+      _api.send(
+        'POST',
+        '/notificaciones/licencias/$solicitudId/rechazar',
+        body: <String, Object?>{'respuesta_admin': respuestaAdmin},
+      );
 }
 
 final licenciaRepositoryProvider = Provider<LicenciaRepository>(

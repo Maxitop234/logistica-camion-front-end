@@ -59,9 +59,11 @@ void main() {
       expect(find.text('pedro@ecoruta.test'), findsOneWidget);
       expect(find.text('Licencia A4'), findsOneWidget);
       expect(find.text('AA1111'), findsOneWidget);
-      // PDF subido por revisar destaca el botón Revisar PDF como FilledButton.
-      expect(find.widgetWithText(FilledButton, 'Revisar PDF'), findsOneWidget);
-      expect(find.byIcon(Icons.find_in_page_outlined), findsWidgets);
+      // El botón siempre dice "Licencia" y comparte color e ícono con el chip "En revisión".
+      expect(find.text('En revisión'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Licencia'), findsOneWidget);
+      expect(find.text('Revisar PDF'), findsNothing);
+      expect(find.byIcon(Icons.hourglass_top), findsNWidgets(2));
 
       final avatarWidget = tester.widget<EcoChoferAvatar>(
         find.byType(EcoChoferAvatar),
@@ -161,50 +163,51 @@ void main() {
     },
   );
 
-  testWidgets('desactivar un chofer eligiendo Otro exige motivo personalizado', (
-    tester,
-  ) async {
-    final log = await pumpAdminSection(
-      tester,
-      'Choferes',
-      (_, _) => jsonResponse(<String, Object?>{
-        'data': <Object?>[_chofer()],
-      }),
-    );
+  testWidgets(
+    'desactivar un chofer eligiendo Otro exige motivo personalizado',
+    (tester) async {
+      final log = await pumpAdminSection(
+        tester,
+        'Choferes',
+        (_, _) => jsonResponse(<String, Object?>{
+          'data': <Object?>[_chofer()],
+        }),
+      );
 
-    await tester.tap(find.byTooltip('Más acciones Pedro Soto'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Dar de baja'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Más acciones Pedro Soto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dar de baja'));
+      await tester.pumpAndSettle();
 
-    // Selecciona "Otro" en el selector de motivos.
-    await tester.tap(find.text('Licencia médica'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Otro').last);
-    await tester.pumpAndSettle();
+      // Selecciona "Otro" en el selector de motivos.
+      await tester.tap(find.text('Licencia médica'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Otro').last);
+      await tester.pumpAndSettle();
 
-    // Sin motivo no se puede desactivar.
-    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Indica el motivo de la desactivación'), findsOneWidget);
-    await tester.enterText(find.byType(TextFormField), 'abc');
-    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Escribe al menos 5 caracteres'), findsOneWidget);
-    expect(log.lines.where((String l) => l.startsWith('DELETE')), isEmpty);
+      // Sin motivo no se puede desactivar.
+      await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Indica el motivo de la desactivación'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'abc');
+      await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escribe al menos 5 caracteres'), findsOneWidget);
+      expect(log.lines.where((String l) => l.startsWith('DELETE')), isEmpty);
 
-    await tester.enterText(
-      find.byType(TextFormField),
-      '  Reasignación temporal  ',
-    );
-    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField),
+        '  Reasignación temporal  ',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+      await tester.pumpAndSettle();
 
-    expect(log.lines, contains('DELETE /choferes/7'));
-    expect(log.bodies.last, <String, Object?>{
-      'motivo': 'Reasignación temporal',
-    });
-  });
+      expect(log.lines, contains('DELETE /choferes/7'));
+      expect(log.bodies.last, <String, Object?>{
+        'motivo': 'Reasignación temporal',
+      });
+    },
+  );
 
   testWidgets('cancelar la desactivación no llama al backend', (tester) async {
     final log = await pumpAdminSection(
@@ -242,7 +245,10 @@ void main() {
         });
       });
 
-      expect(find.text('Motivo desactivación: Licencia médica'), findsOneWidget);
+      expect(
+        find.text('Motivo desactivación: Licencia médica'),
+        findsOneWidget,
+      );
       expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Reactivar'));
@@ -251,6 +257,71 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(log.lines, contains('POST /choferes/7/reactivar'));
+    },
+  );
+
+  testWidgets(
+    'muestra los 4 estados de licencia con su texto, ícono y botón siempre rotulado Licencia',
+    (tester) async {
+      await pumpAdminSection(
+        tester,
+        'Choferes',
+        (_, _) => jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              ..._chofer(),
+              'id': 1,
+              'nombre': 'Sin Archivo',
+              'licencia': <String, Object?>{
+                'estado': 'pendiente',
+                'tiene_archivo': false,
+              },
+            },
+            <String, Object?>{
+              ..._chofer(),
+              'id': 2,
+              'nombre': 'En Revision',
+              'licencia': <String, Object?>{
+                'estado': 'pendiente',
+                'tiene_archivo': true,
+              },
+            },
+            <String, Object?>{
+              ..._chofer(),
+              'id': 3,
+              'nombre': 'Ya Verificada',
+              'licencia': <String, Object?>{
+                'estado': 'verificada',
+                'tiene_archivo': true,
+              },
+            },
+            <String, Object?>{
+              ..._chofer(),
+              'id': 4,
+              'nombre': 'Fue Rechazada',
+              'licencia': <String, Object?>{
+                'estado': 'rechazada',
+                'tiene_archivo': false,
+                'motivo_rechazo': 'Documento ilegible',
+              },
+            },
+          ],
+        }),
+        size: const Size(1400, 1200),
+      );
+
+      expect(find.text('Sin PDF'), findsOneWidget);
+      expect(find.text('En revisión'), findsOneWidget);
+      expect(find.text('Verificada'), findsOneWidget);
+      expect(find.text('Rechazada'), findsOneWidget);
+
+      expect(find.byIcon(Icons.upload_file), findsNWidgets(2));
+      expect(find.byIcon(Icons.hourglass_top), findsNWidgets(2));
+      expect(find.byIcon(Icons.verified), findsNWidgets(2));
+      expect(find.byIcon(Icons.gpp_bad), findsNWidgets(2));
+
+      expect(find.widgetWithText(FilledButton, 'Licencia'), findsNWidgets(4));
+      expect(find.text('Revisar PDF'), findsNothing);
     },
   );
 }

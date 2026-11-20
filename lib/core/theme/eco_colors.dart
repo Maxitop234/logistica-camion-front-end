@@ -29,6 +29,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
     required this.info,
     required this.infoContenedor,
     required this.onInfoContenedor,
+    required this.neutroContenedor,
+    required this.onNeutroContenedor,
     required this.logoClaro,
     required this.logoOscuro,
   });
@@ -72,6 +74,10 @@ class EcoColors extends ThemeExtension<EcoColors> {
   final Color infoContenedor;
   final Color onInfoContenedor;
 
+  /// Estado neutro / sin archivo (gris con contraste >= 4.5:1).
+  final Color neutroContenedor;
+  final Color onNeutroContenedor;
+
   /// Verde claro del símbolo de reciclaje (cuerpo y punta).
   final Color logoClaro;
 
@@ -99,6 +105,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
     info: Color(0xFF0E5A8A),
     infoContenedor: Color(0xFFD6ECFA),
     onInfoContenedor: Color(0xFF0B3D5E),
+    neutroContenedor: Color(0xFFE5E9E6),
+    onNeutroContenedor: Color(0xFF333B36),
     logoClaro: Color(0xFF96C232),
     logoOscuro: Color(0xFF7FAC30),
   );
@@ -124,6 +132,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
     info: Color(0xFF8CCCF7),
     infoContenedor: Color(0xFF123F5C),
     onInfoContenedor: Color(0xFFD8F0FF),
+    neutroContenedor: Color(0xFF2D3531),
+    onNeutroContenedor: Color(0xFFE0E5E2),
     logoClaro: Color(0xFF96C232),
     logoOscuro: Color(0xFF7FAC30),
   );
@@ -149,6 +159,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
     Color? info,
     Color? infoContenedor,
     Color? onInfoContenedor,
+    Color? neutroContenedor,
+    Color? onNeutroContenedor,
     Color? logoClaro,
     Color? logoOscuro,
   }) {
@@ -173,6 +185,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
       info: info ?? this.info,
       infoContenedor: infoContenedor ?? this.infoContenedor,
       onInfoContenedor: onInfoContenedor ?? this.onInfoContenedor,
+      neutroContenedor: neutroContenedor ?? this.neutroContenedor,
+      onNeutroContenedor: onNeutroContenedor ?? this.onNeutroContenedor,
       logoClaro: logoClaro ?? this.logoClaro,
       logoOscuro: logoOscuro ?? this.logoOscuro,
     );
@@ -211,6 +225,8 @@ class EcoColors extends ThemeExtension<EcoColors> {
       info: mezcla(info, other.info),
       infoContenedor: mezcla(infoContenedor, other.infoContenedor),
       onInfoContenedor: mezcla(onInfoContenedor, other.onInfoContenedor),
+      neutroContenedor: mezcla(neutroContenedor, other.neutroContenedor),
+      onNeutroContenedor: mezcla(onNeutroContenedor, other.onNeutroContenedor),
       logoClaro: mezcla(logoClaro, other.logoClaro),
       logoOscuro: mezcla(logoOscuro, other.logoOscuro),
     );

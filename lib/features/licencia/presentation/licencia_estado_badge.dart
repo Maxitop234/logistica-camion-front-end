@@ -3,11 +3,69 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../domain/licencia_chofer.dart';
 
-/// Insignia visual con color e ícono diferenciados para los 3 estados de
-/// verificación de licencia:
-/// - Sin PDF: naranjo + documento faltante.
-/// - PDF subido (por revisar): azul/celeste + ícono de revisión.
-/// - Verificada: verde + escudo de verificación.
+/// Especificación visual unificada (etiqueta, ícono y colores del tema) para
+/// los 4 estados posibles de la licencia de conducir, compartida entre la vista
+/// del administrador y la del chofer.
+@immutable
+class LicenciaEstadoVisual {
+  const LicenciaEstadoVisual({
+    required this.etiqueta,
+    required this.icono,
+    required this.fondo,
+    required this.primerPlano,
+  });
+
+  /// Resuelve etiqueta, ícono y colores desde [EcoColors] y [ColorScheme]:
+  /// - Sin PDF: gris (`neutroContenedor`) + `Icons.upload_file`
+  /// - En revisión: ámbar/naranjo (`pendienteContenedor`) + `Icons.hourglass_top`
+  /// - Verificada: verde (`exitoContenedor`) + `Icons.verified`
+  /// - Rechazada: rojo (`errorContainer`) + `Icons.gpp_bad`
+  factory LicenciaEstadoVisual.desde(
+    BuildContext context,
+    LicenciaChofer licencia,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+
+    if (licencia.esVerificada) {
+      return LicenciaEstadoVisual(
+        etiqueta: 'Verificada',
+        icono: Icons.verified,
+        fondo: eco.exitoContenedor,
+        primerPlano: eco.onExitoContenedor,
+      );
+    }
+    if (licencia.esRechazada) {
+      return LicenciaEstadoVisual(
+        etiqueta: 'Rechazada',
+        icono: Icons.gpp_bad,
+        fondo: scheme.errorContainer,
+        primerPlano: scheme.onErrorContainer,
+      );
+    }
+    if (licencia.tieneArchivo) {
+      return LicenciaEstadoVisual(
+        etiqueta: 'En revisión',
+        icono: Icons.hourglass_top,
+        fondo: eco.pendienteContenedor,
+        primerPlano: eco.onPendienteContenedor,
+      );
+    }
+    return LicenciaEstadoVisual(
+      etiqueta: 'Sin PDF',
+      icono: Icons.upload_file,
+      fondo: eco.neutroContenedor,
+      primerPlano: eco.onNeutroContenedor,
+    );
+  }
+
+  final String etiqueta;
+  final IconData icono;
+  final Color fondo;
+  final Color primerPlano;
+}
+
+/// Chip de estado de licencia que reutiliza [LicenciaEstadoVisual].
 class LicenciaEstadoBadge extends StatelessWidget {
   const LicenciaEstadoBadge({super.key, required this.licencia});
 
@@ -15,45 +73,24 @@ class LicenciaEstadoBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final eco = context.eco;
-    final (Color fondo, Color fg, IconData icono, String etiqueta) =
-        licencia.esVerificada
-        ? (
-            eco.exitoContenedor,
-            eco.onExitoContenedor,
-            Icons.verified_user_rounded,
-            licencia.etiquetaCorta,
-          )
-        : licencia.tieneArchivo
-        ? (
-            eco.infoContenedor,
-            eco.onInfoContenedor,
-            Icons.find_in_page_outlined,
-            licencia.etiquetaCorta,
-          )
-        : (
-            eco.pendienteContenedor,
-            eco.onPendienteContenedor,
-            Icons.upload_file_outlined,
-            licencia.etiquetaCorta,
-          );
+    final visual = LicenciaEstadoVisual.desde(context, licencia);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: fondo,
+        color: visual.fondo,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icono, size: 16, color: fg),
+          Icon(visual.icono, size: 16, color: visual.primerPlano),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
-              etiqueta,
+              visual.etiqueta,
               style: TextStyle(
-                color: fg,
+                color: visual.primerPlano,
                 fontWeight: FontWeight.w800,
                 fontSize: 14,
               ),
@@ -61,6 +98,34 @@ class LicenciaEstadoBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Botón «Licencia» con texto fijo y el mismo color e ícono del tema que
+/// [LicenciaEstadoBadge] para cada estado (≥ 48×48 px).
+class LicenciaEstadoButton extends StatelessWidget {
+  const LicenciaEstadoButton({
+    super.key,
+    required this.licencia,
+    required this.onPressed,
+  });
+
+  final LicenciaChofer licencia;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final visual = LicenciaEstadoVisual.desde(context, licencia);
+
+    return FilledButton.icon(
+      style: FilledButton.styleFrom(
+        backgroundColor: visual.fondo,
+        foregroundColor: visual.primerPlano,
+      ),
+      onPressed: onPressed,
+      icon: Icon(visual.icono),
+      label: const Text('Licencia'),
     );
   }
 }
