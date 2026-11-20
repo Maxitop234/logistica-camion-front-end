@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
+import '../../../core/widgets/eco_card_grid.dart';
+import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
@@ -13,8 +15,9 @@ import 'chofer_form_dialog.dart';
 import 'chofer_licencia_dialog.dart';
 import 'desactivar_chofer_dialog.dart';
 
-/// Mantenedor de choferes: listar, crear, editar, revisar licencia, desactivar
-/// con motivos predeterminados y reactivar manualmente.
+/// Mantenedor de choferes en grilla responsiva: listar, crear, editar, revisar
+/// licencia, desactivar con motivos predeterminados y reactivar manualmente
+/// mediante interruptor tipo píldora.
 class ChoferesScreen extends ConsumerWidget {
   const ChoferesScreen({super.key});
 
@@ -87,8 +90,6 @@ class ChoferesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final choferes = ref.watch(choferesProvider);
-    final scheme = Theme.of(context).colorScheme;
-    final eco = context.eco;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,157 +121,245 @@ class ChoferesScreen extends ConsumerWidget {
             ),
             data: (List<Chofer> lista) => lista.isEmpty
                 ? const Center(child: Text('No hay choferes registrados.'))
-                : ListView.separated(
-                    padding: const EdgeInsets.only(bottom: 16),
-                    itemCount: lista.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
-                    itemBuilder: (BuildContext context, int i) {
-                      final chofer = lista[i];
-                      final lic = chofer.licencia;
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Icon(
-                                      Icons.badge_outlined,
-                                      color: chofer.isActive
-                                          ? scheme.primary
-                                          : scheme.error,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          chofer.nombre,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 16,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${chofer.email} · Licencia ${chofer.licenciaClase} · '
-                                          '${!chofer.isActive
-                                              ? 'Cuenta inactiva'
-                                              : chofer.disponible
-                                              ? 'Disponible'
-                                              : 'No disponible'}'
-                                          '${chofer.camionPatente != null ? ' · Camión ${chofer.camionPatente}' : ''}',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: scheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                        if (!chofer.isActive &&
-                                            chofer.motivoDesactivacion !=
-                                                null) ...<Widget>[
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            'Motivo desactivación: ${chofer.motivoDesactivacion}',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                              color: scheme.error,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: <Widget>[
-                                  EcoStatusBadge(
-                                    label: lic.etiquetaCorta,
-                                    ok: lic.esVerificada,
-                                  ),
-                                  if (lic.borradoHabilitado)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: eco.pendienteContenedor,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        'Borrado habilitado',
-                                        style: TextStyle(
-                                          color: eco.onPendienteContenedor,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 14,
-                                        ),
-                                      ),
-                                    ),
-                                  OutlinedButton.icon(
-                                    onPressed: () => showChoferLicenciaDialog(
-                                      context,
-                                      chofer,
-                                    ),
-                                    icon: Icon(
-                                      lic.esVerificada
-                                          ? Icons.verified_user_rounded
-                                          : Icons.picture_as_pdf_outlined,
-                                    ),
-                                    label: Text(
-                                      lic.tieneArchivo
-                                          ? 'Revisar PDF'
-                                          : 'Licencia',
-                                    ),
-                                  ),
-                                  if (!chofer.isActive)
-                                    FilledButton.icon(
-                                      onPressed: () =>
-                                          _reactivar(context, ref, chofer),
-                                      icon: const Icon(
-                                        Icons.person_add_alt_1_rounded,
-                                      ),
-                                      label: const Text('Reactivar'),
-                                    ),
-                                  IconButton(
-                                    tooltip: 'Editar ${chofer.nombre}',
-                                    icon: const Icon(Icons.edit_outlined),
-                                    onPressed: () => showChoferFormDialog(
-                                      context,
-                                      chofer: chofer,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    tooltip: 'Desactivar ${chofer.nombre}',
-                                    icon: const Icon(Icons.person_off_outlined),
-                                    onPressed: chofer.isActive
-                                        ? () =>
-                                              _desactivar(context, ref, chofer)
-                                        : null,
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                : EcoCardGrid<Chofer>(
+                    items: lista,
+                    itemBuilder: (BuildContext context, Chofer chofer) =>
+                        _ChoferCard(
+                          chofer: chofer,
+                          onToggleActivo: (bool activar) => activar
+                              ? _reactivar(context, ref, chofer)
+                              : _desactivar(context, ref, chofer),
+                          onRevisarLicencia: () =>
+                              showChoferLicenciaDialog(context, chofer),
+                          onEdit: () =>
+                              showChoferFormDialog(context, chofer: chofer),
                         ),
-                      );
-                    },
                   ),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ChoferCard extends StatelessWidget {
+  const _ChoferCard({
+    required this.chofer,
+    required this.onToggleActivo,
+    required this.onRevisarLicencia,
+    required this.onEdit,
+  });
+
+  final Chofer chofer;
+  final ValueChanged<bool> onToggleActivo;
+  final VoidCallback onRevisarLicencia;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final lic = chofer.licencia;
+
+    final (String estadoTexto, Color bgEstado, Color fgEstado) =
+        !chofer.isActive
+        ? ('Cuenta inactiva', scheme.errorContainer, scheme.onErrorContainer)
+        : chofer.disponible
+        ? ('Disponible', eco.exitoContenedor, eco.onExitoContenedor)
+        : (
+            'No disponible',
+            eco.pendienteContenedor,
+            eco.onPendienteContenedor,
+          );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                // 1. Cabecera: EcoChoferAvatar + nombre/correo + Switch.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    EcoChoferAvatar(
+                      config: chofer.avatar,
+                      size: 52,
+                      semanticLabel: 'Avatar de ${chofer.nombre}',
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            chofer.nombre,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            chofer.email,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    EcoEstadoSwitch(
+                      value: chofer.isActive,
+                      tooltip: chofer.isActive
+                          ? 'Desactivar ${chofer.nombre}'
+                          : 'Reactivar ${chofer.nombre}',
+                      onChanged: onToggleActivo,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                // 2. Cuerpo estructurado: chips de estado, licencia y PDF.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    _ChipEtiqueta(
+                      texto: estadoTexto,
+                      fondo: bgEstado,
+                      colorTexto: fgEstado,
+                    ),
+                    _ChipEtiqueta(
+                      texto: 'Licencia ${chofer.licenciaClase}',
+                      fondo: scheme.secondaryContainer,
+                      colorTexto: scheme.onSecondaryContainer,
+                    ),
+                    EcoStatusBadge(
+                      label: lic.etiquetaCorta,
+                      ok: lic.esVerificada,
+                    ),
+                    if (lic.borradoHabilitado)
+                      _ChipEtiqueta(
+                        texto: 'Borrado habilitado',
+                        fondo: eco.pendienteContenedor,
+                        colorTexto: eco.onPendienteContenedor,
+                      ),
+                  ],
+                ),
+                Divider(height: 22, color: scheme.outlineVariant),
+                EcoDatoFila(
+                  icon: Icons.local_shipping_outlined,
+                  etiqueta: 'Camión',
+                  valor: chofer.camionPatente ?? 'Sin asignar',
+                ),
+                if (!chofer.isActive &&
+                    chofer.motivoDesactivacion != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: scheme.onErrorContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Motivo desactivación: ${chofer.motivoDesactivacion}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onErrorContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            // 3. Pie: botones Licencia / Revisar PDF y Editar (ambos ≥ 48×48).
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  OutlinedButton.icon(
+                    onPressed: onRevisarLicencia,
+                    icon: Icon(
+                      lic.esVerificada
+                          ? Icons.verified_user_rounded
+                          : Icons.picture_as_pdf_outlined,
+                    ),
+                    label: Text(lic.tieneArchivo ? 'Revisar PDF' : 'Licencia'),
+                  ),
+                  Tooltip(
+                    message: 'Editar ${chofer.nombre}',
+                    child: FilledButton.tonalIcon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Editar'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChipEtiqueta extends StatelessWidget {
+  const _ChipEtiqueta({
+    required this.texto,
+    required this.fondo,
+    required this.colorTexto,
+  });
+
+  final String texto;
+  final Color fondo;
+  final Color colorTexto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        texto,
+        style: TextStyle(
+          color: colorTexto,
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+        ),
+      ),
     );
   }
 }

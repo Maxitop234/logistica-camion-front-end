@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../../../core/config/app_config.dart';
+import '../../choferes/domain/avatar_config.dart';
 import '../domain/auth_session.dart';
 
 /// Acceso a `/api/v1/auth/*` del backend.
@@ -81,12 +82,14 @@ class AuthRepository {
     }
     final user = json['user'] as Map<String, dynamic>;
     final perfil = user['perfil'] as Map<String, dynamic>?;
+    final avatarJson = perfil?['avatar'] as Map<String, dynamic>?;
     return AuthSession(
       token: json['token'] as String,
       role: role,
       email: user['email'] as String,
       nombre: perfil?['nombre'] as String?,
       isActive: (user['is_active'] as bool?) ?? true,
+      avatar: AvatarConfig.fromJson(avatarJson),
     );
   }
 }

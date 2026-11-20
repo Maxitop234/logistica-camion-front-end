@@ -29,4 +29,13 @@ class CamionesNotifier extends AsyncNotifier<List<Camion>> {
     await ref.read(camionesRepositoryProvider).desactivar(id, motivo: motivo);
     ref.invalidateSelf();
   }
+
+  /// Reactiva un camión inactivo dejándolo nuevamente disponible.
+  Future<void> reactivar(int id) async {
+    await ref.read(camionesRepositoryProvider).actualizar(
+      id,
+      const <String, Object?>{'estado_operativo': 'disponible'},
+    );
+    ref.invalidateSelf();
+  }
 }

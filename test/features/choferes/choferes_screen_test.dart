@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logistica_camion_front_end/core/widgets/eco_chofer_avatar.dart';
 
 import '../../support/admin_harness.dart';
 
-Map<String, Object?> _chofer({bool activo = true}) => <String, Object?>{
+Map<String, Object?> _chofer({
+  bool activo = true,
+  Map<String, Object?>? avatar,
+}) => <String, Object?>{
   'id': 7,
   'user_id': 9,
   'email': 'pedro@ecoruta.test',
@@ -13,22 +17,49 @@ Map<String, Object?> _chofer({bool activo = true}) => <String, Object?>{
   'licencia_clase': 'A4',
   'disponible': true,
   'camion_actual': <String, Object?>{'id': 1, 'patente': 'AA1111'},
+  'avatar': ?avatar,
 };
 
 void main() {
-  testWidgets('lista los choferes con licencia y camión', (tester) async {
-    await pumpAdminSection(
-      tester,
-      'Choferes',
-      (_, _) => jsonResponse(<String, Object?>{
-        'data': <Object?>[_chofer()],
-      }),
-    );
+  testWidgets(
+    'lista los choferes con avatar personalizado, chips y Switch único',
+    (tester) async {
+      await pumpAdminSection(
+        tester,
+        'Choferes',
+        (_, _) => jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            _chofer(
+              avatar: <String, Object?>{
+                'peinado': 'ondas',
+                'color_pelo': 'rubio',
+                'tono_piel': 'moreno',
+                'lentes': true,
+              },
+            ),
+          ],
+        }),
+      );
 
-    expect(find.text('Pedro Soto'), findsOneWidget);
-    expect(find.textContaining('Licencia A4'), findsOneWidget);
-    expect(find.textContaining('Camión AA1111'), findsOneWidget);
-  });
+      expect(find.text('Pedro Soto'), findsOneWidget);
+      expect(find.text('pedro@ecoruta.test'), findsOneWidget);
+      expect(find.text('Licencia A4'), findsOneWidget);
+      expect(find.text('AA1111'), findsOneWidget);
+
+      final avatarWidget = tester.widget<EcoChoferAvatar>(
+        find.byType(EcoChoferAvatar),
+      );
+      expect(avatarWidget.config.peinado, 'ondas');
+      expect(avatarWidget.config.colorPelo, 'rubio');
+      expect(avatarWidget.config.tonoPiel, 'moreno');
+      expect(avatarWidget.config.lentes, isTrue);
+
+      final interruptor = tester.widget<Switch>(find.byType(Switch));
+      expect(interruptor.value, isTrue);
+      expect(find.byIcon(Icons.person_off_outlined), findsNothing);
+      expect(find.byIcon(Icons.block), findsNothing);
+    },
+  );
 
   testWidgets('crea un chofer con rut, correo y contraseña', (tester) async {
     final log = await pumpAdminSection(tester, 'Choferes', (metodo, _) {
@@ -81,28 +112,29 @@ void main() {
     expect(log.lines.where((String l) => l.startsWith('POST')), isEmpty);
   });
 
-  testWidgets('desactivar un chofer con motivo predeterminado llama a DELETE', (
-    tester,
-  ) async {
-    final log = await pumpAdminSection(
-      tester,
-      'Choferes',
-      (_, _) => jsonResponse(<String, Object?>{
-        'data': <Object?>[_chofer()],
-      }),
-    );
+  testWidgets(
+    'apagar el Switch desactiva al chofer con motivo predeterminado',
+    (tester) async {
+      final log = await pumpAdminSection(
+        tester,
+        'Choferes',
+        (_, _) => jsonResponse(<String, Object?>{
+          'data': <Object?>[_chofer()],
+        }),
+      );
 
-    await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Desactivar Pedro Soto'));
+      await tester.pumpAndSettle();
 
-    // Sin elegir "Otro" no aparece campo de texto libre.
-    expect(find.byType(TextFormField), findsNothing);
-    await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
-    await tester.pumpAndSettle();
+      // Sin elegir "Otro" no aparece campo de texto libre.
+      expect(find.byType(TextFormField), findsNothing);
+      await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+      await tester.pumpAndSettle();
 
-    expect(log.lines, contains('DELETE /choferes/7'));
-    expect(log.bodies.last, <String, Object?>{'motivo': 'Licencia médica'});
-  });
+      expect(log.lines, contains('DELETE /choferes/7'));
+      expect(log.bodies.last, <String, Object?>{'motivo': 'Licencia médica'});
+    },
+  );
 
   testWidgets('desactivar un chofer eligiendo Otro exige motivo personalizado', (
     tester,
@@ -164,29 +196,35 @@ void main() {
     expect(log.lines.where((String l) => l.startsWith('DELETE')), isEmpty);
   });
 
-  testWidgets('reactivar un chofer inactivo llama a POST reactivar tras confirmar', (
-    tester,
-  ) async {
-    final log = await pumpAdminSection(tester, 'Choferes', (metodo, ruta) {
-      if (ruta == '/choferes/7/reactivar' && metodo == 'POST') {
-        return jsonResponse(<String, Object?>{'data': _chofer(activo: true)});
-      }
-      return jsonResponse(<String, Object?>{
-        'data': <Object?>[
-          <String, Object?>{
-            ..._chofer(activo: false),
-            'motivo_desactivacion': 'Licencia médica',
-          },
-        ],
+  testWidgets(
+    'encender el Switch de un chofer inactivo llama a POST reactivar sin botón aparte',
+    (tester) async {
+      final log = await pumpAdminSection(tester, 'Choferes', (metodo, ruta) {
+        if (ruta == '/choferes/7/reactivar' && metodo == 'POST') {
+          return jsonResponse(<String, Object?>{'data': _chofer(activo: true)});
+        }
+        return jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              ..._chofer(activo: false),
+              'motivo_desactivacion': 'Licencia médica',
+            },
+          ],
+        });
       });
-    });
 
-    expect(find.text('Motivo desactivación: Licencia médica'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Reactivar'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'Reactivar').last);
-    await tester.pumpAndSettle();
+      expect(find.text('Motivo desactivación: Licencia médica'), findsOneWidget);
+      // No existe un botón "Reactivar" separado en la tarjeta; solo el Switch.
+      expect(find.widgetWithText(FilledButton, 'Reactivar'), findsNothing);
+      final interruptor = tester.widget<Switch>(find.byType(Switch));
+      expect(interruptor.value, isFalse);
 
-    expect(log.lines, contains('POST /choferes/7/reactivar'));
-  });
+      await tester.tap(find.byTooltip('Reactivar Pedro Soto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Reactivar'));
+      await tester.pumpAndSettle();
+
+      expect(log.lines, contains('POST /choferes/7/reactivar'));
+    },
+  );
 }

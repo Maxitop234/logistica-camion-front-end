@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../choferes/domain/avatar_config.dart';
 import '../application/ruta_activa_notifier.dart';
+import 'personalizar_avatar_dialog.dart';
 
 /// Iniciales para el avatar: primera letra de las dos primeras palabras.
 String iniciales(String nombre) {
@@ -17,8 +20,9 @@ String iniciales(String nombre) {
 }
 
 /// Sección de perfil en la cabecera del chofer. En pantallas anchas muestra
-/// avatar, nombre y rol; en celular, solo el avatar (con el nombre en el
-/// tooltip). En ambos casos al tocarla se abre "Mi perfil".
+/// su [EcoChoferAvatar], nombre y rol; en celular, solo el avatar (con el
+/// nombre en el tooltip). En ambos casos al tocarla se abre "Mi perfil", desde
+/// donde también puede personalizar su avatar.
 class PerfilChoferHeader extends ConsumerWidget {
   const PerfilChoferHeader({super.key, required this.isWide});
 
@@ -35,14 +39,10 @@ class PerfilChoferHeader extends ConsumerWidget {
         ? session.nombre!.trim()
         : session.email;
     final scheme = Theme.of(context).colorScheme;
-    final avatar = CircleAvatar(
-      radius: isWide ? 22 : 18,
-      backgroundColor: scheme.primary,
-      foregroundColor: scheme.onPrimary,
-      child: Text(
-        iniciales(nombre),
-        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-      ),
+    final avatar = EcoChoferAvatar(
+      config: session.avatar,
+      size: isWide ? 44 : 38,
+      semanticLabel: 'Avatar de $nombre',
     );
 
     if (!isWide) {
@@ -126,59 +126,89 @@ class PerfilChoferHeader extends ConsumerWidget {
     showEcoDialog<void>(
       context: context,
       builder: (BuildContext ctx) {
-        final scheme = Theme.of(ctx).colorScheme;
-        Widget fila(IconData icono, String etiqueta, String valor) => Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Icon(icono, color: scheme.primary),
-              const SizedBox(width: 12),
-              Expanded(
+        return Consumer(
+          builder: (BuildContext ctx, WidgetRef dialogRef, Widget? _) {
+            final scheme = Theme.of(ctx).colorScheme;
+            final avatarActual =
+                dialogRef.watch(authProvider)?.avatar ??
+                AvatarConfig.predeterminado;
+            Widget fila(IconData icono, String etiqueta, String valor) =>
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Icon(icono, color: scheme.primary),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              etiqueta,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              valor,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+            return AlertDialog(
+              title: const Text('Mi perfil'),
+              content: SingleChildScrollView(
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      etiqueta,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: scheme.onSurfaceVariant,
+                    Center(
+                      child: Column(
+                        children: <Widget>[
+                          EcoChoferAvatar(
+                            config: avatarActual,
+                            size: 88,
+                            semanticLabel: 'Mi avatar actual',
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => showPersonalizarAvatarDialog(ctx),
+                            icon: const Icon(
+                              Icons.face_retouching_natural_rounded,
+                            ),
+                            label: const Text('Personalizar mi avatar'),
+                          ),
+                        ],
                       ),
                     ),
-                    Text(
-                      valor,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    const SizedBox(height: 18),
+                    fila(Icons.badge_outlined, 'Nombre', nombre),
+                    fila(Icons.alternate_email_rounded, 'Correo', email),
+                    fila(Icons.work_outline_rounded, 'Rol', 'Chofer'),
+                    fila(
+                      Icons.local_shipping_outlined,
+                      'Camión de la ruta de hoy',
+                      patente ?? 'Sin ruta asignada',
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        );
-        return AlertDialog(
-          title: const Text('Mi perfil'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                fila(Icons.badge_outlined, 'Nombre', nombre),
-                fila(Icons.alternate_email_rounded, 'Correo', email),
-                fila(Icons.work_outline_rounded, 'Rol', 'Chofer'),
-                fila(
-                  Icons.local_shipping_outlined,
-                  'Camión de la ruta de hoy',
-                  patente ?? 'Sin ruta asignada',
+              actions: <Widget>[
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cerrar'),
                 ),
               ],
-            ),
-          ),
-          actions: <Widget>[
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cerrar'),
-            ),
-          ],
+            );
+          },
         );
       },
     );

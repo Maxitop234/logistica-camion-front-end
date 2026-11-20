@@ -159,7 +159,8 @@ void expectComfortable(WidgetTester tester) {
         w is IconButton ||
         w is TextButton ||
         w is FilledButton ||
-        w is OutlinedButton,
+        w is OutlinedButton ||
+        w is Switch,
   );
   for (final e in tocables.evaluate()) {
     final caja = e.renderObject! as RenderBox;

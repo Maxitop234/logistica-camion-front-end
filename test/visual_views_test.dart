@@ -83,6 +83,16 @@ http.Response _datos(String metodo, String ruta) {
             'nombre': 'Pedro Soto Muñoz de la Fuente',
           },
         },
+        <String, Object?>{
+          'id': 2,
+          'patente': 'BB2222',
+          'marca': 'Isuzu',
+          'modelo': 'NPR Compactador',
+          'anio': 2022,
+          'capacidad_kg': '6500.00',
+          'estado_operativo': 'inactivo',
+          'chofer_actual': null,
+        },
       ],
     });
   }
@@ -98,6 +108,12 @@ http.Response _datos(String metodo, String ruta) {
         'licencia_clase': 'A4',
         'disponible': true,
         'camion_actual': <String, Object?>{'id': 1, 'patente': 'AA1111'},
+        'avatar': <String, Object?>{
+          'peinado': 'corto',
+          'color_pelo': 'castano',
+          'tono_piel': 'medio_claro',
+          'lentes': true,
+        },
         'licencia': <String, Object?>{
           'estado': 'pendiente',
           'tiene_archivo': true,
@@ -106,6 +122,31 @@ http.Response _datos(String metodo, String ruta) {
           'borrado_habilitado': false,
           'puede_subir': false,
           'bloqueada': true,
+        },
+      },
+      <String, Object?>{
+        'id': 8,
+        'user_id': 10,
+        'email': 'camila.rojas@ecoruta.test',
+        'is_active': false,
+        'nombre': 'Camila Rojas Díaz',
+        'telefono': '+56987654321',
+        'licencia_clase': 'A5',
+        'disponible': false,
+        'motivo_desactivacion': 'Licencia médica',
+        'camion_actual': null,
+        'avatar': <String, Object?>{
+          'peinado': 'ondas',
+          'color_pelo': 'pelirrojo',
+          'tono_piel': 'claro',
+          'lentes': false,
+        },
+        'licencia': <String, Object?>{
+          'estado': 'pendiente',
+          'tiene_archivo': false,
+          'borrado_habilitado': false,
+          'puede_subir': true,
+          'bloqueada': false,
         },
       },
     ],
@@ -358,6 +399,36 @@ void main() {
         return jsonResponse(<String, Object?>{'data': null});
       },
     );
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+  });
+
+  testVisual('chofer: perfil y personalizador de avatar', (tester, c) async {
+    await pumpVisual(
+      tester,
+      c,
+      role: 'chofer',
+      handler: (_, _) => jsonResponse(rutaActivaJson()),
+    );
+    final perfilMobile = find.byTooltip(
+      'Mi perfil: Pedro Ejemplo Soto Muñoz de la Fuente',
+    );
+    if (perfilMobile.evaluate().isNotEmpty) {
+      await tester.tap(perfilMobile);
+    } else {
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Pedro Ejemplo Soto Muñoz de la Fuente'),
+        ),
+      );
+    }
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+
+    await tester.tap(find.text('Personalizar mi avatar'));
+    await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
   });

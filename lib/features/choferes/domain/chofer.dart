@@ -1,4 +1,5 @@
 import '../../licencia/domain/licencia_chofer.dart';
+import 'avatar_config.dart';
 
 /// Chofer tal como lo devuelve `/api/v1/choferes`.
 class Chofer {
@@ -15,11 +16,13 @@ class Chofer {
     this.motivoDesactivacion,
     this.desactivadoEn,
     this.licencia = const LicenciaChofer.pendienteSinArchivo(),
+    this.avatar = AvatarConfig.predeterminado,
   });
 
   factory Chofer.fromJson(Map<String, dynamic> json) {
     final camion = json['camion_actual'] as Map<String, dynamic>?;
     final licenciaJson = json['licencia'] as Map<String, dynamic>?;
+    final avatarJson = json['avatar'] as Map<String, dynamic>?;
     final desactivadoRaw = json['desactivado_en'];
     return Chofer(
       id: json['id'] as int,
@@ -38,6 +41,7 @@ class Chofer {
       licencia: licenciaJson == null
           ? const LicenciaChofer.pendienteSinArchivo()
           : LicenciaChofer.fromJson(licenciaJson),
+      avatar: AvatarConfig.fromJson(avatarJson),
     );
   }
 
@@ -55,6 +59,7 @@ class Chofer {
   final String? motivoDesactivacion;
   final DateTime? desactivadoEn;
   final LicenciaChofer licencia;
+  final AvatarConfig avatar;
 
   /// `true` si puede asignarse al camión [camionIdEditado]: no tiene camión o
   /// ya es el chofer de ese mismo camión.

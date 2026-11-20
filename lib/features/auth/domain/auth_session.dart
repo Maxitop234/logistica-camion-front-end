@@ -1,3 +1,5 @@
+import '../../choferes/domain/avatar_config.dart';
+
 /// Roles que la aplicación sabe mostrar.
 enum UserRole {
   administrador,
@@ -21,6 +23,7 @@ class AuthSession {
     required this.email,
     this.nombre,
     this.isActive = true,
+    this.avatar = AvatarConfig.predeterminado,
   });
 
   final String token;
@@ -28,13 +31,15 @@ class AuthSession {
   final String email;
   final String? nombre;
   final bool isActive;
+  final AvatarConfig avatar;
 
-  AuthSession copyWith({bool? isActive}) => AuthSession(
+  AuthSession copyWith({bool? isActive, AvatarConfig? avatar}) => AuthSession(
     token: token,
     role: role,
     email: email,
     nombre: nombre,
     isActive: isActive ?? this.isActive,
+    avatar: avatar ?? this.avatar,
   );
 }
 

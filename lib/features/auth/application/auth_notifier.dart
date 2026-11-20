@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers.dart';
+import '../../choferes/domain/avatar_config.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_session.dart';
 
@@ -9,6 +10,7 @@ const String _roleKey = 'auth_role';
 const String _emailKey = 'auth_email';
 const String _nombreKey = 'auth_nombre';
 const String _isActiveKey = 'auth_is_active';
+const String _avatarKey = 'auth_avatar';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (Ref ref) => AuthRepository(ref.watch(httpClientProvider)),
@@ -35,6 +37,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
       email: email,
       nombre: prefs.getString(_nombreKey),
       isActive: prefs.getBool(_isActiveKey) ?? true,
+      avatar: AvatarConfig.fromEncoded(prefs.getString(_avatarKey)),
     );
   }
 
@@ -52,6 +55,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.setString(_roleKey, session.role.name);
     await prefs.setString(_emailKey, session.email);
     await prefs.setBool(_isActiveKey, session.isActive);
+    await prefs.setString(_avatarKey, session.avatar.toEncoded());
     if (session.nombre != null) {
       await prefs.setString(_nombreKey, session.nombre!);
     }
@@ -69,6 +73,17 @@ class AuthNotifier extends Notifier<AuthSession?> {
     state = actual.copyWith(isActive: isActive);
   }
 
+  /// Actualiza el avatar de la sesión vigente y lo persiste localmente.
+  Future<void> actualizarAvatar(AvatarConfig avatar) async {
+    final actual = state;
+    if (actual == null) {
+      return;
+    }
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(_avatarKey, avatar.toEncoded());
+    state = actual.copyWith(avatar: avatar);
+  }
+
   /// Cierra la sesión local y revoca el token en el backend si hay red.
   Future<void> logout() async {
     final session = state;
@@ -78,6 +93,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.remove(_emailKey);
     await prefs.remove(_nombreKey);
     await prefs.remove(_isActiveKey);
+    await prefs.remove(_avatarKey);
     state = null;
     if (session != null) {
       await ref.read(authRepositoryProvider).logout(session.token);

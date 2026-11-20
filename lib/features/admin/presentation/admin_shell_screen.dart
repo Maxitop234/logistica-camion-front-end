@@ -107,7 +107,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1000),
+                    constraints: const BoxConstraints(maxWidth: 1440),
                     child: _selectedIndex == 3
                         ? const CamionesScreen()
                         : const ChoferesScreen(),
