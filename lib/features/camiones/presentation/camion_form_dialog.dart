@@ -106,6 +106,8 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
         .toList();
 
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: Text(_esEdicion ? 'Editar camión' : 'Nuevo camión'),
       content: SizedBox(
         width: 480,
@@ -194,10 +196,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                   const SizedBox(height: 4),
                   Text(
                     _error!,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: scheme.error,
-                    ),
+                    style: TextStyle(fontSize: 14, color: scheme.error),
                   ),
                 ],
               ],

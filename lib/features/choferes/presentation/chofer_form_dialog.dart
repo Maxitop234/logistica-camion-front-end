@@ -97,6 +97,8 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: Text(_esEdicion ? 'Editar chofer' : 'Nuevo chofer'),
       content: SizedBox(
         width: 480,

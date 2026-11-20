@@ -153,6 +153,20 @@ void main() {
       await tester.tap(find.text('Dar de baja'));
       await tester.pumpAndSettle();
 
+      // El diálogo centra sus botones y mantiene un ancho compacto.
+      final dialogo = tester.widget<AlertDialog>(find.byType(AlertDialog));
+      expect(dialogo.actionsAlignment, MainAxisAlignment.center);
+      expect(dialogo.actionsOverflowAlignment, OverflowBarAlignment.center);
+      final cajaDialogo = tester.getSize(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(cajaDialogo.width, lessThanOrEqualTo(520));
+
       // Sin elegir "Otro" no aparece campo de texto libre.
       expect(find.byType(TextFormField), findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));

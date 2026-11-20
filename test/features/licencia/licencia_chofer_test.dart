@@ -372,6 +372,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Quitar verificación'));
       await tester.pumpAndSettle();
+      final dialogoQuitar = tester.widget<AlertDialog>(
+        find.byType(AlertDialog),
+      );
+      expect(dialogoQuitar.actionsAlignment, MainAxisAlignment.center);
+      expect(
+        dialogoQuitar.actionsOverflowAlignment,
+        OverflowBarAlignment.center,
+      );
+      expect(find.textContaining('«En revisión»'), findsOneWidget);
       await tester.tap(
         find.widgetWithText(FilledButton, 'Quitar verificación'),
       );

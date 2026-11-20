@@ -164,41 +164,47 @@ class PerfilChoferHeader extends ConsumerWidget {
                   ),
                 );
             return AlertDialog(
+              actionsAlignment: MainAxisAlignment.center,
+              actionsOverflowAlignment: OverflowBarAlignment.center,
               title: const Text('Mi perfil'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Center(
-                      child: Column(
-                        children: <Widget>[
-                          EcoChoferAvatar(
-                            config: avatarActual,
-                            size: 88,
-                            semanticLabel: 'Mi avatar actual',
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton.icon(
-                            onPressed: () => showPersonalizarAvatarDialog(ctx),
-                            icon: const Icon(
-                              Icons.face_retouching_natural_rounded,
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Center(
+                        child: Column(
+                          children: <Widget>[
+                            EcoChoferAvatar(
+                              config: avatarActual,
+                              size: 88,
+                              semanticLabel: 'Mi avatar actual',
                             ),
-                            label: const Text('Personalizar mi avatar'),
-                          ),
-                        ],
+                            const SizedBox(height: 12),
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  showPersonalizarAvatarDialog(ctx),
+                              icon: const Icon(
+                                Icons.face_retouching_natural_rounded,
+                              ),
+                              label: const Text('Personalizar mi avatar'),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    fila(Icons.badge_outlined, 'Nombre', nombre),
-                    fila(Icons.alternate_email_rounded, 'Correo', email),
-                    fila(Icons.work_outline_rounded, 'Rol', 'Chofer'),
-                    fila(
-                      Icons.local_shipping_outlined,
-                      'Camión de la ruta de hoy',
-                      patente ?? 'Sin ruta asignada',
-                    ),
-                  ],
+                      const SizedBox(height: 18),
+                      fila(Icons.badge_outlined, 'Nombre', nombre),
+                      fila(Icons.alternate_email_rounded, 'Correo', email),
+                      fila(Icons.work_outline_rounded, 'Rol', 'Chofer'),
+                      fila(
+                        Icons.local_shipping_outlined,
+                        'Camión de la ruta de hoy',
+                        patente ?? 'Sin ruta asignada',
+                      ),
+                    ],
+                  ),
                 ),
               ),
               actions: <Widget>[

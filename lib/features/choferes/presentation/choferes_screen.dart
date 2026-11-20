@@ -76,11 +76,16 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
     final confirmado = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Reactivar chofer'),
-        content: Text(
-          '¿Reactivar la cuenta de ${chofer.nombre}? '
-          'Podrá volver a operar en la app de inmediato y se limpiará el '
-          'estado de desactivación actual.',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '¿Reactivar la cuenta de ${chofer.nombre}? '
+            'Podrá volver a operar en la app de inmediato y se limpiará el '
+            'estado de desactivación actual.',
+          ),
         ),
         actions: <Widget>[
           TextButton(

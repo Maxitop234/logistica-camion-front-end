@@ -74,31 +74,36 @@ class _ConfirmarRecoleccionDialogState
   Widget build(BuildContext context) {
     final p = widget.parada;
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: const Text('Confirmar recolección'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text('Parada ${p.orden} · ${p.nombre}'),
-            const SizedBox(height: 6),
-            Text(
-              'El contenedor quedará como vacío. Se guarda en el teléfono y se '
-              'envía al servidor cuando haya señal.',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('Parada ${p.orden} · ${p.nombre}'),
+              const SizedBox(height: 6),
+              Text(
+                'El contenedor quedará como vacío. Se guarda en el teléfono y se '
+                'envía al servidor cuando haya señal.',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _obs,
-              maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Observaciones',
-                helperText: 'Opcional',
+              const SizedBox(height: 16),
+              TextField(
+                controller: _obs,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Observaciones',
+                  helperText: 'Opcional',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
       actions: <Widget>[
@@ -130,7 +135,8 @@ String estadoParadaTexto(Parada p) {
       ? ''
       : ' · llegada estimada ${horaCorta(p.horaEstimada!)}';
   final tramo = <String>[
-    if (p.distanciaTramoKm != null) '${p.distanciaTramoKm!.toStringAsFixed(1)} km',
+    if (p.distanciaTramoKm != null)
+      '${p.distanciaTramoKm!.toStringAsFixed(1)} km',
     if (p.duracionTramoMin != null) '~${p.duracionTramoMin} min',
   ].join(' · ');
   return tramo.isEmpty ? 'Pendiente$eta' : 'Pendiente$eta · $tramo';

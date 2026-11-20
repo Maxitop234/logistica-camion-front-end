@@ -87,11 +87,16 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
     final paso2 = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Confirmación final'),
-        content: Text(
-          '¿Confirmas la subida definitiva de «${pdf.nombre}»?\n\n'
-          'Una vez cargado, el archivo quedará bloqueado y no podrás borrarlo '
-          'ni reemplazarlo sin autorización del administrador.',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '¿Confirmas la subida definitiva de «${pdf.nombre}»?\n\n'
+            'Una vez cargado, el archivo quedará bloqueado y no podrás borrarlo '
+            'ni reemplazarlo sin autorización del administrador.',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -217,11 +222,16 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
       await showEcoDialog<void>(
         context: context,
         builder: (BuildContext ctx) => AlertDialog(
+          actionsAlignment: MainAxisAlignment.center,
+          actionsOverflowAlignment: OverflowBarAlignment.center,
           title: const Text('Solicitud ya enviada'),
-          content: const Text(
-            'El borrado está deshabilitado por seguridad y ya tienes una '
-            'solicitud pendiente de revisión por el administrador. '
-            'Espera su respuesta antes de enviar otra.',
+          content: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: const Text(
+              'El borrado está deshabilitado por seguridad y ya tienes una '
+              'solicitud pendiente de revisión por el administrador. '
+              'Espera su respuesta antes de enviar otra.',
+            ),
           ),
           actions: <Widget>[
             FilledButton(
@@ -237,12 +247,17 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
     final quiereSolicitar = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Borrado deshabilitado por seguridad'),
-        content: const Text(
-          'Una vez subida tu Hoja de Vida del Conductor no puedes eliminarla '
-          'por tu cuenta.\n\n'
-          '¿Deseas enviar una solicitud al administrador para que habilite el '
-          'borrado de este documento?',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: const Text(
+            'Una vez subida tu Hoja de Vida del Conductor no puedes eliminarla '
+            'por tu cuenta.\n\n'
+            '¿Deseas enviar una solicitud al administrador para que habilite el '
+            'borrado de este documento?',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -298,10 +313,15 @@ class _MiLicenciaSectionState extends ConsumerState<MiLicenciaSection> {
     final ok = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Eliminar documento'),
-        content: const Text(
-          'El administrador habilitó el borrado de tu PDF. '
-          '¿Deseas eliminarlo ahora para volver a subir tu Hoja de Vida del Conductor?',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: const Text(
+            'El administrador habilitó el borrado de tu PDF. '
+            '¿Deseas eliminarlo ahora para volver a subir tu Hoja de Vida del Conductor?',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -667,9 +687,11 @@ class _Paso1ConfirmacionDialogState extends State<_Paso1ConfirmacionDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: const Text('Revisar antes de subir'),
-      content: SizedBox(
-        width: 460,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -731,9 +753,11 @@ class _MotivoSolicitudBorradoDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: const Text('Solicitar habilitación de borrado'),
-      content: SizedBox(
-        width: 460,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
         child: Form(
           key: _formKey,
           child: Column(

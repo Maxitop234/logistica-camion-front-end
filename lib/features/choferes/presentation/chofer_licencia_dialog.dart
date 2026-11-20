@@ -100,10 +100,15 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
     final confirmado = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Confirmar verificación'),
-        content: Text(
-          '¿Confirmas que validaste la Hoja de Vida del Conductor de '
-          '${chofer.nombre} y deseas marcar su licencia como verificada?',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '¿Confirmas que validaste la Hoja de Vida del Conductor de '
+            '${chofer.nombre} y deseas marcar su licencia como verificada?',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -130,12 +135,17 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
     final confirmado = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Quitar verificación'),
-        content: Text(
-          '¿Quitar la verificación de la licencia de ${chofer.nombre}? '
-          'El estado volverá a «Pendiente con PDF» conservando el archivo '
-          'actual para revisión posterior. Esta acción queda registrada en '
-          'auditoría.',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '¿Quitar la verificación de la licencia de ${chofer.nombre}? '
+            'El estado volverá a «En revisión» conservando el archivo '
+            'actual para revisión posterior. Esta acción queda registrada en '
+            'auditoría.',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -179,11 +189,16 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
     final confirmado = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Destrabar licencia'),
-        content: Text(
-          'Se eliminará el PDF actual de ${chofer.nombre} y el estado volverá '
-          'a «Pendiente sin PDF» para que pueda subir un documento nuevo. '
-          'Esta acción queda registrada en auditoría.',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            'Se eliminará el PDF actual de ${chofer.nombre} y el estado volverá '
+            'a «Sin PDF» para que pueda subir un documento nuevo. '
+            'Esta acción queda registrada en auditoría.',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -540,9 +555,11 @@ class _MotivoRechazoLicenciaDialogState
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: const Text('Rechazar licencia'),
-      content: SizedBox(
-        width: 460,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(

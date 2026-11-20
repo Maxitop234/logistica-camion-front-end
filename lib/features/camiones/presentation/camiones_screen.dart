@@ -75,10 +75,15 @@ class _CamionesScreenState extends ConsumerState<CamionesScreen> {
     final confirmado = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Reactivar camión'),
-        content: Text(
-          '¿Reactivar el camión ${camion.patente} y dejarlo en estado '
-          'disponible?',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '¿Reactivar el camión ${camion.patente} y dejarlo en estado '
+            'disponible?',
+          ),
         ),
         actions: <Widget>[
           TextButton(
@@ -119,9 +124,8 @@ class _CamionesScreenState extends ConsumerState<CamionesScreen> {
             Expanded(
               child: Text(
                 'Camiones',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
             ),
             FilledButton.icon(
@@ -190,29 +194,32 @@ class _CamionCard extends StatelessWidget {
     final puedeAlternarDisponibilidad =
         !esInactivo && !esEnRuta && !ocupadoDisponibilidad;
 
-    final (Color bgEstado, Color fgEstado, IconData iconoEstado) =
-        switch (camion.estadoOperativo) {
-          'disponible' => (
-            eco.exitoContenedor,
-            eco.onExitoContenedor,
-            Icons.check_circle_outline_rounded,
-          ),
-          'en_ruta' => (
-            eco.infoContenedor,
-            eco.onInfoContenedor,
-            Icons.alt_route_rounded,
-          ),
-          'mantenimiento' => (
-            eco.pendienteContenedor,
-            eco.onPendienteContenedor,
-            Icons.build_outlined,
-          ),
-          _ => (
-            scheme.errorContainer,
-            scheme.onErrorContainer,
-            Icons.pause_circle_outline_rounded,
-          ),
-        };
+    final (
+      Color bgEstado,
+      Color fgEstado,
+      IconData iconoEstado,
+    ) = switch (camion.estadoOperativo) {
+      'disponible' => (
+        eco.exitoContenedor,
+        eco.onExitoContenedor,
+        Icons.check_circle_outline_rounded,
+      ),
+      'en_ruta' => (
+        eco.infoContenedor,
+        eco.onInfoContenedor,
+        Icons.alt_route_rounded,
+      ),
+      'mantenimiento' => (
+        eco.pendienteContenedor,
+        eco.onPendienteContenedor,
+        Icons.build_outlined,
+      ),
+      _ => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        Icons.pause_circle_outline_rounded,
+      ),
+    };
 
     final String? notaDisponibilidad = esInactivo
         ? 'Camión dado de baja'
@@ -390,7 +397,8 @@ class _CamionCard extends StatelessWidget {
                       ? onToggleDisponible
                       : null,
                 ),
-                if (esInactivo && camion.motivoDesactivacion != null) ...<Widget>[
+                if (esInactivo &&
+                    camion.motivoDesactivacion != null) ...<Widget>[
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,

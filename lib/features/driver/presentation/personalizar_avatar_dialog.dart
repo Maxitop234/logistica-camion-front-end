@@ -70,6 +70,8 @@ class _PersonalizarAvatarDialogState
     final scheme = Theme.of(context).colorScheme;
 
     return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
       title: const Text('Personalizar mi avatar'),
       content: SizedBox(
         width: 480,
@@ -167,9 +169,8 @@ class _PersonalizarAvatarDialogState
                 onTap: _guardando
                     ? null
                     : () => setState(
-                        () => _config = _config.copyWith(
-                          lentes: !_config.lentes,
-                        ),
+                        () =>
+                            _config = _config.copyWith(lentes: !_config.lentes),
                       ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),

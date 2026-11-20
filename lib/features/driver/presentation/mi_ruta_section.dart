@@ -166,11 +166,16 @@ class _ResumenRutaCard extends ConsumerWidget {
     final ok = await showEcoDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
         title: const Text('Finalizar ruta'),
-        content: Text(
-          pendientes == 0
-              ? '¿Finalizar la ruta? Todas las paradas están recolectadas.'
-              : '¿Finalizar la ruta con $pendientes parada(s) sin recolectar?',
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            pendientes == 0
+                ? '¿Finalizar la ruta? Todas las paradas están recolectadas.'
+                : '¿Finalizar la ruta con $pendientes parada(s) sin recolectar?',
+          ),
         ),
         actions: <Widget>[
           TextButton(
