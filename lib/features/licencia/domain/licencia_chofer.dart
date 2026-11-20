@@ -1,3 +1,5 @@
+import '../../choferes/domain/chofer.dart';
+
 /// Datos resumidos de un usuario (p. ej. administrador que verificó o resolvió).
 class UsuarioResumen {
   const UsuarioResumen({
@@ -162,19 +164,28 @@ class LicenciaChofer {
   }
 }
 
-/// Lista de solicitudes de borrado de licencia para el panel de notificaciones.
+/// Lista de solicitudes de borrado de licencia y PDFs pendientes de revisión
+/// para el panel de notificaciones del administrador.
 class NotificacionesLicencia {
   const NotificacionesLicencia({
     required this.solicitudes,
     required this.pendientesCount,
+    this.pendientesRevision = const <Chofer>[],
+    this.pendientesRevisionCount = 0,
   });
 
   const NotificacionesLicencia.vacias()
     : solicitudes = const <SolicitudBorradoLicencia>[],
-      pendientesCount = 0;
+      pendientesCount = 0,
+      pendientesRevision = const <Chofer>[],
+      pendientesRevisionCount = 0;
 
   final List<SolicitudBorradoLicencia> solicitudes;
   final int pendientesCount;
+  final List<Chofer> pendientesRevision;
+  final int pendientesRevisionCount;
+
+  int get totalPendientesCount => pendientesCount + pendientesRevisionCount;
 }
 
 DateTime? _parseFecha(Object? value) =>

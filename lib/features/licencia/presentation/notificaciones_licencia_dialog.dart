@@ -7,20 +7,25 @@ import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../choferes/domain/chofer.dart';
+import '../../choferes/presentation/chofer_licencia_dialog.dart';
 import '../../reactivacion/application/reactivacion_notifiers.dart';
 import '../../reactivacion/domain/estado_cuenta_chofer.dart';
 import '../application/licencia_notifiers.dart';
 import '../domain/licencia_chofer.dart';
+import 'licencia_estado_badge.dart';
 
 /// Botón de campana en la cabecera del administrador con contador combinado de
-/// solicitudes pendientes (borrado de licencia + reactivación de cuenta).
+/// notificaciones pendientes (PDFs por revisar + solicitudes de borrado +
+/// reactivación de cuentas).
 class NotificacionesLicenciaButton extends ConsumerWidget {
   const NotificacionesLicenciaButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pendientesLicencia =
-        ref.watch(notificacionesLicenciaProvider).value?.pendientesCount ?? 0;
+        ref.watch(notificacionesLicenciaProvider).value?.totalPendientesCount ??
+        0;
     final pendientesReactivacion =
         ref.watch(notificacionesReactivacionProvider).value?.pendientesCount ??
         0;
@@ -197,7 +202,10 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
     final reacAsync = ref.watch(notificacionesReactivacionProvider);
     final cargando = licAsync.isLoading || reacAsync.isLoading;
     final error = licAsync.error ?? reacAsync.error;
-    final licencias = licAsync.value?.solicitudes ?? const <SolicitudBorradoLicencia>[];
+    final licencias =
+        licAsync.value?.solicitudes ?? const <SolicitudBorradoLicencia>[];
+    final pendientesRevision =
+        licAsync.value?.pendientesRevision ?? const <Chofer>[];
     final reactivaciones =
         reacAsync.value?.solicitudes ?? const <SolicitudReactivacionChofer>[];
 
@@ -250,12 +258,14 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                         onRetry: _refrescarTodo,
                       ),
                     )
-                  : licencias.isEmpty && reactivaciones.isEmpty
+                  : licencias.isEmpty &&
+                      reactivaciones.isEmpty &&
+                      pendientesRevision.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
                         child: Text(
-                          'No hay solicitudes pendientes ni históricas.',
+                          'No hay notificaciones pendientes ni históricas.',
                           style: TextStyle(fontSize: 15),
                         ),
                       ),
@@ -264,7 +274,30 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                       padding: const EdgeInsets.all(20),
                       shrinkWrap: true,
                       children: <Widget>[
+                        if (pendientesRevision.isNotEmpty) ...<Widget>[
+                          Text(
+                            'Licencias PDF por revisar (${pendientesRevision.length})',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          for (final Chofer c in pendientesRevision)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _TarjetaRevisionPdf(
+                                chofer: c,
+                                onRevisar: () async {
+                                  await showChoferLicenciaDialog(context, c);
+                                  if (mounted) {
+                                    _refrescarTodo();
+                                  }
+                                },
+                              ),
+                            ),
+                        ],
                         if (reactivaciones.isNotEmpty) ...<Widget>[
+                          if (pendientesRevision.isNotEmpty)
+                            const SizedBox(height: 8),
                           Text(
                             'Reactivación de cuentas (${reactivaciones.length})',
                             style: Theme.of(context).textTheme.titleMedium
@@ -284,7 +317,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                             ),
                         ],
                         if (licencias.isNotEmpty) ...<Widget>[
-                          if (reactivaciones.isNotEmpty)
+                          if (reactivaciones.isNotEmpty ||
+                              pendientesRevision.isNotEmpty)
                             const SizedBox(height: 8),
                           Text(
                             'Borrado de licencia PDF (${licencias.length})',
@@ -308,6 +342,69 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TarjetaRevisionPdf extends StatelessWidget {
+  const _TarjetaRevisionPdf({required this.chofer, required this.onRevisar});
+
+  final Chofer chofer;
+  final VoidCallback onRevisar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final lic = chofer.licencia;
+    return EcoCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                chofer.nombre,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              LicenciaEstadoBadge(licencia: lic),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            <String>[
+              chofer.email,
+              'Clase ${chofer.licenciaClase}',
+              if (lic.subidaEn != null) fechaHoraLocal(lic.subidaEn!),
+            ].join(' · '),
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+          if (lic.archivoNombre != null) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Archivo: ${lic.archivoNombre}',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            ),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: eco.infoContenedor,
+              foregroundColor: eco.onInfoContenedor,
+            ),
+            onPressed: onRevisar,
+            icon: const Icon(Icons.find_in_page_outlined),
+            label: const Text('Revisar PDF'),
+          ),
+        ],
       ),
     );
   }

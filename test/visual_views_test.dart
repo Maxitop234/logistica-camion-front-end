@@ -32,7 +32,28 @@ http.Response _datos(String metodo, String ruta) {
           },
         },
       ],
-      'meta': <String, Object?>{'pendientes_count': 1},
+      'pendientes_revision': <Object?>[
+        <String, Object?>{
+          'id': 7,
+          'user_id': 9,
+          'email': 'pedro.soto.muy.largo@ecoruta.test',
+          'is_active': true,
+          'nombre': 'Pedro Soto Muñoz de la Fuente',
+          'licencia_clase': 'A4',
+          'disponible': true,
+          'licencia': <String, Object?>{
+            'estado': 'pendiente',
+            'tiene_archivo': true,
+            'archivo_nombre': 'hoja_vida_conductor.pdf',
+            'subida_en': '2026-11-19T14:30:00Z',
+          },
+        },
+      ],
+      'meta': <String, Object?>{
+        'pendientes_count': 1,
+        'pendientes_revision_count': 1,
+        'total_pendientes_count': 2,
+      },
     });
   }
   if (ruta == '/notificaciones/reactivaciones') {
@@ -91,6 +112,8 @@ http.Response _datos(String metodo, String ruta) {
           'anio': 2022,
           'capacidad_kg': '6500.00',
           'estado_operativo': 'inactivo',
+          'motivo_desactivacion': 'Falla mecánica grave / siniestro',
+          'desactivado_en': '2026-11-20T12:00:00Z',
           'chofer_actual': null,
         },
       ],
@@ -235,21 +258,27 @@ void main() {
 
   testVisual('diálogos de desactivación con motivo', (tester, c) async {
     await pumpVisual(tester, c, role: 'administrador', handler: _datos);
-    for (final (seccion, tooltip) in <(String, String)>[
-      ('Camiones', 'Desactivar AA1111'),
-      ('Choferes', 'Desactivar Pedro Soto Muñoz de la Fuente'),
-    ]) {
+    for (final (seccion, menuTooltip, primerMotivo, botonConfirmar)
+        in <(String, String, String, String)>[
+          ('Camiones', 'Más acciones AA1111', 'Venta', 'Dar de baja'),
+          (
+            'Choferes',
+            'Más acciones Pedro Soto Muñoz de la Fuente',
+            'Licencia médica',
+            'Desactivar',
+          ),
+        ]) {
       await goToSection(tester, seccion);
-      await tester.tap(find.byTooltip(tooltip));
+      await tester.tap(find.byTooltip(menuTooltip));
       await tester.pumpAndSettle();
-      if (seccion == 'Choferes') {
-        await tester.tap(find.text('Licencia médica'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Otro').last);
-        await tester.pumpAndSettle();
-      }
+      await tester.tap(find.text('Dar de baja'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(primerMotivo));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Otro').last);
+      await tester.pumpAndSettle();
       // Con el mensaje de error visible (caso más alto).
-      await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+      await tester.tap(find.widgetWithText(FilledButton, botonConfirmar));
       await tester.pumpAndSettle();
       expectNoClippedText(tester);
       expectComfortable(tester);
@@ -355,7 +384,7 @@ void main() {
 
     // Panel de notificaciones combinado y diálogo de revisión PDF en el admin.
     await pumpVisual(tester, c, role: 'administrador', handler: _datos);
-    await tester.tap(find.byTooltip('Notificaciones (2 pendientes)'));
+    await tester.tap(find.byTooltip('Notificaciones (3 pendientes)'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
@@ -428,6 +457,46 @@ void main() {
     expectComfortable(tester);
 
     await tester.tap(find.text('Personalizar mi avatar'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+  });
+
+  testVisual('chofer: panel de notificaciones', (tester, c) async {
+    await pumpVisual(
+      tester,
+      c,
+      role: 'chofer',
+      handler: (_, ruta) {
+        if (ruta == '/chofer/notificaciones') {
+          return jsonResponse(<String, Object?>{
+            'data': <Object?>[
+              <String, Object?>{
+                'id': 1,
+                'tipo': 'licencia_verificada',
+                'titulo': 'Licencia verificada',
+                'mensaje':
+                    'Tu Hoja de Vida del Conductor fue verificada por el administrador.',
+                'leida': false,
+                'created_at': '2026-11-20T13:00:00Z',
+              },
+              <String, Object?>{
+                'id': 2,
+                'tipo': 'licencia_desverificada',
+                'titulo': 'Verificación de licencia removida',
+                'mensaje':
+                    'Tu documento PDF permanece guardado pendiente de revisión.',
+                'leida': true,
+                'created_at': '2026-11-20T12:00:00Z',
+              },
+            ],
+            'meta': <String, Object?>{'no_leidas_count': 1},
+          });
+        }
+        return jsonResponse(rutaActivaJson());
+      },
+    );
+    await tester.tap(find.byTooltip('Notificaciones (1 sin leer)'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);

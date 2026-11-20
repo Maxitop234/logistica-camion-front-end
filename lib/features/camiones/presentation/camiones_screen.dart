@@ -2,33 +2,60 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_camion_icon.dart';
 import '../../../core/widgets/eco_card_grid.dart';
 import '../../../core/widgets/error_retry.dart';
-import '../../../core/widgets/motivo_dialog.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../licencia/domain/licencia_chofer.dart';
 import '../application/camiones_notifier.dart';
 import '../domain/camion.dart';
 import 'camion_form_dialog.dart';
+import 'desactivar_camion_dialog.dart';
 
 /// Mantenedor de camiones en grilla responsiva: listar, crear, editar,
-/// desactivar y reactivar mediante interruptor tipo píldora.
-class CamionesScreen extends ConsumerWidget {
+/// alternar disponibilidad operativa, dar de baja con motivos predeterminados
+/// y reactivar.
+class CamionesScreen extends ConsumerStatefulWidget {
   const CamionesScreen({super.key});
 
-  Future<void> _desactivar(
-    BuildContext context,
-    WidgetRef ref,
-    Camion camion,
-  ) async {
+  @override
+  ConsumerState<CamionesScreen> createState() => _CamionesScreenState();
+}
+
+class _CamionesScreenState extends ConsumerState<CamionesScreen> {
+  final Set<int> _actualizandoDisponibilidad = <int>{};
+
+  Future<void> _cambiarDisponibilidad(Camion camion, bool disponible) async {
+    if (_actualizandoDisponibilidad.contains(camion.id)) {
+      return;
+    }
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    final motivo = await pedirMotivoDesactivacion(
+    setState(() => _actualizandoDisponibilidad.add(camion.id));
+    try {
+      await ref
+          .read(camionesProvider.notifier)
+          .cambiarDisponibilidad(camion.id, disponible: disponible);
+    } on ApiException catch (e) {
+      if (mounted) {
+        showEcoSnackBar(messenger, e.message, zoom: zoom);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _actualizandoDisponibilidad.remove(camion.id));
+      }
+    }
+  }
+
+  Future<void> _desactivar(Camion camion) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    final motivo = await pedirMotivoDesactivacionCamion(
       context,
-      titulo: 'Desactivar camión',
-      mensaje: '¿Desactivar el camión ${camion.patente}?',
+      patente: camion.patente,
     );
     if (motivo == null) {
       return;
@@ -42,11 +69,7 @@ class CamionesScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _reactivar(
-    BuildContext context,
-    WidgetRef ref,
-    Camion camion,
-  ) async {
+  Future<void> _reactivar(Camion camion) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
     final confirmado = await showEcoDialog<bool>(
@@ -85,7 +108,7 @@ class CamionesScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final camiones = ref.watch(camionesProvider);
 
     return Column(
@@ -123,9 +146,12 @@ class CamionesScreen extends ConsumerWidget {
                     itemBuilder: (BuildContext context, Camion camion) =>
                         _CamionCard(
                           camion: camion,
-                          onToggleEstado: (bool activar) => activar
-                              ? _reactivar(context, ref, camion)
-                              : _desactivar(context, ref, camion),
+                          ocupadoDisponibilidad: _actualizandoDisponibilidad
+                              .contains(camion.id),
+                          onToggleDisponible: (bool disponible) =>
+                              _cambiarDisponibilidad(camion, disponible),
+                          onDarDeBaja: () => _desactivar(camion),
+                          onReactivar: () => _reactivar(camion),
                           onEdit: () =>
                               showCamionFormDialog(context, camion: camion),
                         ),
@@ -140,19 +166,30 @@ class CamionesScreen extends ConsumerWidget {
 class _CamionCard extends StatelessWidget {
   const _CamionCard({
     required this.camion,
-    required this.onToggleEstado,
+    required this.ocupadoDisponibilidad,
+    required this.onToggleDisponible,
+    required this.onDarDeBaja,
+    required this.onReactivar,
     required this.onEdit,
   });
 
   final Camion camion;
-  final ValueChanged<bool> onToggleEstado;
+  final bool ocupadoDisponibilidad;
+  final ValueChanged<bool> onToggleDisponible;
+  final VoidCallback onDarDeBaja;
+  final VoidCallback onReactivar;
   final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
-    final estaActivo = camion.estadoOperativo != 'inactivo';
+    final esInactivo = camion.estadoOperativo == 'inactivo';
+    final esEnRuta = camion.estadoOperativo == 'en_ruta';
+    final estaDisponible = camion.estadoOperativo == 'disponible';
+    final puedeAlternarDisponibilidad =
+        !esInactivo && !esEnRuta && !ocupadoDisponibilidad;
+
     final (Color bgEstado, Color fgEstado, IconData iconoEstado) =
         switch (camion.estadoOperativo) {
           'disponible' => (
@@ -161,8 +198,8 @@ class _CamionCard extends StatelessWidget {
             Icons.check_circle_outline_rounded,
           ),
           'en_ruta' => (
-            scheme.primaryContainer,
-            scheme.onPrimaryContainer,
+            eco.infoContenedor,
+            eco.onInfoContenedor,
             Icons.alt_route_rounded,
           ),
           'mantenimiento' => (
@@ -177,7 +214,27 @@ class _CamionCard extends StatelessWidget {
           ),
         };
 
+    final String? notaDisponibilidad = esInactivo
+        ? 'Camión dado de baja'
+        : esEnRuta
+        ? 'Bloqueado en ruta'
+        : ocupadoDisponibilidad
+        ? 'Actualizando...'
+        : null;
+
     return Card(
+      color: esInactivo
+          ? scheme.surfaceContainer.withValues(alpha: 0.78)
+          : null,
+      shape: esInactivo
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
+              side: BorderSide(
+                color: scheme.error.withValues(alpha: 0.45),
+                width: 1.3,
+              ),
+            )
+          : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
         child: Column(
@@ -187,11 +244,14 @@ class _CamionCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                // 1. Cabecera: ilustración fija + patente destacada + Switch.
+                // 1. Cabecera: ilustración fija + patente + menú de baja.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    const EcoCamionIcon(size: 52),
+                    Opacity(
+                      opacity: esInactivo ? 0.6 : 1,
+                      child: const EcoCamionIcon(size: 52),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Align(
@@ -215,29 +275,61 @@ class _CamionCard extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               fontSize: 16,
                               letterSpacing: 0.8,
-                              color: scheme.onSurface,
+                              color: esInactivo
+                                  ? scheme.onSurfaceVariant
+                                  : scheme.onSurface,
                             ),
                           ),
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    EcoEstadoSwitch(
-                      value: estaActivo,
-                      tooltip: estaActivo
-                          ? 'Desactivar ${camion.patente}'
-                          : 'Reactivar ${camion.patente}',
-                      onChanged: onToggleEstado,
-                    ),
+                    if (!esInactivo)
+                      PopupMenuButton<String>(
+                        tooltip: 'Más acciones ${camion.patente}',
+                        icon: const Icon(Icons.more_vert_rounded),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onSelected: (String accion) {
+                          if (accion == 'baja') {
+                            onDarDeBaja();
+                          }
+                        },
+                        itemBuilder: (BuildContext ctx) =>
+                            <PopupMenuEntry<String>>[
+                              PopupMenuItem<String>(
+                                value: 'baja',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.block_rounded,
+                                      color: scheme.error,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Dar de baja',
+                                      style: TextStyle(
+                                        color: scheme.error,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
                 // 2. Cuerpo estructurado: marca/modelo/año, estado y detalles.
                 Text(
                   '${camion.marca} ${camion.modelo}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 16,
+                    color: esInactivo ? scheme.onSurfaceVariant : null,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -289,22 +381,104 @@ class _CamionCard extends StatelessWidget {
                   etiqueta: 'Chofer',
                   valor: camion.choferNombre ?? 'Sin asignar',
                 ),
+                const SizedBox(height: 12),
+                EcoDisponibilidadSwitch(
+                  value: estaDisponible,
+                  tooltip: 'Disponibilidad ${camion.patente}',
+                  notaEstado: notaDisponibilidad,
+                  onChanged: puedeAlternarDisponibilidad
+                      ? onToggleDisponible
+                      : null,
+                ),
+                if (esInactivo && camion.motivoDesactivacion != null) ...<Widget>[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: scheme.onErrorContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Text(
+                                'Motivo de baja: ${camion.motivoDesactivacion}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onErrorContainer,
+                                ),
+                              ),
+                              if (camion.desactivadoEn != null) ...<Widget>[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Fecha: ${fechaHoraLocal(camion.desactivadoEn!)}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: scheme.onErrorContainer,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
-            // 3. Pie: botón Editar (≥ 48×48 px).
+            // 3. Pie: Reactivar (si inactivo) + Editar (ambos ≥ 48×48 px).
             Padding(
               padding: const EdgeInsets.only(top: 14),
-              child: SizedBox(
-                width: double.infinity,
-                child: Tooltip(
-                  message: 'Editar ${camion.patente}',
-                  child: OutlinedButton.icon(
-                    onPressed: onEdit,
-                    icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Editar'),
-                  ),
-                ),
-              ),
+              child: esInactivo
+                  ? Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        FilledButton.icon(
+                          onPressed: onReactivar,
+                          icon: const Icon(Icons.restart_alt_rounded),
+                          label: const Text('Reactivar'),
+                        ),
+                        Tooltip(
+                          message: 'Editar ${camion.patente}',
+                          child: OutlinedButton.icon(
+                            onPressed: onEdit,
+                            icon: const Icon(Icons.edit_outlined),
+                            label: const Text('Editar'),
+                          ),
+                        ),
+                      ],
+                    )
+                  : SizedBox(
+                      width: double.infinity,
+                      child: Tooltip(
+                        message: 'Editar ${camion.patente}',
+                        child: OutlinedButton.icon(
+                          onPressed: onEdit,
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Editar'),
+                        ),
+                      ),
+                    ),
             ),
           ],
         ),

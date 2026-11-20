@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../choferes/domain/chofer.dart';
 import '../domain/licencia_chofer.dart';
 
 /// Repositorio REST para la verificación de licencias y solicitudes de borrado.
@@ -60,6 +61,9 @@ class LicenciaRepository {
   Future<void> verificarChofer(int choferId) =>
       _api.send('POST', '/choferes/$choferId/licencia/verificar');
 
+  Future<void> desverificarChofer(int choferId) =>
+      _api.send('POST', '/choferes/$choferId/licencia/desverificar');
+
   Future<void> destrabarChofer(int choferId) =>
       _api.send('DELETE', '/choferes/$choferId/licencia');
 
@@ -77,13 +81,27 @@ class LicenciaRepository {
               SolicitudBorradoLicencia.fromJson(e as Map<String, dynamic>),
         )
         .toList();
+    final revision =
+        (json['pendientes_revision'] as List<dynamic>? ?? const <dynamic>[])
+            .where(
+              (Object? e) =>
+                  e is Map<String, dynamic> &&
+                  e['id'] is int &&
+                  e['nombre'] is String,
+            )
+            .map((Object? e) => Chofer.fromJson(e as Map<String, dynamic>))
+            .toList();
     final meta = json['meta'] as Map<String, dynamic>?;
     final pendientes =
         (meta?['pendientes_count'] as int?) ??
         items.where((SolicitudBorradoLicencia s) => s.esPendiente).length;
+    final pendientesRevisionCount =
+        (meta?['pendientes_revision_count'] as int?) ?? revision.length;
     return NotificacionesLicencia(
       solicitudes: items,
       pendientesCount: pendientes,
+      pendientesRevision: revision,
+      pendientesRevisionCount: pendientesRevisionCount,
     );
   }
 

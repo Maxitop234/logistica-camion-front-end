@@ -73,6 +73,9 @@ void main() {
             eco.onPendienteContenedor,
             eco.pendienteContenedor,
           ),
+          'onInfo/infoContenedor': (eco.onInfoContenedor, eco.infoContenedor),
+          'info/tarjeta': (eco.info, tarjeta),
+          'info/fondo abajo': (eco.info, eco.fondoInferior),
           'exito/tarjeta': (eco.exito, tarjeta),
         };
         for (final par in pares.entries) {

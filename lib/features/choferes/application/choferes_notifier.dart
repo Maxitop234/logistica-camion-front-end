@@ -25,6 +25,16 @@ class ChoferesNotifier extends AsyncNotifier<List<Chofer>> {
     ref.invalidateSelf();
   }
 
+  /// Alterna la disponibilidad operativa del chofer activo.
+  Future<void> cambiarDisponibilidad(int id, {required bool disponible}) async {
+    await ref.read(choferesRepositoryProvider).actualizar(
+      id,
+      <String, Object?>{'disponible': disponible},
+    );
+    ref.invalidateSelf();
+    await future;
+  }
+
   /// Desactiva al chofer guardando el motivo; el backend también libera su camión.
   Future<void> desactivar(int id, {required String motivo}) async {
     await ref.read(choferesRepositoryProvider).desactivar(id, motivo: motivo);

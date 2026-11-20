@@ -307,6 +307,16 @@ void main() {
             'data': _choferConLicencia(licenciaActual),
           });
         }
+        if (ruta == '/choferes/7/licencia/desverificar' && metodo == 'POST') {
+          licenciaActual = _licenciaJson(
+            estado: 'pendiente',
+            tieneArchivo: true,
+            archivoNombre: 'hoja_vida_pedro.pdf',
+          );
+          return jsonResponse(<String, Object?>{
+            'data': _choferConLicencia(licenciaActual),
+          });
+        }
         if (ruta == '/choferes/7/licencia' && metodo == 'DELETE') {
           licenciaActual = _licenciaJson();
           return jsonResponse(<String, Object?>{
@@ -337,7 +347,20 @@ void main() {
       expect(log.lines, contains('POST /choferes/7/licencia/verificar'));
       expect(find.text('Licencia verificada'), findsOneWidget);
 
-      // También puede destrabar una licencia ya verificada.
+      // Puede quitar verificación sin eliminar el PDF.
+      await tester.tap(find.text('Revisar PDF'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quitar verificación'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(FilledButton, 'Quitar verificación'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(log.lines, contains('POST /choferes/7/licencia/desverificar'));
+      expect(find.text('Pendiente con PDF'), findsOneWidget);
+
+      // Vuelve a verificar y luego destraba eliminando el PDF.
       await tester.tap(find.text('Revisar PDF'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Destrabar licencia'));
@@ -349,6 +372,143 @@ void main() {
 
       expect(log.lines, contains('DELETE /choferes/7/licencia'));
       expect(find.text('Pendiente sin PDF'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'campana del admin avisa PDF por revisar y la campana del chofer permite marcar notificaciones leidas',
+    (tester) async {
+      var pendienteRevision = true;
+      final logAdmin = await pumpAdminSection(tester, 'Choferes', (
+        metodo,
+        ruta,
+      ) {
+        if (ruta == '/notificaciones/licencias') {
+          return jsonResponse(<String, Object?>{
+            'data': <Object?>[],
+            'pendientes_revision': pendienteRevision
+                ? <Object?>[
+                    _choferConLicencia(
+                      _licenciaJson(
+                        tieneArchivo: true,
+                        archivoNombre: 'hoja_vida_pedro.pdf',
+                      ),
+                    ),
+                  ]
+                : <Object?>[],
+            'meta': <String, Object?>{
+              'pendientes_count': 0,
+              'pendientes_revision_count': pendienteRevision ? 1 : 0,
+              'total_pendientes_count': pendienteRevision ? 1 : 0,
+            },
+          });
+        }
+        if (ruta == '/choferes/7/licencia/archivo') {
+          return http.Response.bytes(
+            _pdfEjemplo,
+            200,
+            headers: <String, String>{
+              'content-type': 'application/pdf',
+              'content-disposition': 'inline; filename="hoja_vida_pedro.pdf"',
+            },
+          );
+        }
+        if (ruta == '/choferes/7/licencia/verificar' && metodo == 'POST') {
+          pendienteRevision = false;
+          return jsonResponse(<String, Object?>{
+            'data': _choferConLicencia(
+              _licenciaJson(estado: 'verificada', tieneArchivo: true),
+            ),
+          });
+        }
+        return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      }, size: const Size(1280, 900));
+
+      expect(find.byTooltip('Notificaciones (1 pendientes)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Notificaciones (1 pendientes)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Licencias PDF por revisar (1)'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Revisar PDF'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Marcar como verificada'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Marcar verificada'));
+      await tester.pumpAndSettle();
+
+      expect(logAdmin.lines, contains('POST /choferes/7/licencia/verificar'));
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notificaciones'), findsOneWidget);
+
+      // Ahora probamos la campana de notificaciones del chofer.
+      var leidas = <int>{};
+      final logChofer = <String>[];
+      final client = MockClient((http.Request r) async {
+        final ruta = r.url.path.replaceFirst('/api/v1', '');
+        logChofer.add('${r.method} $ruta');
+        if (ruta == '/chofer/notificaciones/101/leer' && r.method == 'POST') {
+          leidas.add(101);
+          return jsonResponse(<String, Object?>{
+            'data': <String, Object?>{'id': 101, 'leida': true},
+          });
+        }
+        if (ruta == '/chofer/notificaciones/leer-todas' && r.method == 'POST') {
+          leidas = <int>{101, 102};
+          return jsonResponse(<String, Object?>{
+            'meta': <String, Object?>{'no_leidas_count': 0},
+          });
+        }
+        if (ruta == '/chofer/notificaciones') {
+          final items = <Map<String, Object?>>[
+            <String, Object?>{
+              'id': 101,
+              'tipo': 'licencia_verificada',
+              'titulo': 'Licencia verificada',
+              'mensaje': 'Tu documento fue aprobado.',
+              'leida': leidas.contains(101),
+              'created_at': '2026-11-20T13:00:00Z',
+            },
+            <String, Object?>{
+              'id': 102,
+              'tipo': 'cuenta_reactivada',
+              'titulo': 'Cuenta reactivada',
+              'mensaje': 'Ya puedes volver a operar.',
+              'leida': leidas.contains(102),
+              'created_at': '2026-11-20T12:00:00Z',
+            },
+          ];
+          final noLeidas = items.where((i) => i['leida'] == false).length;
+          return jsonResponse(<String, Object?>{
+            'data': items,
+            'meta': <String, Object?>{'no_leidas_count': noLeidas},
+          });
+        }
+        return jsonResponse(rutaActivaJson());
+      });
+
+      await tester.pumpWidget(const SizedBox());
+      await _abrirMiLicencia(tester, client: client);
+
+      expect(find.byTooltip('Notificaciones (2 sin leer)'), findsOneWidget);
+      await tester.tap(find.byTooltip('Notificaciones (2 sin leer)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mis notificaciones'), findsOneWidget);
+      expect(find.text('Licencia verificada'), findsOneWidget);
+
+      await tester.tap(find.text('Marcar como leída').first);
+      await tester.pumpAndSettle();
+      expect(logChofer, contains('POST /chofer/notificaciones/101/leer'));
+
+      await tester.tap(find.text('Marcar todas como leídas'));
+      await tester.pumpAndSettle();
+      expect(logChofer, contains('POST /chofer/notificaciones/leer-todas'));
+
+      await tester.tap(find.byTooltip('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Notificaciones'), findsOneWidget);
     },
   );
 

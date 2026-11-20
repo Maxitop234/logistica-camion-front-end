@@ -9,6 +9,7 @@ import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../driver/presentation/notificaciones_chofer_dialog.dart';
 import '../../licencia/domain/licencia_chofer.dart';
 import '../application/reactivacion_notifiers.dart';
 import '../domain/estado_cuenta_chofer.dart';
@@ -99,6 +100,7 @@ class _CuentaDesactivadaScreenState
           ],
         ),
         actions: <Widget>[
+          const NotificacionesChoferButton(),
           IconButton(
             tooltip: 'Actualizar estado',
             icon: const Icon(Icons.refresh_rounded),

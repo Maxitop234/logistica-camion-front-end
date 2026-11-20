@@ -13,7 +13,8 @@ Future<void> showChoferFormDialog(BuildContext context, {Chofer? chofer}) =>
       builder: (BuildContext ctx) => _ChoferFormDialog(chofer: chofer),
     );
 
-/// Diálogo con el formulario del chofer: valida, guarda y muestra errores del API.
+/// Diálogo con el formulario del chofer organizado por secciones: datos
+/// personales y cuenta/licencia (sin mezclar disponibilidad ni baja).
 class _ChoferFormDialog extends ConsumerStatefulWidget {
   const _ChoferFormDialog({this.chofer});
 
@@ -31,7 +32,6 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
   final _password = TextEditingController();
   final _rut = TextEditingController();
   late String _licencia;
-  late bool _disponible;
   bool _saving = false;
   String? _error;
 
@@ -44,7 +44,6 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
     _nombre = TextEditingController(text: c?.nombre);
     _telefono = TextEditingController(text: c?.telefono);
     _licencia = c?.licenciaClase ?? 'A4';
-    _disponible = c?.disponible ?? true;
   }
 
   @override
@@ -70,7 +69,6 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
       'nombre': _nombre.text.trim(),
       'licencia_clase': _licencia,
       'telefono': telefono.isEmpty ? null : telefono,
-      if (_esEdicion) 'disponible': _disponible,
       if (!_esEdicion) 'email': _email.text.trim(),
       if (!_esEdicion) 'password': _password.text,
       if (!_esEdicion) 'rut': _rut.text.trim(),
@@ -97,6 +95,7 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return AlertDialog(
       title: Text(_esEdicion ? 'Editar chofer' : 'Nuevo chofer'),
       content: SizedBox(
@@ -106,11 +105,15 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              // Separación entre campos (los campos del tema van rellenos).
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 12,
               children: <Widget>[
-                // Aire arriba para que la etiqueta del primer campo no se corte.
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
+                _EncabezadoSeccion(
+                  icono: Icons.badge_outlined,
+                  titulo: 'Datos personales',
+                  color: scheme.primary,
+                ),
                 TextFormField(
                   controller: _nombre,
                   decoration: const InputDecoration(
@@ -118,7 +121,7 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                   ),
                   validator: _requerido,
                 ),
-                if (!_esEdicion) ...<Widget>[
+                if (!_esEdicion)
                   TextFormField(
                     controller: _rut,
                     decoration: const InputDecoration(
@@ -127,6 +130,18 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                     ),
                     validator: _requerido,
                   ),
+                TextFormField(
+                  controller: _telefono,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Teléfono'),
+                ),
+                Divider(height: 12, color: scheme.outlineVariant),
+                _EncabezadoSeccion(
+                  icono: Icons.verified_user_outlined,
+                  titulo: _esEdicion ? 'Licencia' : 'Cuenta y licencia',
+                  color: scheme.primary,
+                ),
+                if (!_esEdicion) ...<Widget>[
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
@@ -148,11 +163,6 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                         : null,
                   ),
                 ],
-                TextFormField(
-                  controller: _telefono,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(labelText: 'Teléfono'),
-                ),
                 EcoSelectField<String>(
                   label: 'Clase de licencia',
                   value: _licencia,
@@ -161,20 +171,11 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                   },
                   onChanged: (String v) => setState(() => _licencia = v),
                 ),
-                if (_esEdicion)
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Disponible'),
-                    value: _disponible,
-                    onChanged: (bool v) => setState(() => _disponible = v),
-                  ),
                 if (_error != null) ...<Widget>[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
                   Text(
                     _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                    style: TextStyle(fontSize: 14, color: scheme.error),
                   ),
                 ],
               ],
@@ -190,6 +191,36 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
         FilledButton(
           onPressed: _saving ? null : _guardar,
           child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EncabezadoSeccion extends StatelessWidget {
+  const _EncabezadoSeccion({
+    required this.icono,
+    required this.titulo,
+    required this.color,
+  });
+
+  final IconData icono;
+  final String titulo;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Icon(icono, size: 18, color: color),
+        const SizedBox(width: 8),
+        Text(
+          titulo,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
         ),
       ],
     );

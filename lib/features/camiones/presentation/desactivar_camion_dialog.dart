@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+
+import '../../../core/widgets/motivo_dialog.dart';
+import '../../../core/zoom/eco_overlays.dart';
+
+/// Opción que despliega el campo de texto personalizado para camiones.
+const String motivoDesactivacionCamionOtro = 'Otro';
+
+/// Motivos predeterminados para dar de baja / desactivar un camión.
+const List<String> motivosDesactivacionCamion = <String>[
+  'Venta',
+  'Fin de arriendo',
+  'Falla mecánica grave / siniestro',
+  'Documentación vencida',
+  motivoDesactivacionCamionOtro,
+];
+
+/// Abre el diálogo para dar de baja un camión con motivos predeterminados.
+/// Solo cuando se elige «Otro» solicita escribir un motivo personalizado.
+Future<String?> pedirMotivoDesactivacionCamion(
+  BuildContext context, {
+  required String patente,
+}) {
+  return showEcoDialog<String>(
+    context: context,
+    builder: (BuildContext ctx) => _DesactivarCamionDialog(patente: patente),
+  );
+}
+
+class _DesactivarCamionDialog extends StatefulWidget {
+  const _DesactivarCamionDialog({required this.patente});
+
+  final String patente;
+
+  @override
+  State<_DesactivarCamionDialog> createState() =>
+      _DesactivarCamionDialogState();
+}
+
+class _DesactivarCamionDialogState extends State<_DesactivarCamionDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _otroMotivo = TextEditingController();
+  String _seleccionado = motivosDesactivacionCamion.first;
+
+  bool get _esOtro => _seleccionado == motivoDesactivacionCamionOtro;
+
+  @override
+  void dispose() {
+    _otroMotivo.dispose();
+    super.dispose();
+  }
+
+  void _confirmar() {
+    if (_esOtro) {
+      if (!_formKey.currentState!.validate()) {
+        return;
+      }
+      Navigator.of(context).pop(_otroMotivo.text.trim());
+      return;
+    }
+    Navigator.of(context).pop(_seleccionado);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Dar de baja camión'),
+      content: SizedBox(
+        width: 480,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  '¿Dar de baja el camión ${widget.patente}? '
+                  'Pasará a estado inactivo y se liberará su chofer asignado.',
+                ),
+                const SizedBox(height: 16),
+                EcoSelectField<String>(
+                  label: 'Motivo de baja',
+                  value: _seleccionado,
+                  options: <String, String>{
+                    for (final String m in motivosDesactivacionCamion) m: m,
+                  },
+                  onChanged: (String v) => setState(() => _seleccionado = v),
+                ),
+                if (_esOtro) ...<Widget>[
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _otroMotivo,
+                    autofocus: true,
+                    maxLines: 3,
+                    minLines: 2,
+                    maxLength: 255,
+                    decoration: const InputDecoration(
+                      labelText: 'Especifica el motivo',
+                      hintText: 'Ej. Renovación programada de flota',
+                      hintMaxLines: 2,
+                      errorMaxLines: 3,
+                    ),
+                    validator: (String? v) {
+                      final texto = v?.trim() ?? '';
+                      if (texto.isEmpty) {
+                        return 'Indica el motivo de la baja';
+                      }
+                      if (texto.length < motivoMinimo) {
+                        return 'Escribe al menos $motivoMinimo caracteres';
+                      }
+                      return null;
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(onPressed: _confirmar, child: const Text('Dar de baja')),
+      ],
+    );
+  }
+}

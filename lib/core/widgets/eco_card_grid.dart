@@ -64,32 +64,78 @@ class EcoCardGrid<T> extends StatelessWidget {
   }
 }
 
-/// Interruptor tipo píldora (≥ 48×48 px) con etiqueta semántica y tooltip claros
-/// para activar o desactivar un registro.
-class EcoEstadoSwitch extends StatelessWidget {
-  const EcoEstadoSwitch({
+/// Interruptor tipo píldora con etiqueta visible «Disponible» (≥ 48×48 px)
+/// para controlar la disponibilidad operativa de un camión o chofer.
+class EcoDisponibilidadSwitch extends StatelessWidget {
+  const EcoDisponibilidadSwitch({
     super.key,
     required this.value,
     required this.tooltip,
     required this.onChanged,
+    this.etiqueta = 'Disponible',
+    this.notaEstado,
   });
 
   final bool value;
   final String tooltip;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
+  final String etiqueta;
+  final String? notaEstado;
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip,
-      child: Semantics(
-        label: tooltip,
-        toggled: value,
-        child: Switch(
-          value: value,
-          onChanged: onChanged,
-          materialTapTargetSize: MaterialTapTargetSize.padded,
+    final scheme = Theme.of(context).colorScheme;
+    final habilitado = onChanged != null;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(
+          alpha: habilitado ? 0.65 : 0.4,
         ),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  etiqueta,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: habilitado
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (notaEstado != null)
+                  Text(
+                    notaEstado!,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Tooltip(
+            message: tooltip,
+            child: Semantics(
+              label: tooltip,
+              toggled: value,
+              child: Switch(
+                value: value,
+                onChanged: onChanged,
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

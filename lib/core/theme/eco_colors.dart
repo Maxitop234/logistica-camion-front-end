@@ -26,6 +26,9 @@ class EcoColors extends ThemeExtension<EcoColors> {
     required this.pendiente,
     required this.pendienteContenedor,
     required this.onPendienteContenedor,
+    required this.info,
+    required this.infoContenedor,
+    required this.onInfoContenedor,
     required this.logoClaro,
     required this.logoOscuro,
   });
@@ -64,6 +67,11 @@ class EcoColors extends ThemeExtension<EcoColors> {
   final Color pendienteContenedor;
   final Color onPendienteContenedor;
 
+  /// Estado "en revisión / informativo" (azul/celeste con contraste >= 4.5:1).
+  final Color info;
+  final Color infoContenedor;
+  final Color onInfoContenedor;
+
   /// Verde claro del símbolo de reciclaje (cuerpo y punta).
   final Color logoClaro;
 
@@ -88,6 +96,9 @@ class EcoColors extends ThemeExtension<EcoColors> {
     pendiente: Color(0xFF8A5A00),
     pendienteContenedor: Color(0xFFFBEBC2),
     onPendienteContenedor: Color(0xFF4A3500),
+    info: Color(0xFF0E5A8A),
+    infoContenedor: Color(0xFFD6ECFA),
+    onInfoContenedor: Color(0xFF0B3D5E),
     logoClaro: Color(0xFF96C232),
     logoOscuro: Color(0xFF7FAC30),
   );
@@ -110,6 +121,9 @@ class EcoColors extends ThemeExtension<EcoColors> {
     pendiente: Color(0xFFF0D27A),
     pendienteContenedor: Color(0xFF5A4412),
     onPendienteContenedor: Color(0xFFFBEBC2),
+    info: Color(0xFF8CCCF7),
+    infoContenedor: Color(0xFF123F5C),
+    onInfoContenedor: Color(0xFFD8F0FF),
     logoClaro: Color(0xFF96C232),
     logoOscuro: Color(0xFF7FAC30),
   );
@@ -132,6 +146,9 @@ class EcoColors extends ThemeExtension<EcoColors> {
     Color? pendiente,
     Color? pendienteContenedor,
     Color? onPendienteContenedor,
+    Color? info,
+    Color? infoContenedor,
+    Color? onInfoContenedor,
     Color? logoClaro,
     Color? logoOscuro,
   }) {
@@ -153,6 +170,9 @@ class EcoColors extends ThemeExtension<EcoColors> {
       pendienteContenedor: pendienteContenedor ?? this.pendienteContenedor,
       onPendienteContenedor:
           onPendienteContenedor ?? this.onPendienteContenedor,
+      info: info ?? this.info,
+      infoContenedor: infoContenedor ?? this.infoContenedor,
+      onInfoContenedor: onInfoContenedor ?? this.onInfoContenedor,
       logoClaro: logoClaro ?? this.logoClaro,
       logoOscuro: logoOscuro ?? this.logoOscuro,
     );
@@ -188,6 +208,9 @@ class EcoColors extends ThemeExtension<EcoColors> {
         onPendienteContenedor,
         other.onPendienteContenedor,
       ),
+      info: mezcla(info, other.info),
+      infoContenedor: mezcla(infoContenedor, other.infoContenedor),
+      onInfoContenedor: mezcla(onInfoContenedor, other.onInfoContenedor),
       logoClaro: mezcla(logoClaro, other.logoClaro),
       logoOscuro: mezcla(logoOscuro, other.logoOscuro),
     );

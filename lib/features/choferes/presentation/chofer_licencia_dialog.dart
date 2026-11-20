@@ -13,6 +13,7 @@ import '../../../core/zoom/eco_scale.dart';
 import '../../licencia/application/licencia_notifiers.dart';
 import '../../licencia/data/licencia_repository.dart';
 import '../../licencia/domain/licencia_chofer.dart';
+import '../../licencia/presentation/licencia_estado_badge.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 
@@ -122,6 +123,38 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
     await _ejecutarAccion(
       () => ref.read(licenciaRepositoryProvider).verificarChofer(chofer.id),
       'Licencia de ${chofer.nombre} marcada como verificada.',
+    );
+  }
+
+  Future<void> _desverificar(Chofer chofer) async {
+    final confirmado = await showEcoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: const Text('Quitar verificación'),
+        content: Text(
+          '¿Quitar la verificación de la licencia de ${chofer.nombre}? '
+          'El estado volverá a «Pendiente con PDF» conservando el archivo '
+          'actual para revisión posterior. Esta acción queda registrada en '
+          'auditoría.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Quitar verificación'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) {
+      return;
+    }
+    await _ejecutarAccion(
+      () => ref.read(licenciaRepositoryProvider).desverificarChofer(chofer.id),
+      'Verificación removida. El PDF de ${chofer.nombre} quedó pendiente de revisión.',
     );
   }
 
@@ -242,10 +275,7 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
-                        EcoStatusBadge(
-                          label: licencia.etiquetaCorta,
-                          ok: licencia.esVerificada,
-                        ),
+                        LicenciaEstadoBadge(licencia: licencia),
                         if (licencia.borradoHabilitado)
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -356,6 +386,14 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
                                 : () => _verificar(chofer),
                             icon: const Icon(Icons.verified_user_rounded),
                             label: const Text('Marcar como verificada'),
+                          ),
+                        if (licencia.esVerificada)
+                          OutlinedButton.icon(
+                            onPressed: _procesando
+                                ? null
+                                : () => _desverificar(chofer),
+                            icon: const Icon(Icons.remove_moderator_outlined),
+                            label: const Text('Quitar verificación'),
                           ),
                         if (_pdfBytes != null)
                           OutlinedButton.icon(

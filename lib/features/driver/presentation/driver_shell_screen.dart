@@ -8,6 +8,7 @@ import '../../licencia/presentation/mi_licencia_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/ruta_activa_notifier.dart';
 import 'mi_ruta_section.dart';
+import 'notificaciones_chofer_dialog.dart';
 import 'perfil_chofer.dart';
 import 'recoleccion_section.dart';
 
@@ -61,6 +62,7 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
       onDestinationSelected: (int i) => setState(() => _selectedIndex = i),
       perfil: (bool isWide) => PerfilChoferHeader(isWide: isWide),
       actions: <Widget>[
+        const NotificacionesChoferButton(),
         const SettingsButton(),
         IconButton(
           icon: const Icon(Icons.logout_rounded),

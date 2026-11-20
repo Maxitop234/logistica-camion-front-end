@@ -30,6 +30,18 @@ class CamionesNotifier extends AsyncNotifier<List<Camion>> {
     ref.invalidateSelf();
   }
 
+  /// Alterna la disponibilidad operativa del camión (`disponible` ↔ `mantenimiento`).
+  Future<void> cambiarDisponibilidad(int id, {required bool disponible}) async {
+    await ref.read(camionesRepositoryProvider).actualizar(
+      id,
+      <String, Object?>{
+        'estado_operativo': disponible ? 'disponible' : 'mantenimiento',
+      },
+    );
+    ref.invalidateSelf();
+    await future;
+  }
+
   /// Reactiva un camión inactivo dejándolo nuevamente disponible.
   Future<void> reactivar(int id) async {
     await ref.read(camionesRepositoryProvider).actualizar(

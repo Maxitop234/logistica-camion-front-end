@@ -9,6 +9,7 @@ Map<String, Object?> _camion({
   int id = 1,
   String patente = 'AA1111',
   String estado = 'disponible',
+  String? motivoDesactivacion,
 }) => <String, Object?>{
   'id': id,
   'patente': patente,
@@ -17,6 +18,7 @@ Map<String, Object?> _camion({
   'anio': 2021,
   'capacidad_kg': '8000.00',
   'estado_operativo': estado,
+  'motivo_desactivacion': motivoDesactivacion,
   'chofer_actual': <String, Object?>{'id': 5, 'nombre': 'Pedro Soto'},
 };
 
@@ -31,30 +33,56 @@ void main() {
   });
 
   testWidgets(
-    'lista los camiones en tarjeta estructurada con ilustración fija e interruptor único',
+    'lista los camiones con píldora Disponible que alterna disponible ↔ mantenimiento',
     (tester) async {
-      await pumpAdminSection(
-        tester,
-        'Camiones',
-        (_, _) => jsonResponse(<String, Object?>{
-          'data': <Object?>[_camion()],
-        }),
-      );
+      var estado = 'disponible';
+      final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
+        if (metodo == 'PUT') {
+          estado = estado == 'disponible' ? 'mantenimiento' : 'disponible';
+          return jsonResponse(<String, Object?>{'data': _camion(estado: estado)});
+        }
+        return jsonResponse(<String, Object?>{
+          'data': <Object?>[_camion(estado: estado)],
+        });
+      });
 
       expect(find.byType(EcoCamionIcon), findsOneWidget);
       expect(find.text('AA1111'), findsOneWidget);
       expect(find.text('Hino 500'), findsOneWidget);
       expect(find.text('Año 2021'), findsOneWidget);
-      expect(find.text('Disponible'), findsOneWidget);
       expect(find.text('8000 kg'), findsOneWidget);
       expect(find.text('Pedro Soto'), findsOneWidget);
 
-      // Solo el Switch controla activación/desactivación (sin ícono tachado).
       final interruptor = tester.widget<Switch>(find.byType(Switch));
       expect(interruptor.value, isTrue);
-      expect(find.byIcon(Icons.block), findsNothing);
+
+      await tester.tap(find.byTooltip('Disponibilidad AA1111'));
+      await tester.pumpAndSettle();
+
+      expect(log.lines, contains('PUT /camiones/1'));
+      expect(log.bodies.last, <String, Object?>{
+        'estado_operativo': 'mantenimiento',
+      });
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
+      expect(find.text('Mantenimiento'), findsOneWidget);
     },
   );
+
+  testWidgets('bloquea la píldora Disponible cuando el camión está en ruta', (
+    tester,
+  ) async {
+    await pumpAdminSection(
+      tester,
+      'Camiones',
+      (_, _) => jsonResponse(<String, Object?>{
+        'data': <Object?>[_camion(estado: 'en_ruta')],
+      }),
+    );
+
+    final interruptor = tester.widget<Switch>(find.byType(Switch));
+    expect(interruptor.onChanged, isNull);
+    expect(find.text('Bloqueado en ruta'), findsOneWidget);
+  });
 
   testWidgets('crea un camión enviando los datos al backend', (tester) async {
     final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
@@ -117,7 +145,7 @@ void main() {
   });
 
   testWidgets(
-    'apagar el interruptor de un camión en ruta muestra el rechazo del backend',
+    'dar de baja un camión desde el menú soporta motivo predeterminado y Otro y muestra rechazo si está en ruta',
     (tester) async {
       final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
         if (metodo == 'DELETE') {
@@ -130,10 +158,20 @@ void main() {
         });
       });
 
-      await tester.tap(find.byTooltip('Desactivar AA1111'));
+      await tester.tap(find.byTooltip('Más acciones AA1111'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Dar de baja'));
+      await tester.pumpAndSettle();
+
+      // Por defecto no hay campo libre hasta seleccionar "Otro".
+      expect(find.byType(TextFormField), findsNothing);
+      await tester.tap(find.text('Venta'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Otro').last);
+      await tester.pumpAndSettle();
+
       await tester.enterText(find.byType(TextFormField), 'Falla mecánica');
-      await tester.tap(find.widgetWithText(FilledButton, 'Desactivar'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Dar de baja'));
       await tester.pumpAndSettle();
 
       expect(log.lines, contains('DELETE /camiones/1'));
@@ -146,7 +184,7 @@ void main() {
   );
 
   testWidgets(
-    'encender el interruptor de un camión inactivo lo reactiva como disponible vía PUT',
+    'camión inactivo muestra motivo de baja, píldora deshabilitada y botón directo Reactivar',
     (tester) async {
       var estado = 'inactivo';
       final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
@@ -157,25 +195,29 @@ void main() {
           });
         }
         return jsonResponse(<String, Object?>{
-          'data': <Object?>[_camion(estado: estado)],
+          'data': <Object?>[
+            _camion(
+              estado: estado,
+              motivoDesactivacion: estado == 'inactivo' ? 'Venta' : null,
+            ),
+          ],
         });
       });
 
-      final interruptorAntes = tester.widget<Switch>(find.byType(Switch));
-      expect(interruptorAntes.value, isFalse);
+      expect(find.text('Motivo de baja: Venta'), findsOneWidget);
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
 
-      await tester.tap(find.byTooltip('Reactivar AA1111'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Reactivar'));
       await tester.pumpAndSettle();
       expect(find.text('Reactivar camión'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Reactivar'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Reactivar').last);
       await tester.pumpAndSettle();
 
       expect(log.lines, contains('PUT /camiones/1'));
       expect(log.bodies.last, <String, Object?>{
         'estado_operativo': 'disponible',
       });
-      final interruptorDespues = tester.widget<Switch>(find.byType(Switch));
-      expect(interruptorDespues.value, isTrue);
+      expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
     },
   );
 
@@ -218,6 +260,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Editar AA1111'));
     await tester.pumpAndSettle();
+    expect(find.text('Datos del vehículo'), findsOneWidget);
+    expect(find.text('Asignación'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byType(AlertDialog),

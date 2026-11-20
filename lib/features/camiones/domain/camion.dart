@@ -18,10 +18,13 @@ class Camion {
     required this.estadoOperativo,
     this.choferId,
     this.choferNombre,
+    this.motivoDesactivacion,
+    this.desactivadoEn,
   });
 
   factory Camion.fromJson(Map<String, dynamic> json) {
     final chofer = json['chofer_actual'] as Map<String, dynamic>?;
+    final desactivadoRaw = json['desactivado_en'];
     return Camion(
       id: json['id'] as int,
       patente: json['patente'] as String,
@@ -32,6 +35,10 @@ class Camion {
       estadoOperativo: json['estado_operativo'] as String,
       choferId: chofer?['id'] as int?,
       choferNombre: chofer?['nombre'] as String?,
+      motivoDesactivacion: json['motivo_desactivacion'] as String?,
+      desactivadoEn: desactivadoRaw is String && desactivadoRaw.isNotEmpty
+          ? DateTime.tryParse(desactivadoRaw)
+          : null,
     );
   }
 
@@ -44,4 +51,6 @@ class Camion {
   final String estadoOperativo;
   final int? choferId;
   final String? choferNombre;
+  final String? motivoDesactivacion;
+  final DateTime? desactivadoEn;
 }

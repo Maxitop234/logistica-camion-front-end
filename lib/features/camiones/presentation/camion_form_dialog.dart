@@ -14,7 +14,8 @@ Future<void> showCamionFormDialog(BuildContext context, {Camion? camion}) =>
       builder: (BuildContext ctx) => _CamionFormDialog(camion: camion),
     );
 
-/// Diálogo con el formulario del camión: valida, guarda y muestra errores del API.
+/// Diálogo con el formulario del camión organizado por secciones: datos del
+/// vehículo y asignación de chofer (sin mezclar disponibilidad ni baja).
 class _CamionFormDialog extends ConsumerStatefulWidget {
   const _CamionFormDialog({this.camion});
 
@@ -31,7 +32,6 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
   late final TextEditingController _modelo;
   late final TextEditingController _anio;
   late final TextEditingController _capacidad;
-  late String _estado;
   int? _choferId;
   bool _saving = false;
   String? _error;
@@ -47,7 +47,6 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
     _modelo = TextEditingController(text: c?.modelo);
     _anio = TextEditingController(text: c?.anio.toString());
     _capacidad = TextEditingController(text: c?.capacidadKg.toString());
-    _estado = c?.estadoOperativo ?? 'disponible';
     _choferId = c?.choferId;
   }
 
@@ -75,7 +74,6 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
       'modelo': _modelo.text.trim(),
       'anio': int.parse(_anio.text.trim()),
       'capacidad_kg': double.parse(_capacidad.text.trim().replaceAll(',', '.')),
-      if (_esEdicion) 'estado_operativo': _estado,
       if (_esEdicion) 'chofer_actual_id': _choferId,
     };
     try {
@@ -100,6 +98,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     // Solo choferes sin camión (o el que ya maneja este camión): el backend
     // rechaza asignar un chofer que ya tiene otro camión.
     final choferes = (ref.watch(choferesProvider).value ?? const [])
@@ -115,11 +114,15 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              // Separación entre campos (los campos del tema van rellenos).
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 12,
               children: <Widget>[
-                // Aire arriba para que la etiqueta del primer campo no se corte.
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
+                _EncabezadoSeccion(
+                  icono: Icons.local_shipping_outlined,
+                  titulo: 'Datos del vehículo',
+                  color: scheme.primary,
+                ),
                 TextFormField(
                   controller: _patente,
                   decoration: const InputDecoration(labelText: 'Patente'),
@@ -162,11 +165,11 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                   },
                 ),
                 if (_esEdicion) ...<Widget>[
-                  EcoSelectField<String>(
-                    label: 'Estado operativo',
-                    value: _estado,
-                    options: estadosOperativos,
-                    onChanged: (String v) => setState(() => _estado = v),
+                  Divider(height: 12, color: scheme.outlineVariant),
+                  _EncabezadoSeccion(
+                    icono: Icons.person_outline_rounded,
+                    titulo: 'Asignación',
+                    color: scheme.primary,
                   ),
                   EcoSelectField<int?>(
                     label: 'Chofer asignado',
@@ -179,23 +182,21 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                     },
                     onChanged: (int? v) => setState(() => _choferId = v),
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Solo se listan choferes sin camión asignado.',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
+                  Text(
+                    'Solo se listan choferes sin camión asignado.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],
                 if (_error != null) ...<Widget>[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
                   Text(
                     _error!,
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                      fontSize: 14,
+                      color: scheme.error,
                     ),
                   ),
                 ],
@@ -212,6 +213,36 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
         FilledButton(
           onPressed: _saving ? null : _guardar,
           child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EncabezadoSeccion extends StatelessWidget {
+  const _EncabezadoSeccion({
+    required this.icono,
+    required this.titulo,
+    required this.color,
+  });
+
+  final IconData icono;
+  final String titulo;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: <Widget>[
+        Icon(icono, size: 18, color: color),
+        const SizedBox(width: 8),
+        Text(
+          titulo,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: color,
+          ),
         ),
       ],
     );

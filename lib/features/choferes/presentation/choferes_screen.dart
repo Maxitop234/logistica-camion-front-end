@@ -2,13 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/eco_colors.dart';
-import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_card_grid.dart';
 import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../licencia/presentation/licencia_estado_badge.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 import 'chofer_form_dialog.dart';
@@ -16,16 +17,41 @@ import 'chofer_licencia_dialog.dart';
 import 'desactivar_chofer_dialog.dart';
 
 /// Mantenedor de choferes en grilla responsiva: listar, crear, editar, revisar
-/// licencia, desactivar con motivos predeterminados y reactivar manualmente
-/// mediante interruptor tipo píldora.
-class ChoferesScreen extends ConsumerWidget {
+/// licencia, alternar disponibilidad operativa, dar de baja con motivos
+/// predeterminados y reactivar manualmente.
+class ChoferesScreen extends ConsumerStatefulWidget {
   const ChoferesScreen({super.key});
 
-  Future<void> _desactivar(
-    BuildContext context,
-    WidgetRef ref,
-    Chofer chofer,
-  ) async {
+  @override
+  ConsumerState<ChoferesScreen> createState() => _ChoferesScreenState();
+}
+
+class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
+  final Set<int> _actualizandoDisponibilidad = <int>{};
+
+  Future<void> _cambiarDisponibilidad(Chofer chofer, bool disponible) async {
+    if (_actualizandoDisponibilidad.contains(chofer.id)) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    setState(() => _actualizandoDisponibilidad.add(chofer.id));
+    try {
+      await ref
+          .read(choferesProvider.notifier)
+          .cambiarDisponibilidad(chofer.id, disponible: disponible);
+    } on ApiException catch (e) {
+      if (mounted) {
+        showEcoSnackBar(messenger, e.message, zoom: zoom);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _actualizandoDisponibilidad.remove(chofer.id));
+      }
+    }
+  }
+
+  Future<void> _desactivar(Chofer chofer) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
     final motivo = await pedirMotivoDesactivacionChofer(
@@ -44,11 +70,7 @@ class ChoferesScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _reactivar(
-    BuildContext context,
-    WidgetRef ref,
-    Chofer chofer,
-  ) async {
+  Future<void> _reactivar(Chofer chofer) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
     final confirmado = await showEcoDialog<bool>(
@@ -88,7 +110,7 @@ class ChoferesScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final choferes = ref.watch(choferesProvider);
 
     return Column(
@@ -126,9 +148,12 @@ class ChoferesScreen extends ConsumerWidget {
                     itemBuilder: (BuildContext context, Chofer chofer) =>
                         _ChoferCard(
                           chofer: chofer,
-                          onToggleActivo: (bool activar) => activar
-                              ? _reactivar(context, ref, chofer)
-                              : _desactivar(context, ref, chofer),
+                          ocupadoDisponibilidad: _actualizandoDisponibilidad
+                              .contains(chofer.id),
+                          onToggleDisponible: (bool disponible) =>
+                              _cambiarDisponibilidad(chofer, disponible),
+                          onDarDeBaja: () => _desactivar(chofer),
+                          onReactivar: () => _reactivar(chofer),
                           onRevisarLicencia: () =>
                               showChoferLicenciaDialog(context, chofer),
                           onEdit: () =>
@@ -145,13 +170,19 @@ class ChoferesScreen extends ConsumerWidget {
 class _ChoferCard extends StatelessWidget {
   const _ChoferCard({
     required this.chofer,
-    required this.onToggleActivo,
+    required this.ocupadoDisponibilidad,
+    required this.onToggleDisponible,
+    required this.onDarDeBaja,
+    required this.onReactivar,
     required this.onRevisarLicencia,
     required this.onEdit,
   });
 
   final Chofer chofer;
-  final ValueChanged<bool> onToggleActivo;
+  final bool ocupadoDisponibilidad;
+  final ValueChanged<bool> onToggleDisponible;
+  final VoidCallback onDarDeBaja;
+  final VoidCallback onReactivar;
   final VoidCallback onRevisarLicencia;
   final VoidCallback onEdit;
 
@@ -160,9 +191,10 @@ class _ChoferCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
     final lic = chofer.licencia;
+    final esInactivo = !chofer.isActive;
+    final pdfPorRevisar = !lic.esVerificada && lic.tieneArchivo;
 
-    final (String estadoTexto, Color bgEstado, Color fgEstado) =
-        !chofer.isActive
+    final (String estadoTexto, Color bgEstado, Color fgEstado) = esInactivo
         ? ('Cuenta inactiva', scheme.errorContainer, scheme.onErrorContainer)
         : chofer.disponible
         ? ('Disponible', eco.exitoContenedor, eco.onExitoContenedor)
@@ -172,7 +204,25 @@ class _ChoferCard extends StatelessWidget {
             eco.onPendienteContenedor,
           );
 
+    final String? notaDisponibilidad = esInactivo
+        ? 'Cuenta inactiva'
+        : ocupadoDisponibilidad
+        ? 'Actualizando...'
+        : null;
+
     return Card(
+      color: esInactivo
+          ? scheme.surfaceContainer.withValues(alpha: 0.78)
+          : null,
+      shape: esInactivo
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
+              side: BorderSide(
+                color: scheme.error.withValues(alpha: 0.45),
+                width: 1.3,
+              ),
+            )
+          : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 14, 16),
         child: Column(
@@ -182,14 +232,17 @@ class _ChoferCard extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                // 1. Cabecera: EcoChoferAvatar + nombre/correo + Switch.
+                // 1. Cabecera: EcoChoferAvatar + nombre/correo + menú de baja.
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    EcoChoferAvatar(
-                      config: chofer.avatar,
-                      size: 52,
-                      semanticLabel: 'Avatar de ${chofer.nombre}',
+                    Opacity(
+                      opacity: esInactivo ? 0.6 : 1,
+                      child: EcoChoferAvatar(
+                        config: chofer.avatar,
+                        size: 52,
+                        semanticLabel: 'Avatar de ${chofer.nombre}',
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -198,9 +251,12 @@ class _ChoferCard extends StatelessWidget {
                         children: <Widget>[
                           Text(
                             chofer.nombre,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 16,
+                              color: esInactivo
+                                  ? scheme.onSurfaceVariant
+                                  : null,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -214,14 +270,43 @@ class _ChoferCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    EcoEstadoSwitch(
-                      value: chofer.isActive,
-                      tooltip: chofer.isActive
-                          ? 'Desactivar ${chofer.nombre}'
-                          : 'Reactivar ${chofer.nombre}',
-                      onChanged: onToggleActivo,
-                    ),
+                    if (!esInactivo)
+                      PopupMenuButton<String>(
+                        tooltip: 'Más acciones ${chofer.nombre}',
+                        icon: const Icon(Icons.more_vert_rounded),
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onSelected: (String accion) {
+                          if (accion == 'baja') {
+                            onDarDeBaja();
+                          }
+                        },
+                        itemBuilder: (BuildContext ctx) =>
+                            <PopupMenuEntry<String>>[
+                              PopupMenuItem<String>(
+                                value: 'baja',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.person_off_outlined,
+                                      color: scheme.error,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(
+                                      'Dar de baja',
+                                      style: TextStyle(
+                                        color: scheme.error,
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -240,10 +325,7 @@ class _ChoferCard extends StatelessWidget {
                       fondo: scheme.secondaryContainer,
                       colorTexto: scheme.onSecondaryContainer,
                     ),
-                    EcoStatusBadge(
-                      label: lic.etiquetaCorta,
-                      ok: lic.esVerificada,
-                    ),
+                    LicenciaEstadoBadge(licencia: lic),
                     if (lic.borradoHabilitado)
                       _ChipEtiqueta(
                         texto: 'Borrado habilitado',
@@ -258,8 +340,16 @@ class _ChoferCard extends StatelessWidget {
                   etiqueta: 'Camión',
                   valor: chofer.camionPatente ?? 'Sin asignar',
                 ),
-                if (!chofer.isActive &&
-                    chofer.motivoDesactivacion != null) ...<Widget>[
+                const SizedBox(height: 12),
+                EcoDisponibilidadSwitch(
+                  value: chofer.isActive && chofer.disponible,
+                  tooltip: 'Disponibilidad ${chofer.nombre}',
+                  notaEstado: notaDisponibilidad,
+                  onChanged: (!esInactivo && !ocupadoDisponibilidad)
+                      ? onToggleDisponible
+                      : null,
+                ),
+                if (esInactivo && chofer.motivoDesactivacion != null) ...<Widget>[
                   const SizedBox(height: 10),
                   Container(
                     width: double.infinity,
@@ -299,22 +389,39 @@ class _ChoferCard extends StatelessWidget {
                 ],
               ],
             ),
-            // 3. Pie: botones Licencia / Revisar PDF y Editar (ambos ≥ 48×48).
+            // 3. Pie: Reactivar (si inactivo), Revisar PDF / Licencia y Editar.
             Padding(
               padding: const EdgeInsets.only(top: 14),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  OutlinedButton.icon(
-                    onPressed: onRevisarLicencia,
-                    icon: Icon(
-                      lic.esVerificada
-                          ? Icons.verified_user_rounded
-                          : Icons.picture_as_pdf_outlined,
+                  if (esInactivo)
+                    FilledButton.icon(
+                      onPressed: onReactivar,
+                      icon: const Icon(Icons.person_add_alt_1_rounded),
+                      label: const Text('Reactivar'),
                     ),
-                    label: Text(lic.tieneArchivo ? 'Revisar PDF' : 'Licencia'),
-                  ),
+                  if (pdfPorRevisar)
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: eco.infoContenedor,
+                        foregroundColor: eco.onInfoContenedor,
+                      ),
+                      onPressed: onRevisarLicencia,
+                      icon: const Icon(Icons.find_in_page_outlined),
+                      label: const Text('Revisar PDF'),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: onRevisarLicencia,
+                      icon: Icon(
+                        lic.esVerificada
+                            ? Icons.verified_user_rounded
+                            : Icons.upload_file_outlined,
+                      ),
+                      label: Text(lic.tieneArchivo ? 'Revisar PDF' : 'Licencia'),
+                    ),
                   Tooltip(
                     message: 'Editar ${chofer.nombre}',
                     child: FilledButton.tonalIcon(
