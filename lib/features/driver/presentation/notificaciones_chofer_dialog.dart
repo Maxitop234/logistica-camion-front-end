@@ -211,7 +211,10 @@ class _TarjetaNotificacionChofer extends StatelessWidget {
       Color fondoIcono,
       Color fgIcono,
     ) = switch (notificacion.tipo) {
-      'licencia_verificada' || 'cuenta_reactivada' || 'borrado_aprobado' => (
+      'licencia_verificada' ||
+      'cuenta_reactivada' ||
+      'borrado_aprobado' ||
+      'punto_aprobado' => (
         Icons.check_circle_outline_rounded,
         eco.exitoContenedor,
         eco.onExitoContenedor,
@@ -226,7 +229,7 @@ class _TarjetaNotificacionChofer extends StatelessWidget {
         scheme.errorContainer,
         scheme.onErrorContainer,
       ),
-      'borrado_rechazado' || 'reactivacion_rechazada' => (
+      'borrado_rechazado' || 'reactivacion_rechazada' || 'punto_rechazado' => (
         Icons.cancel_outlined,
         scheme.errorContainer,
         scheme.onErrorContainer,

@@ -89,6 +89,7 @@ class MapaMarcador {
     this.icono,
     this.etiqueta,
     this.destacado = false,
+    this.onTap,
   });
 
   final GeoPunto posicion;
@@ -107,6 +108,9 @@ class MapaMarcador {
 
   /// Marcador más grande (p. ej. la siguiente parada o un camión).
   final bool destacado;
+
+  /// Acción opcional al tocar o hacer clic en el marcador.
+  final VoidCallback? onTap;
 }
 
 class _FlechaRuta {
@@ -128,10 +132,26 @@ const double _zoomMaximoEncuadre = 15.5;
 /// oscurece las teselas claras de OSM conservando azules para agua y verdes
 /// para parques sin brillos fuertes sobre el tema oscuro.
 const List<double> _matrizModoOscuro = <double>[
-  0.505, -1.258, -0.127, 0, 236,
-  -0.375, -0.378, -0.127, 0, 236,
-  -0.375, -1.258, 0.753, 0, 236,
-  0, 0, 0, 1, 0,
+  0.505,
+  -1.258,
+  -0.127,
+  0,
+  236,
+  -0.375,
+  -0.378,
+  -0.127,
+  0,
+  236,
+  -0.375,
+  -1.258,
+  0.753,
+  0,
+  236,
+  0,
+  0,
+  0,
+  1,
+  0,
 ];
 
 Widget _tileBuilderOscuro(
@@ -158,6 +178,7 @@ class EcoMap extends ConsumerStatefulWidget {
     this.permitirPantallaCompleta = true,
     this.expandirAlto = false,
     this.onSalirPantallaCompleta,
+    this.onMapTap,
   });
 
   final List<MapaMarcador> marcadores;
@@ -169,6 +190,9 @@ class EcoMap extends ConsumerStatefulWidget {
   final bool permitirPantallaCompleta;
   final bool expandirAlto;
   final VoidCallback? onSalirPantallaCompleta;
+
+  /// Si se define, tocar cualquier lugar del mapa informa las coordenadas.
+  final ValueChanged<GeoPunto>? onMapTap;
 
   @override
   ConsumerState<EcoMap> createState() => _EcoMapState();
@@ -275,17 +299,16 @@ class _EcoMapState extends ConsumerState<EcoMap> {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) {
       return;
     }
-    GestureBinding.instance.pointerSignalResolver.register(
-      event,
-      (PointerSignalEvent _) {
-        if (!mounted) {
-          return;
-        }
-        final paso = (event.scrollDelta.dy.abs() * 0.006).clamp(0.25, 1.0);
-        final delta = event.scrollDelta.dy < 0 ? paso : -paso;
-        _cambiarZoom(delta, focoLocal: event.localPosition);
-      },
-    );
+    GestureBinding.instance.pointerSignalResolver.register(event, (
+      PointerSignalEvent _,
+    ) {
+      if (!mounted) {
+        return;
+      }
+      final paso = (event.scrollDelta.dy.abs() * 0.006).clamp(0.25, 1.0);
+      final delta = event.scrollDelta.dy < 0 ? paso : -paso;
+      _cambiarZoom(delta, focoLocal: event.localPosition);
+    });
   }
 
   Future<void> _abrirPantallaCompleta() async {
@@ -311,6 +334,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               permitirPantallaCompleta: false,
               expandirAlto: true,
               onSalirPantallaCompleta: () => Navigator.of(ctx).pop(),
+              onMapTap: widget.onMapTap,
             ),
           ),
         ),
@@ -417,6 +441,11 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                       minZoom: _zoomMinimo,
                       maxZoom: _zoomMaximo,
                       backgroundColor: scheme.surfaceContainerHighest,
+                      onTap: widget.onMapTap == null
+                          ? null
+                          : (TapPosition _, LatLng punto) => widget.onMapTap!(
+                              GeoPunto(punto.latitude, punto.longitude),
+                            ),
                       // La rueda del mouse la gestiona `_manejarRueda` para
                       // bloquear el scroll padre y hacer zoom bajo el cursor.
                       interactionOptions: const InteractionOptions(
@@ -560,6 +589,38 @@ class _EcoMapState extends ConsumerState<EcoMap> {
 
   Marker _marcador(MapaMarcador m) {
     final lado = m.destacado ? 40.0 : 32.0;
+    final contenido = DecoratedBox(
+      decoration: BoxDecoration(
+        color: m.fondo,
+        shape: BoxShape.circle,
+        border: Border.all(color: m.borde, width: m.destacado ? 3 : 2),
+      ),
+      child: Center(
+        child: m.icono != null
+            ? Icon(m.icono, size: lado * 0.55, color: m.texto)
+            : ExcludeSemantics(
+                child: Text(
+                  m.etiqueta ?? '',
+                  style: TextStyle(
+                    color: m.texto,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    height: 1,
+                  ),
+                ),
+              ),
+      ),
+    );
+    final interactivo = m.onTap == null
+        ? contenido
+        : MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: m.onTap,
+              child: contenido,
+            ),
+          );
     return Marker(
       point: LatLng(m.posicion.latitud, m.posicion.longitud),
       width: lado,
@@ -567,29 +628,9 @@ class _EcoMapState extends ConsumerState<EcoMap> {
       child: Tooltip(
         message: m.descripcion,
         child: Semantics(
+          button: m.onTap != null,
           label: m.descripcion,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: m.fondo,
-              shape: BoxShape.circle,
-              border: Border.all(color: m.borde, width: m.destacado ? 3 : 2),
-            ),
-            child: Center(
-              child: m.icono != null
-                  ? Icon(m.icono, size: lado * 0.55, color: m.texto)
-                  : ExcludeSemantics(
-                      child: Text(
-                        m.etiqueta ?? '',
-                        style: TextStyle(
-                          color: m.texto,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          height: 1,
-                        ),
-                      ),
-                    ),
-            ),
-          ),
+          child: interactivo,
         ),
       ),
     );

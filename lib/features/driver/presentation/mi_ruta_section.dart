@@ -9,6 +9,10 @@ import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../puntos/application/puntos_notifiers.dart';
+import '../../puntos/domain/punto_reciclaje.dart';
+import '../../puntos/presentation/punto_detalle_dialog.dart';
+import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/estado_llenado.dart';
 import '../../rutas/domain/polyline.dart';
 import '../../rutas/domain/ruta_activa.dart';
@@ -83,6 +87,9 @@ class SinRutaAsignada extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final puntos =
+        ref.watch(puntosChoferProvider).value ?? const <PuntoReciclaje>[];
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -94,11 +101,59 @@ class SinRutaAsignada extends ConsumerWidget {
               'automáticamente con sus paradas y recorrido.',
         ),
         const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () => ref.invalidate(rutaActivaProvider),
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Buscar ruta'),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: <Widget>[
+            OutlinedButton.icon(
+              onPressed: () {
+                ref.invalidate(rutaActivaProvider);
+                ref.invalidate(puntosChoferProvider);
+              },
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Buscar ruta'),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: () => showProponerPuntoDialog(context),
+              icon: const Icon(Icons.add_location_alt_outlined),
+              label: const Text('Proponer nuevo punto'),
+            ),
+          ],
         ),
+        if (puntos.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          EcoCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'Puntos de reciclaje activos (${puntos.length})',
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Toca un marcador en el mapa para consultar su estado.',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                EcoMap(
+                  semanticLabel:
+                      'Mapa con ${puntos.length} puntos de reciclaje activos',
+                  marcadores: <MapaMarcador>[
+                    for (final PuntoReciclaje p in puntos)
+                      _marcadorPuntoSoloLectura(context, p),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const LeyendaLlenado(),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -343,19 +398,44 @@ class _MapaRutaCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final gps = ref.watch(locationBroadcasterProvider);
+    final puntosChofer =
+        ref.watch(puntosChoferProvider).value ?? const <PuntoReciclaje>[];
+    final puntosPorId = <int, PuntoReciclaje>{
+      for (final PuntoReciclaje p in puntosChofer) p.id: p,
+    };
+    final paradaPuntoIds = <int>{
+      for (final Parada p in ruta.paradas) p.puntoId,
+    };
+    final otrosPuntos = puntosChofer
+        .where((PuntoReciclaje p) => !paradaPuntoIds.contains(p.id))
+        .toList();
     final siguiente = ruta.siguienteParada;
     return EcoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text(
-            'Mapa de la ruta',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Text(
+                'Mapa de la ruta',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => showProponerPuntoDialog(context),
+                icon: const Icon(Icons.add_location_alt_outlined),
+                label: const Text('Proponer nuevo punto'),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Mapa OpenStreetMap con paradas ordenadas y posición del camión.',
+            'Mapa OpenStreetMap con paradas ordenadas y posición del camión. '
+            'Toca un punto para ver su detalle.',
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
@@ -363,8 +443,15 @@ class _MapaRutaCard extends ConsumerWidget {
             semanticLabel: 'Mapa de la ruta con ${ruta.paradas.length} paradas',
             trazado: _trazado(),
             marcadores: <MapaMarcador>[
+              for (final PuntoReciclaje p in otrosPuntos)
+                _marcadorPuntoSoloLectura(context, p),
               for (final Parada p in ruta.paradas)
-                _marcadorParada(context, p, p.id == siguiente?.id),
+                _marcadorParada(
+                  context,
+                  p,
+                  p.id == siguiente?.id,
+                  puntosPorId[p.puntoId],
+                ),
               if (gps != null)
                 MapaMarcador(
                   posicion: gps.posicion,
@@ -384,9 +471,28 @@ class _MapaRutaCard extends ConsumerWidget {
     );
   }
 
-  MapaMarcador _marcadorParada(BuildContext context, Parada p, bool destacada) {
+  MapaMarcador _marcadorParada(
+    BuildContext context,
+    Parada p,
+    bool destacada,
+    PuntoReciclaje? puntoReal,
+  ) {
     final estado = p.recolectada ? EstadoLlenado.vacio : p.estadoLlenadoInicial;
     final c = coloresLlenado(context, estado);
+    final detalle =
+        puntoReal ??
+        PuntoReciclaje(
+          id: p.puntoId,
+          nombre: p.nombre,
+          direccion: p.direccion,
+          tipoPunto: TipoPunto.calle,
+          posicion: p.ubicacion,
+          porcentajeLlenado: p.recolectada
+              ? 0
+              : _porcentajeReferencial(p.estadoLlenadoInicial),
+          estadoLlenado: estado,
+          origenActualizacion: 'manual',
+        );
     return MapaMarcador(
       posicion: p.ubicacion,
       descripcion: 'Parada ${p.orden}: ${p.nombre} (${estadoParadaTexto(p)})',
@@ -395,8 +501,34 @@ class _MapaRutaCard extends ConsumerWidget {
       borde: c.borde,
       etiqueta: '${p.orden}',
       destacado: destacada,
+      onTap: () =>
+          showPuntoDetalleDialog(context, punto: detalle, esAdmin: false),
     );
   }
+}
+
+int _porcentajeReferencial(EstadoLlenado estado) => switch (estado) {
+  EstadoLlenado.vacio => 5,
+  EstadoLlenado.bajo => 25,
+  EstadoLlenado.medio => 55,
+  EstadoLlenado.alto => 80,
+  EstadoLlenado.lleno => 95,
+};
+
+MapaMarcador _marcadorPuntoSoloLectura(BuildContext context, PuntoReciclaje p) {
+  final c = coloresLlenado(context, p.estadoLlenado);
+  return MapaMarcador(
+    posicion: p.posicion,
+    descripcion:
+        '${p.nombre}: ${p.estadoLlenado.etiqueta} ${p.porcentajeLlenado} %',
+    fondo: c.fondo,
+    texto: c.texto,
+    borde: c.borde,
+    icono: p.tipoPunto == TipoPunto.condominio
+        ? Icons.apartment_rounded
+        : Icons.delete_outline_rounded,
+    onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: false),
+  );
 }
 
 /// Estado de la transmisión GPS (simulada en esta etapa).

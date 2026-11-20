@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
@@ -9,6 +10,8 @@ import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../choferes/domain/chofer.dart';
 import '../../choferes/presentation/chofer_licencia_dialog.dart';
+import '../../puntos/application/puntos_notifiers.dart';
+import '../../puntos/domain/punto_reciclaje.dart';
 import '../../reactivacion/application/reactivacion_notifiers.dart';
 import '../../reactivacion/domain/estado_cuenta_chofer.dart';
 import '../application/licencia_notifiers.dart';
@@ -17,7 +20,7 @@ import 'licencia_estado_badge.dart';
 
 /// Botón de campana en la cabecera del administrador con contador combinado de
 /// notificaciones pendientes (PDFs por revisar + solicitudes de borrado +
-/// reactivación de cuentas).
+/// reactivación de cuentas + propuestas de nuevos puntos).
 class NotificacionesLicenciaButton extends ConsumerWidget {
   const NotificacionesLicenciaButton({super.key});
 
@@ -29,7 +32,10 @@ class NotificacionesLicenciaButton extends ConsumerWidget {
     final pendientesReactivacion =
         ref.watch(notificacionesReactivacionProvider).value?.pendientesCount ??
         0;
-    final total = pendientesLicencia + pendientesReactivacion;
+    final pendientesPuntos =
+        ref.watch(notificacionesPuntosProvider).value?.pendientesCount ?? 0;
+    final total =
+        pendientesLicencia + pendientesReactivacion + pendientesPuntos;
     return IconButton(
       tooltip: total > 0
           ? 'Notificaciones ($total pendientes)'
@@ -193,23 +199,88 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
     }
   }
 
+  Future<void> _aprobarPunto(SolicitudPunto solicitud) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    setState(() => _procesandoKey = 'pto_${solicitud.id}');
+    try {
+      await ref
+          .read(notificacionesPuntosProvider.notifier)
+          .aprobar(solicitud.id);
+      if (mounted) {
+        showEcoSnackBar(
+          messenger,
+          'Punto «${solicitud.nombre}» aprobado y agregado al mapa.',
+          zoom: zoom,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showEcoSnackBar(messenger, e.message, zoom: zoom);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _procesandoKey = null);
+      }
+    }
+  }
+
+  Future<void> _rechazarPunto(SolicitudPunto solicitud) async {
+    final motivoRechazo = await showEcoDialog<String>(
+      context: context,
+      builder: (BuildContext ctx) =>
+          _RechazarSolicitudPuntoDialog(nombrePunto: solicitud.nombre),
+    );
+    if (motivoRechazo == null || !mounted) {
+      return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    setState(() => _procesandoKey = 'pto_${solicitud.id}');
+    try {
+      await ref
+          .read(notificacionesPuntosProvider.notifier)
+          .rechazar(solicitud.id, motivoRechazo: motivoRechazo);
+      if (mounted) {
+        showEcoSnackBar(
+          messenger,
+          'Propuesta «${solicitud.nombre}» rechazada.',
+          zoom: zoom,
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        showEcoSnackBar(messenger, e.message, zoom: zoom);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _procesandoKey = null);
+      }
+    }
+  }
+
   void _refrescarTodo() {
     ref.invalidate(notificacionesLicenciaProvider);
     ref.invalidate(notificacionesReactivacionProvider);
+    ref.invalidate(notificacionesPuntosProvider);
   }
 
   @override
   Widget build(BuildContext context) {
     final licAsync = ref.watch(notificacionesLicenciaProvider);
     final reacAsync = ref.watch(notificacionesReactivacionProvider);
-    final cargando = licAsync.isLoading || reacAsync.isLoading;
-    final error = licAsync.error ?? reacAsync.error;
+    final puntosAsync = ref.watch(notificacionesPuntosProvider);
+    final cargando =
+        licAsync.isLoading || reacAsync.isLoading || puntosAsync.isLoading;
+    final error = licAsync.error ?? reacAsync.error ?? puntosAsync.error;
     final licencias =
         licAsync.value?.solicitudes ?? const <SolicitudBorradoLicencia>[];
     final pendientesRevision =
         licAsync.value?.pendientesRevision ?? const <Chofer>[];
     final reactivaciones =
         reacAsync.value?.solicitudes ?? const <SolicitudReactivacionChofer>[];
+    final solicitudesPunto =
+        puntosAsync.value?.solicitudes ?? const <SolicitudPunto>[];
 
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -261,7 +332,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                     )
                   : licencias.isEmpty &&
                         reactivaciones.isEmpty &&
-                        pendientesRevision.isEmpty
+                        pendientesRevision.isEmpty &&
+                        solicitudesPunto.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
@@ -275,7 +347,27 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                       padding: const EdgeInsets.all(20),
                       shrinkWrap: true,
                       children: <Widget>[
+                        if (solicitudesPunto.isNotEmpty) ...<Widget>[
+                          Text(
+                            'Propuestas de puntos (${solicitudesPunto.length})',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          for (final SolicitudPunto s in solicitudesPunto)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _TarjetaSolicitudPunto(
+                                solicitud: s,
+                                ocupada: _procesandoKey == 'pto_${s.id}',
+                                onAprobar: () => _aprobarPunto(s),
+                                onRechazar: () => _rechazarPunto(s),
+                              ),
+                            ),
+                        ],
                         if (pendientesRevision.isNotEmpty) ...<Widget>[
+                          if (solicitudesPunto.isNotEmpty)
+                            const SizedBox(height: 8),
                           Text(
                             'Licencias PDF por revisar (${pendientesRevision.length})',
                             style: Theme.of(context).textTheme.titleMedium
@@ -297,7 +389,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                             ),
                         ],
                         if (reactivaciones.isNotEmpty) ...<Widget>[
-                          if (pendientesRevision.isNotEmpty)
+                          if (pendientesRevision.isNotEmpty ||
+                              solicitudesPunto.isNotEmpty)
                             const SizedBox(height: 8),
                           Text(
                             'Reactivación de cuentas (${reactivaciones.length})',
@@ -319,7 +412,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                         ],
                         if (licencias.isNotEmpty) ...<Widget>[
                           if (reactivaciones.isNotEmpty ||
-                              pendientesRevision.isNotEmpty)
+                              pendientesRevision.isNotEmpty ||
+                              solicitudesPunto.isNotEmpty)
                             const SizedBox(height: 8),
                           Text(
                             'Borrado de licencia PDF (${licencias.length})',
@@ -787,6 +881,203 @@ class _RechazarReactivacionDialogState
             }
           },
           child: const Text('Rechazar solicitud'),
+        ),
+      ],
+    );
+  }
+}
+
+class _TarjetaSolicitudPunto extends StatelessWidget {
+  const _TarjetaSolicitudPunto({
+    required this.solicitud,
+    required this.ocupada,
+    required this.onAprobar,
+    required this.onRechazar,
+  });
+
+  final SolicitudPunto solicitud;
+  final bool ocupada;
+  final VoidCallback onAprobar;
+  final VoidCallback onRechazar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final s = solicitud;
+    return EcoCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: <Widget>[
+              Icon(
+                s.tipoPunto == TipoPunto.condominio
+                    ? Icons.apartment_rounded
+                    : Icons.add_location_alt_rounded,
+                color: scheme.primary,
+                size: 20,
+              ),
+              Text(
+                s.nombre,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+              _EstadoBadge(estado: s.estado, etiqueta: s.etiquetaEstado),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            <String>[
+              s.tipoPunto.etiqueta,
+              if (s.choferNombre != null) 'Propuesto por ${s.choferNombre}',
+              if (s.createdAt != null) fechaHoraLocal(s.createdAt!),
+            ].join(' · '),
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Dirección: ${s.direccion}',
+            style: const TextStyle(fontSize: 15),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Coordenadas: '
+            '${coordenada(s.posicion.latitud, s.posicion.longitud)}',
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+          if (s.observacion != null && s.observacion!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Observación: ${s.observacion}',
+              style: const TextStyle(fontSize: 14),
+            ),
+          ],
+          if (s.motivoRechazo != null &&
+              s.motivoRechazo!.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Motivo del rechazo: ${s.motivoRechazo}',
+              style: TextStyle(fontSize: 14, color: scheme.error),
+            ),
+          ],
+          if (s.resueltaEn != null) ...<Widget>[
+            const SizedBox(height: 4),
+            Text(
+              'Resuelta el ${fechaHoraLocal(s.resueltaEn!)}'
+              '${s.resueltaPor != null ? ' por ${s.resueltaPor!.nombre}' : ''}',
+              style: TextStyle(
+                fontSize: 14,
+                color: s.esAprobada ? eco.exito : scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (s.esPendiente) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: <Widget>[
+                FilledButton.icon(
+                  onPressed: ocupada ? null : onAprobar,
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Aceptar'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: ocupada ? null : onRechazar,
+                  icon: const Icon(Icons.close_rounded),
+                  label: const Text('Rechazar'),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _RechazarSolicitudPuntoDialog extends StatefulWidget {
+  const _RechazarSolicitudPuntoDialog({required this.nombrePunto});
+
+  final String nombrePunto;
+
+  @override
+  State<_RechazarSolicitudPuntoDialog> createState() =>
+      _RechazarSolicitudPuntoDialogState();
+}
+
+class _RechazarSolicitudPuntoDialogState
+    extends State<_RechazarSolicitudPuntoDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _motivo = TextEditingController();
+
+  @override
+  void dispose() {
+    _motivo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
+      title: const Text('Rechazar propuesta de punto'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Indica el motivo del rechazo para «${widget.nombrePunto}». '
+                'El chofer recibirá esta notificación.',
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _motivo,
+                maxLines: 3,
+                maxLength: 500,
+                decoration: const InputDecoration(
+                  labelText: 'Motivo del rechazo',
+                  hintText: 'Ej. Ubicación duplicada o sin acceso para camión',
+                ),
+                validator: (String? v) {
+                  final texto = v?.trim() ?? '';
+                  if (texto.isEmpty) {
+                    return 'Indica el motivo del rechazo';
+                  }
+                  if (texto.length < 5) {
+                    return 'Escribe al menos 5 caracteres';
+                  }
+                  return null;
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.of(context).pop(_motivo.text.trim());
+            }
+          },
+          child: const Text('Rechazar propuesta'),
         ),
       ],
     );

@@ -1,23 +1,74 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_map.dart';
+import '../../../core/widgets/error_retry.dart';
+import '../../puntos/application/puntos_notifiers.dart';
+import '../../puntos/domain/punto_reciclaje.dart';
+import '../../puntos/presentation/punto_detalle_dialog.dart';
+import '../../puntos/presentation/punto_form_dialog.dart';
+import '../../rutas/domain/ruta_activa.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../domain/flota_en_vivo.dart';
 
-/// Sección "Mapa" del administrador: camiones y contenedores en tiempo real.
-/// Por ahora con datos simulados (sin GPS ni sensores conectados).
-class FlotaEnVivoSection extends ConsumerWidget {
+const GeoPunto _centroTemuco = GeoPunto(-38.7359, -72.5904);
+
+/// Sección "Mapa" del administrador: camiones en vivo y puntos de reciclaje
+/// reales persistidos en la API (con soporte para sensores ESP32).
+class FlotaEnVivoSection extends ConsumerStatefulWidget {
   const FlotaEnVivoSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FlotaEnVivoSection> createState() => _FlotaEnVivoSectionState();
+}
+
+class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
+  bool _modoNuevoPunto = false;
+  GeoPunto? _previewNuevoPunto;
+
+  Future<void> _abrirCrearEn(GeoPunto posicion) async {
+    setState(() => _previewNuevoPunto = posicion);
+    await showPuntoFormDialog(context, posicionInicial: posicion);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _modoNuevoPunto = false;
+      _previewNuevoPunto = null;
+    });
+  }
+
+  void _alternarModoNuevoPunto() {
+    setState(() {
+      _modoNuevoPunto = !_modoNuevoPunto;
+      if (!_modoNuevoPunto) {
+        _previewNuevoPunto = null;
+      }
+    });
+  }
+
+  void _actualizarTodo() {
+    ref.read(fleetMapPollingProvider.notifier).actualizar();
+    ref.invalidate(puntosAdminProvider);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final flota = ref.watch(fleetMapPollingProvider);
+    final puntosAsync = ref.watch(puntosAdminProvider);
+    final puntos = puntosAsync.value ?? const <PuntoReciclaje>[];
+    final puntosActivos = puntos.where((PuntoReciclaje p) => p.activo).toList();
+    final puntosListos = puntosActivos
+        .where((PuntoReciclaje p) => p.listoParaRecolectar)
+        .length;
     final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -34,8 +85,8 @@ class FlotaEnVivoSection extends ConsumerWidget {
             EcoInfoChip(
               icon: Icons.delete_outline_rounded,
               label:
-                  'Listos para recolectar: ${flota.contenedoresListos} / '
-                  '${flota.contenedores.length}',
+                  'Listos para recolectar: $puntosListos / '
+                  '${puntosActivos.length}',
             ),
             EcoInfoChip(
               icon: Icons.timer_outlined,
@@ -44,11 +95,22 @@ class FlotaEnVivoSection extends ConsumerWidget {
                   '${intervaloPollingFlota.inSeconds} s',
             ),
             OutlinedButton.icon(
-              onPressed: () =>
-                  ref.read(fleetMapPollingProvider.notifier).actualizar(),
+              onPressed: _actualizarTodo,
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Actualizar'),
             ),
+            if (_modoNuevoPunto)
+              OutlinedButton.icon(
+                onPressed: _alternarModoNuevoPunto,
+                icon: const Icon(Icons.close_rounded),
+                label: const Text('Cancelar'),
+              )
+            else
+              FilledButton.icon(
+                onPressed: _alternarModoNuevoPunto,
+                icon: const Icon(Icons.add_location_alt_rounded),
+                label: const Text('Nuevo punto'),
+              ),
           ],
         ),
         const SizedBox(height: 16),
@@ -56,13 +118,73 @@ class FlotaEnVivoSection extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
+              if (_modoNuevoPunto) ...<Widget>[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: eco.infoContenedor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Icon(
+                        Icons.touch_app_rounded,
+                        color: eco.onInfoContenedor,
+                      ),
+                      Text(
+                        'Toca cualquier lugar del mapa para ubicar el nuevo '
+                        'punto de reciclaje.',
+                        style: TextStyle(
+                          color: eco.onInfoContenedor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      FilledButton.icon(
+                        onPressed: () => _abrirCrearEn(_centroTemuco),
+                        icon: const Icon(Icons.my_location_rounded),
+                        label: const Text('Elegir centro'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (puntosAsync.isLoading && puntos.isEmpty) ...<Widget>[
+                const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
+              if (puntosAsync.hasError && puntos.isEmpty) ...<Widget>[
+                ErrorRetry(
+                  message: puntosAsync.error is ApiException
+                      ? (puntosAsync.error! as ApiException).message
+                      : 'No se pudieron cargar los puntos de reciclaje.',
+                  onRetry: () => ref.invalidate(puntosAdminProvider),
+                ),
+                const SizedBox(height: 12),
+              ],
               EcoMap(
                 semanticLabel:
                     'Mapa de Temuco con ${flota.camiones.length} camiones y '
-                    '${flota.contenedores.length} contenedores',
+                    '${puntos.length} puntos de reciclaje',
+                onMapTap: _modoNuevoPunto ? _abrirCrearEn : null,
                 marcadores: <MapaMarcador>[
-                  for (final ContenedorIot c in flota.contenedores)
-                    _marcadorContenedor(context, c),
+                  for (final PuntoReciclaje p in puntos)
+                    _marcadorPunto(context, p),
+                  if (_previewNuevoPunto != null)
+                    MapaMarcador(
+                      posicion: _previewNuevoPunto!,
+                      descripcion: 'Ubicación seleccionada para nuevo punto',
+                      fondo: scheme.primary,
+                      texto: scheme.onPrimary,
+                      borde: scheme.surface,
+                      icono: Icons.add_location_alt_rounded,
+                      destacado: true,
+                    ),
                   for (final CamionEnMapa c in flota.camiones)
                     MapaMarcador(
                       posicion: c.posicion,
@@ -92,30 +214,47 @@ class FlotaEnVivoSection extends ConsumerWidget {
         const SizedBox(height: 16),
         _SelectorLista(
           camiones: flota.camiones.length,
-          contenedores: flota.contenedores.length,
+          contenedores: puntos.length,
         ),
         const SizedBox(height: 12),
         switch (ref.watch(listaMapaProvider)) {
           ListaMapa.camiones => _ListaCamiones(camiones: flota.camiones),
-          ListaMapa.contenedores => _ListaContenedores(
-            contenedores: flota.contenedores,
+          ListaMapa.contenedores => _ListaPuntos(
+            puntos: puntos,
+            onTapPunto: (PuntoReciclaje p) =>
+                showPuntoDetalleDialog(context, punto: p, esAdmin: true),
           ),
         },
       ],
     );
   }
 
-  MapaMarcador _marcadorContenedor(BuildContext context, ContenedorIot c) {
-    final colores = coloresLlenado(context, c.estado);
+  MapaMarcador _marcadorPunto(BuildContext context, PuntoReciclaje p) {
+    final scheme = Theme.of(context).colorScheme;
+    if (!p.activo) {
+      return MapaMarcador(
+        posicion: p.posicion,
+        descripcion: '${p.nombre} (inactivo)',
+        fondo: scheme.surfaceContainerHighest,
+        texto: scheme.onSurfaceVariant,
+        borde: scheme.outline,
+        icono: Icons.delete_outline_rounded,
+        onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
+      );
+    }
+    final colores = coloresLlenado(context, p.estadoLlenado);
     return MapaMarcador(
-      posicion: c.posicion,
+      posicion: p.posicion,
       descripcion:
-          '${c.nombre}: ${c.estado.etiqueta} ${c.porcentaje} %'
-          '${c.falla ? ' (sensor sin reportar)' : ''}',
+          '${p.nombre}: ${p.estadoLlenado.etiqueta} ${p.porcentajeLlenado} %'
+          '${p.tieneSensor ? ' · IoT' : ''}',
       fondo: colores.fondo,
       texto: colores.texto,
       borde: colores.borde,
-      icono: c.falla ? Icons.sensors_off_rounded : Icons.delete_outline_rounded,
+      icono: p.tipoPunto == TipoPunto.condominio
+          ? Icons.apartment_rounded
+          : Icons.delete_outline_rounded,
+      onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
     );
   }
 }
@@ -285,82 +424,175 @@ class _ListaCamiones extends StatelessWidget {
   }
 }
 
-class _ListaContenedores extends StatelessWidget {
-  const _ListaContenedores({required this.contenedores});
+class _ListaPuntos extends StatelessWidget {
+  const _ListaPuntos({required this.puntos, required this.onTapPunto});
 
-  final List<ContenedorIot> contenedores;
+  final List<PuntoReciclaje> puntos;
+  final ValueChanged<PuntoReciclaje> onTapPunto;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final ordenados = <ContenedorIot>[...contenedores]
-      ..sort((ContenedorIot a, ContenedorIot b) => b.porcentaje - a.porcentaje);
+    final eco = context.eco;
+    if (puntos.isEmpty) {
+      return const EcoCard(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          'Aún no hay puntos de reciclaje registrados. Usa «Nuevo punto» para '
+          'ubicar uno en el mapa.',
+          style: TextStyle(fontSize: 15),
+        ),
+      );
+    }
+
+    final ordenados = <PuntoReciclaje>[...puntos]
+      ..sort((PuntoReciclaje a, PuntoReciclaje b) {
+        if (a.activo != b.activo) {
+          return a.activo ? -1 : 1;
+        }
+        return b.porcentajeLlenado.compareTo(a.porcentajeLlenado);
+      });
+
     return _GrillaTarjetas(
       children: <Widget>[
-        for (final ContenedorIot c in ordenados)
+        for (final PuntoReciclaje p in ordenados)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: EcoCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    c.nombre,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
+            child: Opacity(
+              opacity: p.activo ? 1.0 : 0.68,
+              child: Card(
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => onTapPunto(p),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Icon(
+                              p.tipoPunto == TipoPunto.condominio
+                                  ? Icons.apartment_rounded
+                                  : Icons.delete_outline_rounded,
+                              color: p.activo
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Text(
+                                    p.nombre,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${p.tipoPunto.etiqueta} · ${p.direccion}',
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: p.porcentajeLlenado / 100,
+                            minHeight: 8,
+                            color: coloresLlenado(
+                              context,
+                              p.estadoLlenado,
+                            ).borde,
+                            backgroundColor: scheme.surfaceContainerHighest,
+                            semanticsLabel: 'Llenado de ${p.nombre}',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: <Widget>[
+                            EstadoLlenadoBadge(
+                              estado: p.estadoLlenado,
+                              sufijo: '· ${p.porcentajeLlenado} %',
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: p.tieneSensor
+                                    ? eco.infoContenedor
+                                    : scheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                p.tieneSensor
+                                    ? 'IoT · ${p.sensorCodigo ?? 'ESP32'}'
+                                    : etiquetaOrigenLectura(
+                                        p.origenActualizacion,
+                                      ),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.tieneSensor
+                                      ? eco.onInfoContenedor
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            if (!p.activo)
+                              const EcoStatusBadge(
+                                label: 'Inactivo',
+                                ok: false,
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _detallePie(p),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    c.direccion,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: c.porcentaje / 100,
-                      minHeight: 8,
-                      color: coloresLlenado(context, c.estado).borde,
-                      backgroundColor: scheme.surfaceContainerHighest,
-                      semanticsLabel: 'Llenado de ${c.nombre}',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: <Widget>[
-                      EstadoLlenadoBadge(
-                        estado: c.estado,
-                        sufijo: '· ${c.porcentaje} %',
-                      ),
-                      if (c.falla)
-                        EcoStatusBadge(label: 'Sensor sin reportar', ok: false),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${c.tipoSensor} · batería ${c.bateriaVoltaje.toStringAsFixed(2)} V · '
-                    'última lectura ${horaCorta(c.ultimoHeartbeat)}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: c.falla
-                          ? context.eco.pendiente
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
       ],
     );
+  }
+
+  String _detallePie(PuntoReciclaje p) {
+    final partes = <String>[
+      'Altura ${p.alturaContenedorCm.toStringAsFixed(0)} cm',
+      if (p.bateriaVoltaje != null)
+        'Batería ${p.bateriaVoltaje!.toStringAsFixed(2)} V',
+      if (p.ultimaActualizacion != null)
+        'Actualizado ${horaCorta(p.ultimaActualizacion!)}',
+    ];
+    return partes.join(' · ');
   }
 }

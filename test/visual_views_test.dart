@@ -78,6 +78,108 @@ http.Response _datos(String metodo, String ruta) {
       'meta': <String, Object?>{'pendientes_count': 1},
     });
   }
+  if (ruta == '/notificaciones/puntos') {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 30,
+          'nombre': 'Condominio Parque Norte',
+          'direccion': 'Av. Rudecindo Ortega 2200, Temuco',
+          'tipo_punto': 'condominio',
+          'latitud': -38.719,
+          'longitud': -72.581,
+          'observacion': '40 familias pidieron punto de vidrio y cartón.',
+          'estado': 'pendiente',
+          'created_at': '2026-11-20T15:00:00Z',
+          'chofer': <String, Object?>{
+            'id': 7,
+            'nombre': 'Pedro Soto Muñoz de la Fuente',
+            'email': 'pedro.soto.muy.largo@ecoruta.test',
+          },
+        },
+      ],
+      'meta': <String, Object?>{'pendientes_count': 1},
+    });
+  }
+  if (ruta == '/puntos' || ruta == '/chofer/puntos') {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 1,
+          'nombre': 'Condominio Los Robles de Temuco',
+          'direccion': 'Av. Alemania 1050, Sector Poniente',
+          'tipo_punto': 'condominio',
+          'latitud': -38.7365,
+          'longitud': -72.602,
+          'porcentaje_llenado': 93,
+          'estado_llenado': 'lleno',
+          'origen_actualizacion': 'sensor_iot',
+          'altura_contenedor_cm': 120.0,
+          'tiene_sensor': true,
+          'sensor_codigo': 'ESP32-ROBLES',
+          'bateria_voltaje': 3.88,
+          'activo': true,
+          'lecturas': <Object?>[
+            <String, Object?>{
+              'id': 1,
+              'origen': 'sensor_iot',
+              'distancia_cm': 8.4,
+              'porcentaje_llenado': 93,
+              'estado_llenado': 'lleno',
+              'bateria_voltaje': 3.88,
+              'medido_en': '2026-11-20T17:30:00Z',
+            },
+          ],
+        },
+        <String, Object?>{
+          'id': 2,
+          'nombre': 'Punto Reciclaje Plaza Aníbal Pinto',
+          'direccion': 'Prat con Claro Solar',
+          'tipo_punto': 'calle',
+          'latitud': -38.7397,
+          'longitud': -72.5901,
+          'porcentaje_llenado': 48,
+          'estado_llenado': 'medio',
+          'origen_actualizacion': 'manual',
+          'altura_contenedor_cm': 120.0,
+          'tiene_sensor': false,
+          'activo': true,
+          'lecturas': <Object?>[],
+        },
+      ],
+    });
+  }
+  if (ruta == '/puntos/1') {
+    return jsonResponse(<String, Object?>{
+      'data': <String, Object?>{
+        'id': 1,
+        'nombre': 'Condominio Los Robles de Temuco',
+        'direccion': 'Av. Alemania 1050, Sector Poniente',
+        'tipo_punto': 'condominio',
+        'latitud': -38.7365,
+        'longitud': -72.602,
+        'porcentaje_llenado': 93,
+        'estado_llenado': 'lleno',
+        'origen_actualizacion': 'sensor_iot',
+        'altura_contenedor_cm': 120.0,
+        'tiene_sensor': true,
+        'sensor_codigo': 'ESP32-ROBLES',
+        'bateria_voltaje': 3.88,
+        'activo': true,
+        'lecturas': <Object?>[
+          <String, Object?>{
+            'id': 1,
+            'origen': 'sensor_iot',
+            'distancia_cm': 8.4,
+            'porcentaje_llenado': 93,
+            'estado_llenado': 'lleno',
+            'bateria_voltaje': 3.88,
+            'medido_en': '2026-11-20T17:30:00Z',
+          },
+        ],
+      },
+    });
+  }
   if (ruta.endsWith('/licencia/archivo')) {
     return http.Response.bytes(
       '%PDF-1.4\n%%EOF\n'.codeUnits,
@@ -318,7 +420,12 @@ void main() {
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
-    await tester.tap(find.text('Cancelar'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Cancelar'),
+      ),
+    );
     await tester.pumpAndSettle();
   });
 
@@ -391,7 +498,7 @@ void main() {
 
     // Panel de notificaciones combinado y diálogo de revisión PDF en el admin.
     await pumpVisual(tester, c, role: 'administrador', handler: _datos);
-    await tester.tap(find.byTooltip('Notificaciones (3 pendientes)'));
+    await tester.tap(find.byTooltip('Notificaciones (4 pendientes)'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
@@ -502,6 +609,56 @@ void main() {
       },
     );
     await tester.tap(find.byTooltip('Notificaciones (1 sin leer)'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+  });
+
+  testVisual('puntos: detalle admin, nuevo punto y propuesta chofer', (
+    tester,
+    c,
+  ) async {
+    await pumpVisual(
+      tester,
+      c,
+      role: 'administrador',
+      handler: _datos,
+      prefs: <String, Object>{'mapa_lista': 'contenedores'},
+    );
+    await tester.ensureVisible(find.text('Condominio Los Robles de Temuco'));
+    await tester.tap(find.text('Condominio Los Robles de Temuco'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Nuevo punto'));
+    await tester.tap(find.text('Nuevo punto'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Elegir centro'));
+    await tester.tap(find.text('Elegir centro'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Cancelar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await pumpVisual(
+      tester,
+      c,
+      role: 'chofer',
+      handler: (_, ruta) => ruta == '/chofer/ruta-activa'
+          ? jsonResponse(<String, Object?>{'data': null})
+          : jsonResponse(<String, Object?>{'data': <Object?>[]}),
+    );
+    await tester.ensureVisible(find.text('Proponer nuevo punto'));
+    await tester.tap(find.text('Proponer nuevo punto'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);
