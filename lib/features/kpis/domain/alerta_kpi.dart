@@ -13,7 +13,7 @@ library;
 
 /// Grupo del panel al que pertenece una alerta.
 enum CategoriaAlerta {
-  horas('Horas estimadas', 'Corrección según la desviación real (KPI-05)'),
+  horas('Horas estimadas', 'Desviación frente a las horas estimadas (KPI-07)'),
   operacion(
     'Paradas omitidas y desbordes',
     'Puntos que deben entrar con prioridad a la próxima ruta',

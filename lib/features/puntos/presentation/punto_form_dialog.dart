@@ -68,6 +68,7 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
   late final TextEditingController _sensorCodigo;
   late final TextEditingController _observacion;
   late TipoPunto _tipo;
+  String? _sector;
   late GeoPunto _posicion;
   late bool _nombreAutomatico;
 
@@ -99,6 +100,7 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
     _sensorCodigo = TextEditingController(text: p?.sensorCodigo);
     _observacion = TextEditingController();
     _tipo = p?.tipoPunto ?? TipoPunto.calle;
+    _sector = p?.sector;
     // Nuevo punto o propuesta del chofer: activado por defecto.
     // Edición de punto existente: respeta el valor guardado.
     _nombreAutomatico = _esEdicion ? (p?.nombreAutomatico ?? false) : true;
@@ -296,6 +298,7 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         'nombre_automatico': _nombreAutomatico,
         'direccion': _direccion.text.trim(),
         'tipo_punto': _tipo.name,
+        'sector': _sector,
         'latitud': lat,
         'longitud': lng,
         'porcentaje_llenado': int.parse(_porcentaje.text.trim()),
@@ -523,6 +526,16 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
                   },
                   onChanged: (TipoPunto t) => setState(() => _tipo = t),
                 ),
+                if (!widget.esPropuestaChofer)
+                  EcoSelectField<String?>(
+                    label: 'Sector',
+                    value: _sector,
+                    options: <String?, String>{
+                      null: 'Automático (según ubicación)',
+                      for (final String s in sectoresPuntoValidos) s: s,
+                    },
+                    onChanged: (String? s) => setState(() => _sector = s),
+                  ),
                 TextFormField(
                   controller: _direccion,
                   decoration: const InputDecoration(

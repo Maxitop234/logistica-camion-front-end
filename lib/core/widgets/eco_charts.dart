@@ -231,3 +231,239 @@ class BarrasVerticales extends StatelessWidget {
     );
   }
 }
+
+/// Gráfico de línea liviano para tendencias por período (sin librerías externas).
+/// Muestra puntos, etiquetas legibles (≥ 14 px) y línea opcional de meta.
+class GraficoLinea extends StatelessWidget {
+  const GraficoLinea({
+    super.key,
+    required this.items,
+    required this.formato,
+    this.referencia,
+    this.referenciaEtiqueta,
+    this.alto = 165,
+  });
+
+  final List<ItemKpi> items;
+  final String Function(double valor) formato;
+  final double? referencia;
+  final String? referenciaEtiqueta;
+  final double alto;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) {
+      return const Text(
+        'Sin puntos suficientes para trazar la tendencia.',
+        style: TextStyle(fontSize: 14),
+      );
+    }
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+
+    final valores = <double>[
+      for (final ItemKpi i in items) i.valor,
+      ?referencia,
+    ];
+    final minVal = valores.reduce(math.min);
+    final maxVal = valores.reduce(math.max);
+    final baseMin = minVal < 0 ? minVal * 1.1 : 0.0;
+    final techoMax = maxVal <= baseMin ? baseMin + 1 : maxVal * 1.15;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        const anchoPorItem = 84.0;
+        final ancho = math.max(c.maxWidth, items.length * anchoPorItem);
+        final contenido = SizedBox(
+          width: ancho,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              SizedBox(
+                height: alto,
+                child: CustomPaint(
+                  painter: _LineaPainter(
+                    items: items,
+                    baseMin: baseMin,
+                    techoMax: techoMax,
+                    colorLinea: scheme.primary,
+                    colorRelleno: scheme.primary.withValues(alpha: 0.14),
+                    colorBordePunto: scheme.surface,
+                    colorGrilla: scheme.outlineVariant,
+                    colorReferencia: eco.pendiente,
+                    referencia: referencia,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: <Widget>[
+                  for (final ItemKpi i in items)
+                    Expanded(
+                      child: Column(
+                        children: <Widget>[
+                          Text(
+                            formato(i.valor),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            i.etiqueta,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (ancho > c.maxWidth)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: contenido,
+              )
+            else
+              contenido,
+            if (referencia != null && referenciaEtiqueta != null) ...<Widget>[
+              const SizedBox(height: 10),
+              Row(
+                children: <Widget>[
+                  Container(width: 20, height: 3, color: eco.pendiente),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      referenciaEtiqueta!,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _LineaPainter extends CustomPainter {
+  const _LineaPainter({
+    required this.items,
+    required this.baseMin,
+    required this.techoMax,
+    required this.colorLinea,
+    required this.colorRelleno,
+    required this.colorBordePunto,
+    required this.colorGrilla,
+    required this.colorReferencia,
+    this.referencia,
+  });
+
+  final List<ItemKpi> items;
+  final double baseMin;
+  final double techoMax;
+  final Color colorLinea;
+  final Color colorRelleno;
+  final Color colorBordePunto;
+  final Color colorGrilla;
+  final Color colorReferencia;
+  final double? referencia;
+
+  double _yPara(double v, Size size) {
+    const padTop = 14.0;
+    const padBot = 12.0;
+    final usable = math.max(1.0, size.height - padTop - padBot);
+    final t = ((v - baseMin) / (techoMax - baseMin)).clamp(0.0, 1.0);
+    return padTop + usable * (1.0 - t);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final grillaPaint = Paint()
+      ..color = colorGrilla.withValues(alpha: 0.45)
+      ..strokeWidth = 1;
+    for (var i = 0; i <= 3; i++) {
+      final y = 14.0 + ((size.height - 26.0) * i / 3);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grillaPaint);
+    }
+
+    if (referencia != null) {
+      final yRef = _yPara(referencia!, size);
+      final refPaint = Paint()
+        ..color = colorReferencia
+        ..strokeWidth = 2;
+      for (double x = 0; x < size.width; x += 10) {
+        canvas.drawLine(
+          Offset(x, yRef),
+          Offset(math.min(x + 6, size.width), yRef),
+          refPaint,
+        );
+      }
+    }
+
+    final puntos = <Offset>[];
+    final anchoCol = size.width / items.length;
+    for (var i = 0; i < items.length; i++) {
+      final x = anchoCol * i + anchoCol / 2;
+      final y = _yPara(items[i].valor, size);
+      puntos.add(Offset(x, y));
+    }
+
+    if (puntos.length >= 2) {
+      final area = Path()..moveTo(puntos.first.dx, size.height - 12);
+      for (final Offset p in puntos) {
+        area.lineTo(p.dx, p.dy);
+      }
+      area
+        ..lineTo(puntos.last.dx, size.height - 12)
+        ..close();
+      canvas.drawPath(area, Paint()..color = colorRelleno);
+
+      final linea = Path()..moveTo(puntos.first.dx, puntos.first.dy);
+      for (var i = 1; i < puntos.length; i++) {
+        linea.lineTo(puntos[i].dx, puntos[i].dy);
+      }
+      canvas.drawPath(
+        linea,
+        Paint()
+          ..color = colorLinea
+          ..strokeWidth = 3
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+
+    final puntoPaint = Paint()..color = colorLinea;
+    final bordePaint = Paint()
+      ..color = colorBordePunto
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    for (final Offset p in puntos) {
+      canvas.drawCircle(p, 5, puntoPaint);
+      canvas.drawCircle(p, 5, bordePaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LineaPainter old) =>
+      old.items != items ||
+      old.referencia != referencia ||
+      old.colorLinea != colorLinea;
+}

@@ -14,8 +14,13 @@ class RequestLog {
   final List<Map<String, dynamic>> bodies = <Map<String, dynamic>>[];
 }
 
-http.Response jsonResponse(Object? body, [int status = 200]) =>
-    http.Response(jsonEncode(body), status);
+http.Response jsonResponse(Object? body, [int status = 200]) => http.Response(
+  jsonEncode(body),
+  status,
+  headers: const <String, String>{
+    'content-type': 'application/json; charset=utf-8',
+  },
+);
 
 /// Abre la app con sesión de administrador y navega a la sección [seccion].
 Future<RequestLog> pumpAdminSection(

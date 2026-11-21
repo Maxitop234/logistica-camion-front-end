@@ -107,8 +107,194 @@ http.Response _datos(String metodo, String ruta) {
       },
     });
   }
-  // Rutas y KPI aún no existen en el backend: se ven con datos de ejemplo.
-  if (ruta.startsWith('/rutas') || ruta.startsWith('/kpis')) {
+  if (ruta.startsWith('/kpis/alertas')) {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 'desborde-1',
+          'tipo': 'desborde',
+          'severidad': 'alta',
+          'titulo': 'Punto crónico de desborde: Condominio Los Robles',
+          'detalle': 'Superó 2 veces el límite de 12 h lleno en Poniente.',
+          'recomendacion': 'Aumentar frecuencia de recolección en este sector.',
+          'kpi': 'KPI-05',
+        },
+      ],
+    });
+  }
+  if (ruta.startsWith('/kpis/dashboard')) {
+    return jsonResponse(<String, Object?>{
+      'data': <String, Object?>{
+        'tiene_valores_referencia': true,
+        'parametros': <Object?>[
+          <String, Object?>{
+            'clave': 'precio_combustible_litro',
+            'etiqueta': 'Precio del diésel',
+            'descripcion': 'Valor por litro usado para calcular combustible.',
+            'valor': 1100,
+            'unidad': r'$/L',
+            'es_referencia': true,
+            'min': 100,
+            'max': 5000,
+          },
+          <String, Object?>{
+            'clave': 'limite_velocidad_kmh',
+            'etiqueta': 'Límite urbano de velocidad',
+            'descripcion': 'Referencia legal urbana de Chile (50 km/h).',
+            'valor': 50,
+            'unidad': 'km/h',
+            'es_referencia': false,
+            'min': 20,
+            'max': 120,
+          },
+        ],
+        'kpis': <Object?>[
+          <String, Object?>{
+            'id': 'KPI-01',
+            'categoria': 'costos',
+            'titulo': 'Costo operativo por punto vaciado',
+            'es_proyeccion': false,
+            'sin_datos_suficientes': false,
+            'mensaje_sin_datos':
+                'Aún no hay datos suficientes para este período',
+            'valor': 4250,
+            'unidad': r'$/punto',
+            'valor_formateado': r'$4.250',
+            'meta': r'≤ $5.000/punto',
+            'meta_numerica': 5000,
+            'semaforo': 'cumple',
+            'tendencia_pct': -5.2,
+            'tendencia_positiva': true,
+            'interpretacion':
+                'El costo promedio por contenedor vaciado cumple la meta.',
+            'como_se_calcula':
+                '(Combustible + Arriendo total de flota) ÷ Puntos vaciados.',
+            'vistas_disponibles': <String>['linea', 'barras', 'tabla'],
+            'series_linea': <Object?>[
+              <String, Object?>{'etiqueta': 'oct 2026', 'valor': 4480},
+              <String, Object?>{'etiqueta': 'nov 2026', 'valor': 4250},
+            ],
+            'comparacion_barras': <Object?>[
+              <String, Object?>{
+                'etiqueta': 'KJTR-21',
+                'valor': 4250,
+                'unidad': r'$/punto',
+                'detalle': '18 puntos',
+              },
+            ],
+            'tabla': <String, Object?>{
+              'columnas': <String>['Camión', 'Costo/punto'],
+              'filas': <List<String>>[
+                <String>['KJTR-21', r'$4.250'],
+              ],
+            },
+            'metricas_usadas': <Object?>[
+              <String, Object?>{
+                'nombre': 'Precio del diésel',
+                'valor': r'$1.100 / L',
+                'valor_numerico': 1100,
+                'unidad': r'$/L',
+                'es_referencia': true,
+                'serie': <Object?>[],
+              },
+            ],
+          },
+          <String, Object?>{
+            'id': 'KPI-04',
+            'categoria': 'nivel_servicio',
+            'titulo': 'Recolección en el momento justo',
+            'es_proyeccion': false,
+            'sin_datos_suficientes': false,
+            'mensaje_sin_datos':
+                'Aún no hay datos suficientes para este período',
+            'valor': 84.0,
+            'unidad': '%',
+            'valor_formateado': '84,0 %',
+            'meta': '≥ 80 % entre 70 % y 90 %',
+            'meta_numerica': 80,
+            'semaforo': 'cumple',
+            'tendencia_pct': 3.5,
+            'tendencia_positiva': true,
+            'interpretacion':
+                'La mayoría de los puntos se vacían en su ventana óptima.',
+            'como_se_calcula':
+                'Puntos vaciados entre 70 % y 90 % ÷ Total de vaciados.',
+            'vistas_disponibles': <String>['linea'],
+            'series_linea': <Object?>[
+              <String, Object?>{'etiqueta': 'nov 2026', 'valor': 84.0},
+            ],
+            'comparacion_barras': <Object?>[],
+            'tabla': <String, Object?>{
+              'columnas': <String>[],
+              'filas': <Object?>[],
+            },
+            'metricas_usadas': <Object?>[],
+          },
+          <String, Object?>{
+            'id': 'KPI-09',
+            'categoria': 'operacion',
+            'titulo': 'Camiones necesarios mañana',
+            'es_proyeccion': true,
+            'sin_datos_suficientes': false,
+            'mensaje_sin_datos':
+                'Aún no hay datos suficientes para este período',
+            'valor': 2,
+            'unidad': 'camiones',
+            'valor_formateado': '2 camiones',
+            'meta': 'Error histórico ≤ 1 camión',
+            'meta_numerica': 2,
+            'semaforo': 'cumple',
+            'tendencia_pct': null,
+            'tendencia_positiva': null,
+            'interpretacion':
+                'Se estiman 2 camiones para los puntos proyectados mañana.',
+            'como_se_calcula':
+                'Proyección de puntos ≥ 70 % mañana ÷ Capacidad por ruta.',
+            'vistas_disponibles': <String>['tabla'],
+            'series_linea': <Object?>[],
+            'comparacion_barras': <Object?>[],
+            'tabla': <String, Object?>{
+              'columnas': <String>['Fecha', 'Proyectados'],
+              'filas': <List<String>>[
+                <String>['2026-11-22', '2'],
+              ],
+            },
+            'metricas_usadas': <Object?>[],
+          },
+          <String, Object?>{
+            'id': 'KPI-11',
+            'categoria': 'choferes',
+            'titulo': 'Conducción segura',
+            'es_proyeccion': false,
+            'sin_datos_suficientes': true,
+            'mensaje_sin_datos':
+                'Aún no hay datos suficientes para este período',
+            'valor': null,
+            'unidad': '%',
+            'valor_formateado': null,
+            'meta': '≥ 95 % dentro de 50 km/h',
+            'meta_numerica': 95,
+            'semaforo': 'sin_datos',
+            'tendencia_pct': null,
+            'tendencia_positiva': null,
+            'interpretacion': 'Aún no hay datos suficientes para este período',
+            'como_se_calcula':
+                'Pings GPS dentro de 50 km/h ÷ Total de pings en ruta.',
+            'vistas_disponibles': <String>[],
+            'series_linea': <Object?>[],
+            'comparacion_barras': <Object?>[],
+            'tabla': <String, Object?>{
+              'columnas': <String>[],
+              'filas': <Object?>[],
+            },
+            'metricas_usadas': <Object?>[],
+          },
+        ],
+      },
+    });
+  }
+  // Rutas aún no usan mock completo aquí: se ven con datos de ejemplo.
+  if (ruta.startsWith('/rutas')) {
     return jsonResponse(<String, Object?>{'message': 'Not found'}, 404);
   }
   if (ruta == '/notificaciones/licencias') {
@@ -435,17 +621,25 @@ void main() {
     expectComfortable(tester);
   });
 
-  testVisual('KPI con selección parcial', (tester, c) async {
-    await pumpVisual(
-      tester,
-      c,
-      role: 'administrador',
-      handler: _datos,
-      prefs: <String, Object>{'kpis_visibles': 'KPI-04'},
-    );
+  testVisual('KPI: tablero 11 indicadores y parámetros generales', (
+    tester,
+    c,
+  ) async {
+    await pumpVisual(tester, c, role: 'administrador', handler: _datos);
     await goToSection(tester, 'KPI');
     expectNoClippedText(tester);
     expectComfortable(tester);
+
+    final botonParametros = find.text('Parámetros generales');
+    await tester.ensureVisible(botonParametros);
+    await tester.pumpAndSettle();
+    await tester.tap(botonParametros);
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
   });
 
   testVisual('rutas: ruta generada y detalle', (tester, c) async {

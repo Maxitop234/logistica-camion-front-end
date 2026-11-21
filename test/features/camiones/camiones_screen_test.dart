@@ -10,6 +10,8 @@ Map<String, Object?> _camion({
   String patente = 'AA1111',
   String estado = 'disponible',
   String? motivoDesactivacion,
+  double? rendimientoKmL,
+  int? costoArriendoDiario,
 }) => <String, Object?>{
   'id': id,
   'patente': patente,
@@ -17,6 +19,8 @@ Map<String, Object?> _camion({
   'modelo': '500',
   'anio': 2021,
   'capacidad_kg': '8000.00',
+  'rendimiento_km_l': rendimientoKmL,
+  'costo_arriendo_diario': costoArriendoDiario,
   'estado_operativo': estado,
   'motivo_desactivacion': motivoDesactivacion,
   'chofer_actual': <String, Object?>{'id': 5, 'nombre': 'Pedro Soto'},
@@ -39,7 +43,9 @@ void main() {
       final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
         if (metodo == 'PUT') {
           estado = estado == 'disponible' ? 'mantenimiento' : 'disponible';
-          return jsonResponse(<String, Object?>{'data': _camion(estado: estado)});
+          return jsonResponse(<String, Object?>{
+            'data': _camion(estado: estado),
+          });
         }
         return jsonResponse(<String, Object?>{
           'data': <Object?>[_camion(estado: estado)],
@@ -85,11 +91,29 @@ void main() {
   });
 
   testWidgets('crea un camión enviando los datos al backend', (tester) async {
+    var creado = false;
     final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
       if (metodo == 'POST') {
-        return jsonResponse(<String, Object?>{'data': _camion()}, 201);
+        creado = true;
+        return jsonResponse(<String, Object?>{
+          'data': _camion(
+            patente: 'ZZ9999',
+            rendimientoKmL: 4.5,
+            costoArriendoDiario: 95000,
+          ),
+        }, 201);
       }
-      return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      return jsonResponse(<String, Object?>{
+        'data': creado
+            ? <Object?>[
+                _camion(
+                  patente: 'ZZ9999',
+                  rendimientoKmL: 4.5,
+                  costoArriendoDiario: 95000,
+                ),
+              ]
+            : <Object?>[],
+      });
     });
 
     await tester.tap(find.text('Nuevo camión'));
@@ -100,6 +124,8 @@ void main() {
     await tester.enterText(campos.at(2), 'NPR');
     await tester.enterText(campos.at(3), '2020');
     await tester.enterText(campos.at(4), '5500,5');
+    await tester.enterText(campos.at(5), '4,5');
+    await tester.enterText(campos.at(6), '95000');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
@@ -110,8 +136,11 @@ void main() {
       'modelo': 'NPR',
       'anio': 2020,
       'capacidad_kg': 5500.5,
+      'rendimiento_km_l': 4.5,
+      'costo_arriendo_diario': 95000,
     });
     expect(find.text('Guardar'), findsNothing);
+    expect(find.text('4.5 km/L · \$95000/día'), findsOneWidget);
   });
 
   testWidgets('muestra el error de validación del backend en el formulario', (
@@ -262,12 +291,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Datos del vehículo'), findsOneWidget);
     expect(find.text('Asignación'), findsOneWidget);
-    await tester.tap(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Pedro Soto'),
-      ),
+    final selectorChofer = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.text('Pedro Soto'),
     );
+    await tester.ensureVisible(selectorChofer);
+    await tester.pumpAndSettle();
+    await tester.tap(selectorChofer);
     await tester.pumpAndSettle();
 
     // Camila ya maneja otro camión: no aparece.

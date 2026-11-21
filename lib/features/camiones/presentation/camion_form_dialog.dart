@@ -32,6 +32,8 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
   late final TextEditingController _modelo;
   late final TextEditingController _anio;
   late final TextEditingController _capacidad;
+  late final TextEditingController _rendimiento;
+  late final TextEditingController _arriendoDiario;
   int? _choferId;
   bool _saving = false;
   String? _error;
@@ -47,6 +49,12 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
     _modelo = TextEditingController(text: c?.modelo);
     _anio = TextEditingController(text: c?.anio.toString());
     _capacidad = TextEditingController(text: c?.capacidadKg.toString());
+    _rendimiento = TextEditingController(
+      text: c?.rendimientoKmL?.toString() ?? '',
+    );
+    _arriendoDiario = TextEditingController(
+      text: c?.costoArriendoDiario?.toString() ?? '',
+    );
     _choferId = c?.choferId;
   }
 
@@ -57,6 +65,8 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
     _modelo.dispose();
     _anio.dispose();
     _capacidad.dispose();
+    _rendimiento.dispose();
+    _arriendoDiario.dispose();
     super.dispose();
   }
 
@@ -68,12 +78,16 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
       _saving = true;
       _error = null;
     });
+    final rendTexto = _rendimiento.text.trim().replaceAll(',', '.');
+    final arrTexto = _arriendoDiario.text.trim();
     final datos = <String, Object?>{
       'patente': _patente.text.trim(),
       'marca': _marca.text.trim(),
       'modelo': _modelo.text.trim(),
       'anio': int.parse(_anio.text.trim()),
       'capacidad_kg': double.parse(_capacidad.text.trim().replaceAll(',', '.')),
+      'rendimiento_km_l': rendTexto.isEmpty ? null : double.parse(rendTexto),
+      'costo_arriendo_diario': arrTexto.isEmpty ? null : int.parse(arrTexto),
       if (_esEdicion) 'chofer_actual_id': _choferId,
     };
     try {
@@ -163,6 +177,50 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                     );
                     return (n == null || n <= 0)
                         ? 'Ingresa una capacidad mayor a 0'
+                        : null;
+                  },
+                ),
+                Divider(height: 12, color: scheme.outlineVariant),
+                _EncabezadoSeccion(
+                  icono: Icons.local_gas_station_outlined,
+                  titulo: 'Datos económicos (KPI)',
+                  color: scheme.primary,
+                ),
+                TextFormField(
+                  controller: _rendimiento,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Rendimiento (km/L)',
+                    hintText: 'Ej. 4.5',
+                  ),
+                  validator: (String? v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) {
+                      return null;
+                    }
+                    final n = double.tryParse(t.replaceAll(',', '.'));
+                    return (n == null || n <= 0 || n > 50)
+                        ? 'Ingresa un rendimiento entre 0,1 y 50 km/L'
+                        : null;
+                  },
+                ),
+                TextFormField(
+                  controller: _arriendoDiario,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: r'Arriendo diario ($/día)',
+                    hintText: 'Ej. 95000',
+                  ),
+                  validator: (String? v) {
+                    final t = (v ?? '').trim();
+                    if (t.isEmpty) {
+                      return null;
+                    }
+                    final n = int.tryParse(t);
+                    return (n == null || n < 0)
+                        ? 'Ingresa un monto entero mayor o igual a 0'
                         : null;
                   },
                 ),

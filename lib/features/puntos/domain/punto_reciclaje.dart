@@ -2,6 +2,15 @@ import '../../licencia/domain/licencia_chofer.dart';
 import '../../rutas/domain/estado_llenado.dart';
 import '../../rutas/domain/ruta_activa.dart';
 
+/// Lista cerrada de sectores válidos de Temuco y Padre Las Casas.
+const List<String> sectoresPuntoValidos = <String>[
+  'Centro',
+  'Poniente',
+  'Oriente',
+  'Norte',
+  'Padre Las Casas',
+];
+
 /// Tipos válidos de un punto de reciclaje en el sistema.
 enum TipoPunto {
   condominio('Condominio'),
@@ -61,6 +70,8 @@ class PuntoReciclaje {
     this.nombreAutomatico = false,
     required this.direccion,
     required this.tipoPunto,
+    this.sector,
+    this.sectorResuelto = 'Centro',
     required this.posicion,
     required this.porcentajeLlenado,
     required this.estadoLlenado,
@@ -86,6 +97,11 @@ class PuntoReciclaje {
       nombreAutomatico: (json['nombre_automatico'] as bool?) ?? false,
       direccion: (json['direccion'] as String?) ?? '',
       tipoPunto: TipoPunto.fromApi(json['tipo_punto'] as String?),
+      sector: json['sector'] as String?,
+      sectorResuelto:
+          (json['sector_resuelto'] as String?) ??
+          (json['sector'] as String?) ??
+          'Centro',
       posicion: GeoPunto(
         (json['latitud'] as num).toDouble(),
         (json['longitud'] as num).toDouble(),
@@ -116,6 +132,8 @@ class PuntoReciclaje {
   final bool nombreAutomatico;
   final String direccion;
   final TipoPunto tipoPunto;
+  final String? sector;
+  final String sectorResuelto;
   final GeoPunto posicion;
   final int porcentajeLlenado;
   final EstadoLlenado estadoLlenado;
@@ -169,6 +187,8 @@ class SolicitudPunto {
     this.nombreAutomatico = true,
     required this.direccion,
     required this.tipoPunto,
+    this.sector,
+    this.sectorResuelto = 'Centro',
     required this.posicion,
     required this.estado,
     this.observacion,
@@ -190,6 +210,11 @@ class SolicitudPunto {
       nombreAutomatico: (json['nombre_automatico'] as bool?) ?? true,
       direccion: (json['direccion'] as String?) ?? '',
       tipoPunto: TipoPunto.fromApi(json['tipo_punto'] as String?),
+      sector: json['sector'] as String?,
+      sectorResuelto:
+          (json['sector_resuelto'] as String?) ??
+          (json['sector'] as String?) ??
+          'Centro',
       posicion: GeoPunto(
         (json['latitud'] as num).toDouble(),
         (json['longitud'] as num).toDouble(),
@@ -213,6 +238,8 @@ class SolicitudPunto {
   final bool nombreAutomatico;
   final String direccion;
   final TipoPunto tipoPunto;
+  final String? sector;
+  final String sectorResuelto;
   final GeoPunto posicion;
   final String estado;
   final String? observacion;

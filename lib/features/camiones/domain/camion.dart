@@ -15,6 +15,8 @@ class Camion {
     required this.modelo,
     required this.anio,
     required this.capacidadKg,
+    this.rendimientoKmL,
+    this.costoArriendoDiario,
     required this.estadoOperativo,
     this.choferId,
     this.choferNombre,
@@ -32,6 +34,10 @@ class Camion {
       modelo: json['modelo'] as String,
       anio: json['anio'] as int,
       capacidadKg: double.parse(json['capacidad_kg'].toString()),
+      rendimientoKmL: json['rendimiento_km_l'] == null
+          ? null
+          : double.tryParse(json['rendimiento_km_l'].toString()),
+      costoArriendoDiario: (json['costo_arriendo_diario'] as num?)?.toInt(),
       estadoOperativo: json['estado_operativo'] as String,
       choferId: chofer?['id'] as int?,
       choferNombre: chofer?['nombre'] as String?,
@@ -48,6 +54,8 @@ class Camion {
   final String modelo;
   final int anio;
   final double capacidadKg;
+  final double? rendimientoKmL;
+  final int? costoArriendoDiario;
   final String estadoOperativo;
   final int? choferId;
   final String? choferNombre;

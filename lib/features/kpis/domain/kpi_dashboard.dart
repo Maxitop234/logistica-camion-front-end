@@ -1,286 +1,77 @@
-/// Indicadores de gestión KPI-01 a KPI-06 tal como los entrega
-/// `GET /api/v1/kpis/dashboard?fecha_inicio&fecha_fin&agrupacion`.
-///
-/// Forma esperada de `data`:
-/// ```json
-/// {
-///   "kpi_01": {"promedio_min": 142.5, "linea_base_min": 160,
-///              "por_chofer": [{"id": 1, "nombre": "…", "rutas": 12, "promedio_min": 138}],
-///              "por_camion": [{"id": 1, "patente": "…", "rutas": 12, "promedio_min": 140}]},
-///   "kpi_02": {"promedio_min": 11.4, "umbral_anomalo_min": 25,
-///              "tramos_anomalos": [{"ruta_id": 9, "desde": "…", "hasta": "…", "minutos": 38}]},
-///   "kpi_03": {"total": 412, "total_periodo_anterior": 380,
-///              "series": [{"periodo": "2026-11", "etiqueta": "nov 2026", "puntos": 140}]},
-///   "kpi_04": {"choferes": [{"id": 1, "nombre": "…", "puntos": 120}],
-///              "camiones": [{"id": 1, "patente": "…", "puntos": 130}]},
-///   "kpi_05": {"desviacion_promedio_min": 4.2, "rango_aceptable_min": null,
-///              "por_ruta": [{"ruta_id": 9, "fecha": "2026-11-18", "desviacion_min": -3.5}]},
-///   "kpi_06": {"porcentaje": 58.3, "puntos_excluidos": 700, "puntos_evaluados": 1200,
-///              "series": [{"periodo": "2026-11", "etiqueta": "nov 2026", "porcentaje": 61.2}]}
-/// }
-/// ```
+/// Modelos de dominio del tablero de 11 KPI de negocio (`/api/v1/kpis/*`).
 library;
 
-/// Los seis indicadores, con su código y un nombre corto para el selector.
-enum KpiId {
-  kpi01('KPI-01', 'Tiempo de ruta'),
-  kpi02('KPI-02', 'Tiempo entre puntos'),
-  kpi03('KPI-03', 'Puntos vaciados'),
-  kpi04('KPI-04', 'Ranking'),
-  kpi05('KPI-05', 'Desviación'),
-  kpi06('KPI-06', 'Excluidos');
-
-  const KpiId(this.codigo, this.nombreCorto);
-
-  final String codigo;
-  final String nombreCorto;
-}
-
-/// Agrupación temporal de las series.
+/// Agrupación temporal para las series de tendencia.
 enum Agrupacion {
-  semana('Semana'),
-  mes('Mes'),
-  trimestre('Trimestre'),
-  anio('Año');
+  dia('Por día'),
+  semana('Por semana'),
+  mes('Por mes');
 
   const Agrupacion(this.etiqueta);
 
   final String etiqueta;
 }
 
-/// Un valor con su etiqueta (fila de un ranking o barra de una serie).
-class ItemKpi {
-  const ItemKpi({required this.etiqueta, required this.valor, this.cantidad});
+/// Las 4 categorías de negocio en las que se agrupan los 11 KPI.
+enum CategoriaKpi {
+  costos('costos', 'Costos'),
+  nivelServicio('nivel_servicio', 'Nivel de servicio'),
+  operacion('operacion', 'Operación'),
+  choferes('choferes', 'Choferes');
+
+  const CategoriaKpi(this.api, this.titulo);
+
+  final String api;
+  final String titulo;
+
+  static CategoriaKpi fromApi(String? value) {
+    for (final CategoriaKpi c in CategoriaKpi.values) {
+      if (c.api == value) {
+        return c;
+      }
+    }
+    return CategoriaKpi.costos;
+  }
+}
+
+/// Estado del semáforo de cumplimiento de meta.
+enum SemaforoKpi {
+  cumple('Cumple'),
+  cerca('Cerca'),
+  noCumple('No cumple'),
+  sinDatos('Sin datos');
+
+  const SemaforoKpi(this.etiqueta);
 
   final String etiqueta;
-  final double valor;
 
-  /// Dato auxiliar (p. ej. número de rutas que componen el promedio).
-  final int? cantidad;
+  static SemaforoKpi fromApi(String? value) => switch (value) {
+    'cumple' => SemaforoKpi.cumple,
+    'cerca' => SemaforoKpi.cerca,
+    'no_cumple' => SemaforoKpi.noCumple,
+    _ => SemaforoKpi.sinDatos,
+  };
 }
 
-double _num(Object? v) => v == null ? 0 : double.parse(v.toString());
+/// Vistas disponibles dentro de cada tarjeta KPI (solo se muestran las pertinentes).
+enum VistaKpi {
+  linea('Tendencia'),
+  barras('Comparación'),
+  tabla('Detalle');
 
-double? _numONull(Object? v) => v == null ? null : double.parse(v.toString());
+  const VistaKpi(this.etiqueta);
 
-List<Map<String, dynamic>> _lista(Object? v) =>
-    (v as List<dynamic>? ?? <dynamic>[]).cast<Map<String, dynamic>>();
+  final String etiqueta;
 
-List<ItemKpi> _serie(Object? v, String campo) => <ItemKpi>[
-  for (final Map<String, dynamic> e in _lista(v))
-    ItemKpi(
-      etiqueta: (e['etiqueta'] ?? e['periodo']).toString(),
-      valor: _num(e[campo]),
-    ),
-];
-
-/// KPI-01: tiempo promedio de ruta por chofer y camión.
-class Kpi01 {
-  const Kpi01({
-    required this.promedioMin,
-    required this.porChofer,
-    required this.porCamion,
-    this.lineaBaseMin,
-  });
-
-  factory Kpi01.fromJson(Map<String, dynamic> j) => Kpi01(
-    promedioMin: _num(j['promedio_min']),
-    lineaBaseMin: _numONull(j['linea_base_min']),
-    porChofer: <ItemKpi>[
-      for (final Map<String, dynamic> e in _lista(j['por_chofer']))
-        ItemKpi(
-          etiqueta: e['nombre'] as String,
-          valor: _num(e['promedio_min']),
-          cantidad: e['rutas'] as int?,
-        ),
-    ],
-    porCamion: <ItemKpi>[
-      for (final Map<String, dynamic> e in _lista(j['por_camion']))
-        ItemKpi(
-          etiqueta: e['patente'] as String,
-          valor: _num(e['promedio_min']),
-          cantidad: e['rutas'] as int?,
-        ),
-    ],
-  );
-
-  final double promedioMin;
-
-  /// Promedio del primer mes de operación (línea base).
-  final double? lineaBaseMin;
-  final List<ItemKpi> porChofer;
-  final List<ItemKpi> porCamion;
-
-  /// Variación porcentual respecto a la línea base (negativo = mejora).
-  double? get variacionLineaBase => lineaBaseMin == null || lineaBaseMin == 0
-      ? null
-      : (promedioMin - lineaBaseMin!) / lineaBaseMin! * 100;
+  static VistaKpi? fromApi(String value) => switch (value) {
+    'linea' => VistaKpi.linea,
+    'barras' => VistaKpi.barras,
+    'tabla' => VistaKpi.tabla,
+    _ => null,
+  };
 }
 
-/// Tramo entre dos paradas con demora anómala.
-class TramoAnomalo {
-  const TramoAnomalo({
-    required this.rutaId,
-    required this.desde,
-    required this.hasta,
-    required this.minutos,
-  });
-
-  final int rutaId;
-  final String desde;
-  final String hasta;
-  final double minutos;
-}
-
-/// KPI-02: tiempo promedio entre puntos de recolección.
-class Kpi02 {
-  const Kpi02({
-    required this.promedioMin,
-    required this.umbralMin,
-    required this.tramosAnomalos,
-  });
-
-  factory Kpi02.fromJson(Map<String, dynamic> j) => Kpi02(
-    promedioMin: _num(j['promedio_min']),
-    umbralMin: _num(j['umbral_anomalo_min']),
-    tramosAnomalos: <TramoAnomalo>[
-      for (final Map<String, dynamic> e in _lista(j['tramos_anomalos']))
-        TramoAnomalo(
-          rutaId: e['ruta_id'] as int,
-          desde: e['desde'] as String,
-          hasta: e['hasta'] as String,
-          minutos: _num(e['minutos']),
-        ),
-    ],
-  );
-
-  final double promedioMin;
-  final double umbralMin;
-  final List<TramoAnomalo> tramosAnomalos;
-}
-
-/// KPI-03: cantidad de puntos vaciados por periodo.
-class Kpi03 {
-  const Kpi03({required this.total, required this.series, this.anterior});
-
-  factory Kpi03.fromJson(Map<String, dynamic> j) => Kpi03(
-    total: _num(j['total']).round(),
-    anterior: _numONull(j['total_periodo_anterior'])?.round(),
-    series: _serie(j['series'], 'puntos'),
-  );
-
-  final int total;
-  final int? anterior;
-  final List<ItemKpi> series;
-
-  double? get variacion => anterior == null || anterior == 0
-      ? null
-      : (total - anterior!) / anterior! * 100;
-}
-
-/// KPI-04: ranking de choferes y camiones por puntos atendidos.
-class Kpi04 {
-  const Kpi04({required this.choferes, required this.camiones});
-
-  factory Kpi04.fromJson(Map<String, dynamic> j) {
-    List<ItemKpi> ranking(Object? v, String campo) => <ItemKpi>[
-      for (final Map<String, dynamic> e in _lista(v))
-        ItemKpi(etiqueta: e[campo] as String, valor: _num(e['puntos'])),
-    ]..sort((ItemKpi a, ItemKpi b) => b.valor.compareTo(a.valor));
-    return Kpi04(
-      choferes: ranking(j['choferes'], 'nombre'),
-      camiones: ranking(j['camiones'], 'patente'),
-    );
-  }
-
-  /// Ordenados de mayor a menor.
-  final List<ItemKpi> choferes;
-  final List<ItemKpi> camiones;
-}
-
-/// KPI-05: desviación entre hora estimada y real de paso por punto.
-class Kpi05 {
-  const Kpi05({
-    required this.desviacionPromedioMin,
-    required this.porRuta,
-    this.rangoAceptableMin,
-  });
-
-  factory Kpi05.fromJson(Map<String, dynamic> j) => Kpi05(
-    desviacionPromedioMin: _num(j['desviacion_promedio_min']),
-    rangoAceptableMin: _numONull(j['rango_aceptable_min']),
-    porRuta: <ItemKpi>[
-      for (final Map<String, dynamic> e in _lista(j['por_ruta']))
-        ItemKpi(
-          etiqueta: 'Ruta #${e['ruta_id']}',
-          valor: _num(e['desviacion_min']),
-        ),
-    ],
-  );
-
-  /// Positivo = se llegó más tarde de lo estimado.
-  final double desviacionPromedioMin;
-
-  /// Tolerancia ± en minutos; null mientras no se defina con la empresa.
-  final double? rangoAceptableMin;
-  final List<ItemKpi> porRuta;
-
-  bool? get dentroDelRango => rangoAceptableMin == null
-      ? null
-      : desviacionPromedioMin.abs() <= rangoAceptableMin!;
-}
-
-/// KPI-06: porcentaje de puntos excluidos por estado "no listo".
-class Kpi06 {
-  const Kpi06({
-    required this.porcentaje,
-    required this.excluidos,
-    required this.evaluados,
-    required this.series,
-  });
-
-  factory Kpi06.fromJson(Map<String, dynamic> j) => Kpi06(
-    porcentaje: _num(j['porcentaje']),
-    excluidos: _num(j['puntos_excluidos']).round(),
-    evaluados: _num(j['puntos_evaluados']).round(),
-    series: _serie(j['series'], 'porcentaje'),
-  );
-
-  final double porcentaje;
-  final int excluidos;
-  final int evaluados;
-  final List<ItemKpi> series;
-}
-
-/// Tablero completo.
-class KpiDashboard {
-  const KpiDashboard({
-    required this.kpi01,
-    required this.kpi02,
-    required this.kpi03,
-    required this.kpi04,
-    required this.kpi05,
-    required this.kpi06,
-  });
-
-  factory KpiDashboard.fromJson(Map<String, dynamic> j) => KpiDashboard(
-    kpi01: Kpi01.fromJson(j['kpi_01'] as Map<String, dynamic>),
-    kpi02: Kpi02.fromJson(j['kpi_02'] as Map<String, dynamic>),
-    kpi03: Kpi03.fromJson(j['kpi_03'] as Map<String, dynamic>),
-    kpi04: Kpi04.fromJson(j['kpi_04'] as Map<String, dynamic>),
-    kpi05: Kpi05.fromJson(j['kpi_05'] as Map<String, dynamic>),
-    kpi06: Kpi06.fromJson(j['kpi_06'] as Map<String, dynamic>),
-  );
-
-  final Kpi01 kpi01;
-  final Kpi02 kpi02;
-  final Kpi03 kpi03;
-  final Kpi04 kpi04;
-  final Kpi05 kpi05;
-  final Kpi06 kpi06;
-}
-
-/// Filtro del tablero.
+/// Filtro activo del tablero (rango de fechas y agrupación).
 class FiltroKpi {
   const FiltroKpi({
     required this.fechaInicio,
@@ -303,16 +94,262 @@ class FiltroKpi {
   );
 }
 
-/// Minutos como texto corto: "47 min" o "2 h 22 min".
-String minutosTexto(double minutos) {
-  final m = minutos.round();
-  if (m.abs() < 60) {
-    return '$m min';
-  }
-  final h = m ~/ 60;
-  final r = (m % 60).abs();
-  return r == 0 ? '$h h' : '$h h $r min';
+/// Punto o barra genérico de una serie de KPI.
+class ItemKpi {
+  const ItemKpi({
+    required this.etiqueta,
+    required this.valor,
+    this.unidad = '',
+    this.detalle,
+  });
+
+  factory ItemKpi.fromJson(Map<String, dynamic> j) => ItemKpi(
+    etiqueta: (j['etiqueta'] as String?) ?? '',
+    valor: _num(j['valor']),
+    unidad: (j['unidad'] as String?) ?? '',
+    detalle: j['detalle'] as String?,
+  );
+
+  final String etiqueta;
+  final double valor;
+  final String unidad;
+  final String? detalle;
 }
 
-/// Número con un decimal y coma decimal: 11,4.
-String decimal(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+/// Parámetro operativo editable por el administrador (con marca de referencia).
+class ParametroOperativoKpi {
+  const ParametroOperativoKpi({
+    required this.clave,
+    required this.etiqueta,
+    required this.descripcion,
+    required this.valor,
+    required this.unidad,
+    required this.esReferencia,
+    required this.min,
+    required this.max,
+  });
+
+  factory ParametroOperativoKpi.fromJson(Map<String, dynamic> j) =>
+      ParametroOperativoKpi(
+        clave: (j['clave'] as String?) ?? '',
+        etiqueta: (j['etiqueta'] as String?) ?? '',
+        descripcion: (j['descripcion'] as String?) ?? '',
+        valor: _num(j['valor']),
+        unidad: (j['unidad'] as String?) ?? '',
+        esReferencia: (j['es_referencia'] as bool?) ?? true,
+        min: _num(j['min']),
+        max: _num(j['max']),
+      );
+
+  final String clave;
+  final String etiqueta;
+  final String descripcion;
+  final double valor;
+  final String unidad;
+  final bool esReferencia;
+  final double min;
+  final double max;
+}
+
+/// Métrica base que compone un KPI (se muestra en el desplegable «Métricas usadas»).
+class MetricaBaseKpi {
+  const MetricaBaseKpi({
+    required this.nombre,
+    required this.valor,
+    required this.valorNumerico,
+    required this.unidad,
+    required this.esReferencia,
+    required this.serie,
+  });
+
+  factory MetricaBaseKpi.fromJson(Map<String, dynamic> j) => MetricaBaseKpi(
+    nombre: (j['nombre'] as String?) ?? '',
+    valor: (j['valor'] as String?) ?? '—',
+    valorNumerico: _num(j['valor_numerico']),
+    unidad: (j['unidad'] as String?) ?? '',
+    esReferencia: (j['es_referencia'] as bool?) ?? false,
+    serie: _items(j['serie']),
+  );
+
+  final String nombre;
+  final String valor;
+  final double valorNumerico;
+  final String unidad;
+  final bool esReferencia;
+  final List<ItemKpi> serie;
+}
+
+/// Tabla detallada de un KPI.
+class TablaKpi {
+  const TablaKpi({required this.columnas, required this.filas});
+
+  const TablaKpi.vacia()
+    : columnas = const <String>[],
+      filas = const <List<String>>[];
+
+  factory TablaKpi.fromJson(Map<String, dynamic>? j) {
+    if (j == null) {
+      return const TablaKpi.vacia();
+    }
+    final cols = (j['columnas'] as List<dynamic>? ?? const <dynamic>[])
+        .map((Object? e) => e.toString())
+        .toList();
+    final rows = (j['filas'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<List<dynamic>>()
+        .map((List<dynamic> r) => r.map((Object? c) => c.toString()).toList())
+        .toList();
+    return TablaKpi(columnas: cols, filas: rows);
+  }
+
+  final List<String> columnas;
+  final List<List<String>> filas;
+
+  bool get tieneDatos => columnas.isNotEmpty && filas.isNotEmpty;
+}
+
+/// Un indicador de negocio calculado en el backend (`KPI-01` .. `KPI-11`).
+class IndicadorKpi {
+  const IndicadorKpi({
+    required this.id,
+    required this.categoria,
+    required this.titulo,
+    required this.esProyeccion,
+    required this.sinDatosSuficientes,
+    required this.mensajeSinDatos,
+    required this.valor,
+    required this.unidad,
+    required this.valorFormateado,
+    required this.meta,
+    required this.metaNumerica,
+    required this.semaforo,
+    required this.tendenciaPct,
+    required this.tendenciaPositiva,
+    required this.interpretacion,
+    required this.comoSeCalcula,
+    required this.vistasDisponibles,
+    required this.seriesLinea,
+    required this.comparacionBarras,
+    required this.tabla,
+    required this.metricasUsadas,
+  });
+
+  factory IndicadorKpi.fromJson(Map<String, dynamic> j) {
+    final vistasRaw =
+        (j['vistas_disponibles'] as List<dynamic>? ?? const <dynamic>[])
+            .map((Object? v) => VistaKpi.fromApi(v.toString()))
+            .whereType<VistaKpi>()
+            .toList();
+    return IndicadorKpi(
+      id: (j['id'] as String?) ?? '',
+      categoria: CategoriaKpi.fromApi(j['categoria'] as String?),
+      titulo: (j['titulo'] as String?) ?? '',
+      esProyeccion: (j['es_proyeccion'] as bool?) ?? false,
+      sinDatosSuficientes: (j['sin_datos_suficientes'] as bool?) ?? true,
+      mensajeSinDatos:
+          (j['mensaje_sin_datos'] as String?) ??
+          'Aún no hay datos suficientes para este período',
+      valor: j['valor'] == null ? null : _num(j['valor']),
+      unidad: (j['unidad'] as String?) ?? '',
+      valorFormateado: j['valor_formateado'] as String?,
+      meta: (j['meta'] as String?) ?? '',
+      metaNumerica: j['meta_numerica'] == null
+          ? null
+          : _num(j['meta_numerica']),
+      semaforo: SemaforoKpi.fromApi(j['semaforo'] as String?),
+      tendenciaPct: j['tendencia_pct'] == null
+          ? null
+          : _num(j['tendencia_pct']),
+      tendenciaPositiva: j['tendencia_positiva'] as bool?,
+      interpretacion: (j['interpretacion'] as String?) ?? '',
+      comoSeCalcula: (j['como_se_calcula'] as String?) ?? '',
+      vistasDisponibles: vistasRaw,
+      seriesLinea: _items(j['series_linea']),
+      comparacionBarras: _items(j['comparacion_barras']),
+      tabla: TablaKpi.fromJson(j['tabla'] as Map<String, dynamic>?),
+      metricasUsadas:
+          (j['metricas_usadas'] as List<dynamic>? ?? const <dynamic>[])
+              .whereType<Map<String, dynamic>>()
+              .map(MetricaBaseKpi.fromJson)
+              .toList(),
+    );
+  }
+
+  final String id;
+  final CategoriaKpi categoria;
+  final String titulo;
+  final bool esProyeccion;
+  final bool sinDatosSuficientes;
+  final String mensajeSinDatos;
+  final double? valor;
+  final String unidad;
+  final String? valorFormateado;
+  final String meta;
+  final double? metaNumerica;
+  final SemaforoKpi semaforo;
+  final double? tendenciaPct;
+  final bool? tendenciaPositiva;
+  final String interpretacion;
+  final String comoSeCalcula;
+  final List<VistaKpi> vistasDisponibles;
+  final List<ItemKpi> seriesLinea;
+  final List<ItemKpi> comparacionBarras;
+  final TablaKpi tabla;
+  final List<MetricaBaseKpi> metricasUsadas;
+
+  /// Devuelve solo las vistas que además tienen contenido renderizable.
+  List<VistaKpi> get vistasConContenido {
+    if (sinDatosSuficientes) {
+      return const <VistaKpi>[];
+    }
+    return <VistaKpi>[
+      for (final VistaKpi v in vistasDisponibles)
+        if (switch (v) {
+          VistaKpi.linea => seriesLinea.isNotEmpty,
+          VistaKpi.barras => comparacionBarras.isNotEmpty,
+          VistaKpi.tabla => tabla.tieneDatos,
+        })
+          v,
+    ];
+  }
+}
+
+/// Respuesta completa del tablero de KPI (`GET /api/v1/kpis/dashboard`).
+class KpiDashboard {
+  const KpiDashboard({
+    required this.parametros,
+    required this.tieneValoresReferencia,
+    required this.kpis,
+  });
+
+  const KpiDashboard.vacio()
+    : parametros = const <ParametroOperativoKpi>[],
+      tieneValoresReferencia = false,
+      kpis = const <IndicadorKpi>[];
+
+  factory KpiDashboard.fromJson(Map<String, dynamic> j) => KpiDashboard(
+    parametros: (j['parametros'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(ParametroOperativoKpi.fromJson)
+        .toList(),
+    tieneValoresReferencia: (j['tiene_valores_referencia'] as bool?) ?? false,
+    kpis: (j['kpis'] as List<dynamic>? ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(IndicadorKpi.fromJson)
+        .toList(),
+  );
+
+  final List<ParametroOperativoKpi> parametros;
+  final bool tieneValoresReferencia;
+  final List<IndicadorKpi> kpis;
+
+  List<IndicadorKpi> porCategoria(CategoriaKpi categoria) =>
+      kpis.where((IndicadorKpi k) => k.categoria == categoria).toList();
+}
+
+double _num(Object? v) => v == null ? 0 : double.parse(v.toString());
+
+List<ItemKpi> _items(Object? raw) =>
+    (raw as List<dynamic>? ?? const <dynamic>[])
+        .whereType<Map<String, dynamic>>()
+        .map(ItemKpi.fromJson)
+        .toList();
