@@ -1,0 +1,11 @@
+# Netlify: el panel se actualiza sin que el navegador sirva un build viejo.
+/main.dart.js
+  Cache-Control: no-cache
+/flutter_bootstrap.js
+  Cache-Control: no-cache
+/flutter_service_worker.js
+  Cache-Control: no-cache
+/version.json
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
