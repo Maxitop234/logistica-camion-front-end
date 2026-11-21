@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../application/puntos_notifiers.dart';
+import '../data/geocodificacion_repository.dart';
 import '../data/puntos_repository.dart';
 import '../domain/punto_reciclaje.dart';
 
@@ -66,6 +69,13 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
   late final TextEditingController _observacion;
   late TipoPunto _tipo;
   late GeoPunto _posicion;
+  late bool _nombreAutomatico;
+
+  Timer? _debounceTimer;
+  int _consultaSeq = 0;
+  bool _consultandoUbicacion = false;
+  bool _sinResultadoUbicacion = false;
+  bool _aplicandoAutomatico = false;
   bool _guardando = false;
   String? _error;
 
@@ -89,10 +99,22 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
     _sensorCodigo = TextEditingController(text: p?.sensorCodigo);
     _observacion = TextEditingController();
     _tipo = p?.tipoPunto ?? TipoPunto.calle;
+    // Nuevo punto o propuesta del chofer: activado por defecto.
+    // Edición de punto existente: respeta el valor guardado.
+    _nombreAutomatico = _esEdicion ? (p?.nombreAutomatico ?? false) : true;
+
+    if (!_esEdicion && _nombreAutomatico) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _nombreAutomatico) {
+          _programarGeocodificacion();
+        }
+      });
+    }
   }
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _nombre.dispose();
     _direccion.dispose();
     _lat.dispose();
@@ -104,12 +126,99 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
     super.dispose();
   }
 
+  void _programarGeocodificacion() {
+    _debounceTimer?.cancel();
+    if (!_nombreAutomatico) {
+      return;
+    }
+    final espera = ref.read(debounceGeocodificacionProvider);
+    final objetivo = _posicion;
+    _debounceTimer = Timer(espera, () {
+      if (mounted && _nombreAutomatico) {
+        unawaited(_consultarUbicacion(objetivo));
+      }
+    });
+  }
+
+  Future<void> _consultarUbicacion(GeoPunto coord) async {
+    final seq = ++_consultaSeq;
+    setState(() {
+      _consultandoUbicacion = true;
+      _sinResultadoUbicacion = false;
+    });
+
+    final resultado = await ref
+        .read(geocodificacionRepositoryProvider)
+        .inversa(coord.latitud, coord.longitud);
+
+    if (!mounted || seq != _consultaSeq || !_nombreAutomatico) {
+      return;
+    }
+
+    if (resultado.tieneDatos) {
+      _aplicandoAutomatico = true;
+      if (resultado.nombre != null && resultado.nombre!.isNotEmpty) {
+        _nombre.text = resultado.nombre!;
+      }
+      if (resultado.direccion != null && resultado.direccion!.isNotEmpty) {
+        _direccion.text = resultado.direccion!;
+      }
+      _aplicandoAutomatico = false;
+      setState(() {
+        _consultandoUbicacion = false;
+        _sinResultadoUbicacion = false;
+      });
+      return;
+    }
+
+    // Sin resultados o error: conserva el nombre y dirección actuales y avisa.
+    setState(() {
+      _consultandoUbicacion = false;
+      _sinResultadoUbicacion = true;
+    });
+  }
+
+  void _cambiarModoAutomatico(bool activar) {
+    if (activar) {
+      setState(() {
+        _nombreAutomatico = true;
+        _sinResultadoUbicacion = false;
+      });
+      _programarGeocodificacion();
+      return;
+    }
+    _debounceTimer?.cancel();
+    _consultaSeq++;
+    setState(() {
+      _nombreAutomatico = false;
+      _consultandoUbicacion = false;
+      _sinResultadoUbicacion = false;
+    });
+  }
+
+  void _alEditarNombreManual(String _) {
+    if (_aplicandoAutomatico || !_nombreAutomatico) {
+      return;
+    }
+    // El usuario escribió manualmente: pasa a modo manual para no sobrescribir.
+    _debounceTimer?.cancel();
+    _consultaSeq++;
+    setState(() {
+      _nombreAutomatico = false;
+      _consultandoUbicacion = false;
+      _sinResultadoUbicacion = false;
+    });
+  }
+
   void _fijarPosicion(GeoPunto nuevo) {
     setState(() {
       _posicion = nuevo;
       _lat.text = nuevo.latitud.toStringAsFixed(6);
       _lng.text = nuevo.longitud.toStringAsFixed(6);
     });
+    if (_nombreAutomatico) {
+      _programarGeocodificacion();
+    }
   }
 
   void _sincronizarDesdeCampos() {
@@ -121,7 +230,13 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         lat <= 90 &&
         lng >= -180 &&
         lng <= 180) {
+      final cambio =
+          (lat - _posicion.latitud).abs() > 1e-7 ||
+          (lng - _posicion.longitud).abs() > 1e-7;
       setState(() => _posicion = GeoPunto(lat, lng));
+      if (cambio && _nombreAutomatico) {
+        _programarGeocodificacion();
+      }
     }
   }
 
@@ -156,6 +271,7 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         await ref.read(puntosRepositoryProvider).proponerPunto(
           <String, Object?>{
             'nombre': _nombre.text.trim(),
+            'nombre_automatico': _nombreAutomatico,
             'direccion': _direccion.text.trim(),
             'tipo_punto': _tipo.name,
             'latitud': lat,
@@ -177,6 +293,7 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
       final sensor = _sensorCodigo.text.trim();
       final datos = <String, Object?>{
         'nombre': _nombre.text.trim(),
+        'nombre_automatico': _nombreAutomatico,
         'direccion': _direccion.text.trim(),
         'tipo_punto': _tipo.name,
         'latitud': lat,
@@ -310,14 +427,94 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
                     ),
                   ],
                 ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _guardando
+                      ? null
+                      : () => _cambiarModoAutomatico(!_nombreAutomatico),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              const Text(
+                                'Nombre automático',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                _nombreAutomatico
+                                    ? 'Actualiza nombre y dirección al mover el marcador'
+                                    : 'Modo manual: mover el marcador no cambia el nombre',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Switch(
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          value: _nombreAutomatico,
+                          onChanged: _guardando ? null : _cambiarModoAutomatico,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 TextFormField(
                   controller: _nombre,
+                  onChanged: _alEditarNombreManual,
                   decoration: const InputDecoration(
                     labelText: 'Nombre del punto',
                     hintText: 'Ej. Los Aromos',
                   ),
                   validator: _requerido,
                 ),
+                if (_consultandoUbicacion)
+                  Row(
+                    children: <Widget>[
+                      const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Consultando ubicación en OpenStreetMap...',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else if (_sinResultadoUbicacion)
+                  Text(
+                    'No se pudo obtener el nombre de esta ubicación; puedes escribirlo',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.error,
+                    ),
+                  )
+                else if (_nombreAutomatico)
+                  Text(
+                    'Nombre automático según OpenStreetMap',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 EcoSelectField<TipoPunto>(
                   label: 'Tipo de punto',
                   value: _tipo,
@@ -410,7 +607,9 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         FilledButton(
           onPressed: _guardando ? null : _guardar,
           child: Text(
-            widget.esPropuestaChofer
+            _guardando
+                ? 'Guardando...'
+                : widget.esPropuestaChofer
                 ? 'Enviar propuesta'
                 : _esEdicion
                 ? 'Guardar cambios'

@@ -10,6 +10,16 @@ import 'support/visual_harness.dart';
 /// (1280x720), en claro y oscuro, y falla si hay desborde o texto cortado.
 
 http.Response _datos(String metodo, String ruta) {
+  if (ruta == '/geocodificacion/inversa') {
+    return jsonResponse(<String, Object?>{
+      'data': <String, Object?>{
+        'encontrado': true,
+        'nombre': 'Plaza Aníbal Pinto',
+        'direccion': 'Claro Solar 831, Temuco',
+        'desde_cache': false,
+      },
+    });
+  }
   if (ruta == '/gps/flota') {
     return jsonResponse(<String, Object?>{
       'data': <Object?>[

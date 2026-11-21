@@ -58,6 +58,7 @@ class PuntoReciclaje {
   const PuntoReciclaje({
     required this.id,
     required this.nombre,
+    this.nombreAutomatico = false,
     required this.direccion,
     required this.tipoPunto,
     required this.posicion,
@@ -82,6 +83,7 @@ class PuntoReciclaje {
     return PuntoReciclaje(
       id: json['id'] as int,
       nombre: (json['nombre'] as String?) ?? '',
+      nombreAutomatico: (json['nombre_automatico'] as bool?) ?? false,
       direccion: (json['direccion'] as String?) ?? '',
       tipoPunto: TipoPunto.fromApi(json['tipo_punto'] as String?),
       posicion: GeoPunto(
@@ -111,6 +113,7 @@ class PuntoReciclaje {
 
   final int id;
   final String nombre;
+  final bool nombreAutomatico;
   final String direccion;
   final TipoPunto tipoPunto;
   final GeoPunto posicion;
@@ -163,6 +166,7 @@ class SolicitudPunto {
   const SolicitudPunto({
     required this.id,
     required this.nombre,
+    this.nombreAutomatico = true,
     required this.direccion,
     required this.tipoPunto,
     required this.posicion,
@@ -183,6 +187,7 @@ class SolicitudPunto {
     return SolicitudPunto(
       id: json['id'] as int,
       nombre: (json['nombre'] as String?) ?? '',
+      nombreAutomatico: (json['nombre_automatico'] as bool?) ?? true,
       direccion: (json['direccion'] as String?) ?? '',
       tipoPunto: TipoPunto.fromApi(json['tipo_punto'] as String?),
       posicion: GeoPunto(
@@ -205,6 +210,7 @@ class SolicitudPunto {
 
   final int id;
   final String nombre;
+  final bool nombreAutomatico;
   final String direccion;
   final TipoPunto tipoPunto;
   final GeoPunto posicion;
@@ -241,6 +247,40 @@ class NotificacionesPuntos {
 
   final List<SolicitudPunto> solicitudes;
   final int pendientesCount;
+}
+
+/// Resultado de geocodificación inversa desde `GET /api/v1/geocodificacion/inversa`.
+class ResultadoGeocodificacion {
+  const ResultadoGeocodificacion({
+    required this.encontrado,
+    this.nombre,
+    this.direccion,
+    this.desdeCache = false,
+  });
+
+  const ResultadoGeocodificacion.vacio()
+    : encontrado = false,
+      nombre = null,
+      direccion = null,
+      desdeCache = false;
+
+  factory ResultadoGeocodificacion.fromJson(Map<String, dynamic> json) =>
+      ResultadoGeocodificacion(
+        encontrado: (json['encontrado'] as bool?) ?? false,
+        nombre: (json['nombre'] as String?)?.trim(),
+        direccion: (json['direccion'] as String?)?.trim(),
+        desdeCache: (json['desde_cache'] as bool?) ?? false,
+      );
+
+  final bool encontrado;
+  final String? nombre;
+  final String? direccion;
+  final bool desdeCache;
+
+  bool get tieneDatos =>
+      encontrado &&
+      ((nombre != null && nombre!.isNotEmpty) ||
+          (direccion != null && direccion!.isNotEmpty));
 }
 
 DateTime? _parseFecha(Object? value) =>
