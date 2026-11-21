@@ -46,7 +46,8 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       shortLabel: 'KPI',
       icon: Icons.insert_chart_outlined_rounded,
       activeIcon: Icons.insert_chart_rounded,
-      subtitle: 'Métricas operativas KPI-01 a KPI-06, cumplimiento de rutas, tonelaje recuperado y exportación de reportes.',
+      subtitle:
+          '11 indicadores de costos, nivel de servicio, operación y choferes.',
     ),
     _AdminSectionMeta(
       title: 'Camiones',

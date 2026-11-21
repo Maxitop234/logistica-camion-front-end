@@ -5,6 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
+import '../../../core/widgets/eco_card_grid.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
@@ -17,8 +18,9 @@ import 'alertas_panel.dart';
 import 'kpi_card.dart';
 import 'parametros_kpi_dialog.dart';
 
-/// Sección "KPI" del administrador: Alertas y recomendaciones arriba, controles
-/// de período/exportación/parámetros y los 11 KPI agrupados en 4 categorías.
+/// Sección "KPI" del administrador: Alertas plegables arriba, controles de
+/// período/exportación/parámetros, franja de resumen de semáforo, pestañas por
+/// categoría y grilla responsiva de tarjetas compactas desplegables.
 class KpisSection extends ConsumerWidget {
   const KpisSection({super.key});
 
@@ -220,13 +222,48 @@ class _ControlesKpiState extends ConsumerState<_ControlesKpi> {
   }
 }
 
-class _SeccionesKpi extends StatelessWidget {
+class _SeccionesKpi extends StatefulWidget {
   const _SeccionesKpi({required this.d});
 
   final KpiDashboard d;
 
   @override
+  State<_SeccionesKpi> createState() => _SeccionesKpiState();
+}
+
+class _SeccionesKpiState extends State<_SeccionesKpi> {
+  CategoriaKpi? _categoriaActiva;
+  final Set<String> _abiertos = <String>{};
+
+  List<IndicadorKpi> get _visibles => _categoriaActiva == null
+      ? widget.d.kpis
+      : widget.d.porCategoria(_categoriaActiva!);
+
+  void _alternarTarjeta(String id) {
+    setState(() {
+      if (!_abiertos.remove(id)) {
+        _abiertos.add(id);
+      }
+    });
+  }
+
+  void _alternarTodos(List<IndicadorKpi> visibles, bool todosAbiertos) {
+    setState(() {
+      if (todosAbiertos) {
+        for (final IndicadorKpi k in visibles) {
+          _abiertos.remove(k.id);
+        }
+      } else {
+        for (final IndicadorKpi k in visibles) {
+          _abiertos.add(k.id);
+        }
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final d = widget.d;
     final scheme = Theme.of(context).colorScheme;
     if (d.kpis.isEmpty) {
       return const EcoCard(
@@ -237,13 +274,66 @@ class _SeccionesKpi extends StatelessWidget {
       );
     }
 
+    final visibles = _visibles;
+    final todosAbiertos =
+        visibles.isNotEmpty &&
+        visibles.every((IndicadorKpi k) => _abiertos.contains(k.id));
+    final categoriasVisibles = _categoriaActiva == null
+        ? CategoriaKpi.values
+        : <CategoriaKpi>[_categoriaActiva!];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (final CategoriaKpi cat in CategoriaKpi.values) ...<Widget>[
+        // 1. Franja de estado general (conteo por semáforo).
+        _ResumenSemaforo(kpis: d.kpis),
+        const SizedBox(height: 14),
+        // 2. Pestañas de categoría + botón global Desplegar/Contraer todos.
+        EcoCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  _TabCategoria(
+                    etiqueta: 'Todos (${d.kpis.length})',
+                    seleccionado: _categoriaActiva == null,
+                    onTap: () => setState(() => _categoriaActiva = null),
+                  ),
+                  for (final CategoriaKpi cat in CategoriaKpi.values)
+                    _TabCategoria(
+                      etiqueta: '${cat.titulo} (${d.porCategoria(cat).length})',
+                      seleccionado: _categoriaActiva == cat,
+                      onTap: () => setState(() => _categoriaActiva = cat),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: visibles.isEmpty
+                    ? null
+                    : () => _alternarTodos(visibles, todosAbiertos),
+                icon: Icon(
+                  todosAbiertos
+                      ? Icons.unfold_less_rounded
+                      : Icons.unfold_more_rounded,
+                ),
+                label: Text(
+                  todosAbiertos ? 'Contraer todos' : 'Desplegar todos',
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // 3. Secciones con grilla adaptable + tarjetas abiertas a ancho completo.
+        for (final CategoriaKpi cat in categoriasVisibles) ...<Widget>[
           if (d.porCategoria(cat).isNotEmpty) ...<Widget>[
             Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 10),
+              padding: const EdgeInsets.only(top: 4, bottom: 10),
               child: Row(
                 children: <Widget>[
                   Icon(_iconoCategoria(cat), color: scheme.primary),
@@ -258,11 +348,12 @@ class _SeccionesKpi extends StatelessWidget {
                 ],
               ),
             ),
-            for (final IndicadorKpi k in d.porCategoria(cat)) ...<Widget>[
-              KpiBusinessCard(kpi: k),
-              const SizedBox(height: 14),
-            ],
-            const SizedBox(height: 8),
+            _GrillaKpis(
+              kpis: d.porCategoria(cat),
+              abiertos: _abiertos,
+              onToggle: _alternarTarjeta,
+            ),
+            const SizedBox(height: 16),
           ],
         ],
       ],
@@ -275,4 +366,157 @@ class _SeccionesKpi extends StatelessWidget {
     CategoriaKpi.operacion => Icons.route_outlined,
     CategoriaKpi.choferes => Icons.badge_outlined,
   };
+}
+
+/// Franja superior con conteo por semáforo usando los mismos colores e íconos.
+class _ResumenSemaforo extends StatelessWidget {
+  const _ResumenSemaforo({required this.kpis});
+
+  final List<IndicadorKpi> kpis;
+
+  @override
+  Widget build(BuildContext context) {
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'Estado general (${kpis.length} indicadores)',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final SemaforoKpi s in SemaforoKpi.values)
+                SemaforoKpiBadge(
+                  semaforo: s,
+                  etiqueta:
+                      '${kpis.where((IndicadorKpi k) => k.semaforo == s).length} · ${s.etiqueta}',
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TabCategoria extends StatelessWidget {
+  const _TabCategoria({
+    required this.etiqueta,
+    required this.seleccionado,
+    required this.onTap,
+  });
+
+  final String etiqueta;
+  final bool seleccionado;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (seleccionado) {
+      return FilledButton.tonal(onPressed: onTap, child: Text(etiqueta));
+    }
+    return OutlinedButton(onPressed: onTap, child: Text(etiqueta));
+  }
+}
+
+/// Grilla responsiva (1 / 2 / 3 columnas según el ancho lógico disponible)
+/// donde cada tarjeta abierta ocupa el ancho completo de su fila conservando el
+/// orden exacto de los KPI.
+class _GrillaKpis extends StatelessWidget {
+  const _GrillaKpis({
+    required this.kpis,
+    required this.abiertos,
+    required this.onToggle,
+  });
+
+  final List<IndicadorKpi> kpis;
+  final Set<String> abiertos;
+  final ValueChanged<String> onToggle;
+
+  static const double _espacio = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final columnas = EcoCardGrid.columnasPara(constraints.maxWidth);
+        if (columnas == 1) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: _espacio,
+            children: <Widget>[
+              for (final IndicadorKpi k in kpis)
+                KpiBusinessCard(
+                  key: ValueKey<String>(k.id),
+                  kpi: k,
+                  expandido: abiertos.contains(k.id),
+                  onToggle: () => onToggle(k.id),
+                ),
+            ],
+          );
+        }
+
+        final filas = <Widget>[];
+        final pendientes = <IndicadorKpi>[];
+
+        void vaciarPendientes() {
+          for (var i = 0; i < pendientes.length; i += columnas) {
+            final fin = (i + columnas).clamp(0, pendientes.length);
+            final lote = pendientes.sublist(i, fin);
+            filas.add(
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    for (var c = 0; c < columnas; c++) ...<Widget>[
+                      if (c > 0) const SizedBox(width: _espacio),
+                      Expanded(
+                        child: c < lote.length
+                            ? KpiBusinessCard(
+                                key: ValueKey<String>(lote[c].id),
+                                kpi: lote[c],
+                                expandido: false,
+                                onToggle: () => onToggle(lote[c].id),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }
+          pendientes.clear();
+        }
+
+        for (final IndicadorKpi k in kpis) {
+          if (abiertos.contains(k.id)) {
+            vaciarPendientes();
+            filas.add(
+              KpiBusinessCard(
+                key: ValueKey<String>(k.id),
+                kpi: k,
+                expandido: true,
+                onToggle: () => onToggle(k.id),
+              ),
+            );
+          } else {
+            pendientes.add(k);
+          }
+        }
+        vaciarPendientes();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: _espacio,
+          children: filas,
+        );
+      },
+    );
+  }
 }

@@ -5,11 +5,87 @@ import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_charts.dart';
 import '../domain/kpi_dashboard.dart';
 
-/// Tarjeta estructurada para cada uno de los 11 KPI de negocio.
+/// Colores (fondo / texto) e ícono consistentes de cada estado del semáforo,
+/// compartidos entre la franja de resumen superior y las tarjetas KPI.
+({Color fondo, Color texto, IconData icono}) semaforoVisual(
+  BuildContext context,
+  SemaforoKpi semaforo,
+) {
+  final scheme = Theme.of(context).colorScheme;
+  final eco = context.eco;
+  return switch (semaforo) {
+    SemaforoKpi.cumple => (
+      fondo: eco.exitoContenedor,
+      texto: eco.onExitoContenedor,
+      icono: Icons.check_circle_outline_rounded,
+    ),
+    SemaforoKpi.cerca => (
+      fondo: eco.pendienteContenedor,
+      texto: eco.onPendienteContenedor,
+      icono: Icons.warning_amber_rounded,
+    ),
+    SemaforoKpi.noCumple => (
+      fondo: scheme.errorContainer,
+      texto: scheme.onErrorContainer,
+      icono: Icons.cancel_outlined,
+    ),
+    SemaforoKpi.sinDatos => (
+      fondo: scheme.surfaceContainerHighest,
+      texto: scheme.onSurfaceVariant,
+      icono: Icons.remove_circle_outline_rounded,
+    ),
+  };
+}
+
+/// Distintivo de semáforo (color de alto contraste + ícono + texto).
+class SemaforoKpiBadge extends StatelessWidget {
+  const SemaforoKpiBadge({super.key, required this.semaforo, this.etiqueta});
+
+  final SemaforoKpi semaforo;
+  final String? etiqueta;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = semaforoVisual(context, semaforo);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: v.fondo,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Icon(v.icono, size: 16, color: v.texto),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              etiqueta ?? semaforo.etiqueta,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: v.texto,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta compacta y desplegable para cada uno de los 11 KPI de negocio.
 class KpiBusinessCard extends StatefulWidget {
-  const KpiBusinessCard({super.key, required this.kpi});
+  const KpiBusinessCard({
+    super.key,
+    required this.kpi,
+    required this.expandido,
+    required this.onToggle,
+  });
 
   final IndicadorKpi kpi;
+  final bool expandido;
+  final VoidCallback onToggle;
 
   @override
   State<KpiBusinessCard> createState() => _KpiBusinessCardState();
@@ -41,317 +117,367 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
   @override
   Widget build(BuildContext context) {
     final k = widget.kpi;
+    final expandido = widget.expandido;
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
     final vistas = k.vistasConContenido;
     final vistaActual = _vistaActiva;
 
-    return EcoCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          // Cabecera: código, título, marca de proyección y semáforo (color + ícono).
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
+    final resumenCompacto = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        // Cabecera compacta: código, proyección (si aplica) y semáforo.
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: scheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                k.id,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+            if (k.esProyeccion)
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: scheme.secondaryContainer,
+                  color: eco.infoContenedor,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Text(
-                  k.id,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSecondaryContainer,
-                  ),
-                ),
-              ),
-              if (k.esProyeccion)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: eco.infoContenedor,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      Icon(
-                        Icons.auto_graph_rounded,
-                        size: 16,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    Icon(
+                      Icons.auto_graph_rounded,
+                      size: 16,
+                      color: eco.onInfoContenedor,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Proyección',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
                         color: eco.onInfoContenedor,
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Proyección',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: eco.onInfoContenedor,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              _SemaforoBadge(semaforo: k.semaforo),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            k.titulo,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 10),
-          if (k.sinDatosSuficientes) ...<Widget>[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Icon(
-                    Icons.hourglass_empty_rounded,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          k.mensajeSinDatos,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Meta: ${k.meta}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ] else ...<Widget>[
-            // Valor principal + Meta + Tendencia contra período anterior.
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                Text(
-                  k.valorFormateado ?? '—',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    color: scheme.primary,
-                  ),
-                ),
-                EcoInfoChip(
-                  icon: Icons.flag_outlined,
-                  label: 'Meta: ${k.meta}',
-                ),
-                if (k.tendenciaPct != null)
-                  _TendenciaChip(
-                    tendenciaPct: k.tendenciaPct!,
-                    positiva: k.tendenciaPositiva,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              k.interpretacion,
-              style: const TextStyle(fontSize: 15, height: 1.35),
-            ),
-            if (vistas.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 14),
-              if (vistas.length > 1) ...<Widget>[
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: <Widget>[
-                    for (final VistaKpi v in vistas)
-                      if (v == vistaActual)
-                        FilledButton.tonal(
-                          onPressed: () => setState(() => _vista = v),
-                          child: Text(v.etiqueta),
-                        )
-                      else
-                        OutlinedButton(
-                          onPressed: () => setState(() => _vista = v),
-                          child: Text(v.etiqueta),
-                        ),
                   ],
                 ),
-                const SizedBox(height: 12),
-              ],
-              switch (vistaActual!) {
-                VistaKpi.linea => GraficoLinea(
-                  items: k.seriesLinea,
-                  formato: (double v) => _formatearNumero(v, k.unidad),
-                  referencia: k.metaNumerica,
-                  referenciaEtiqueta: 'Meta: ${k.meta}',
-                ),
-                VistaKpi.barras => BarrasHorizontales(
-                  items: k.comparacionBarras,
-                  formato: (ItemKpi i) =>
-                      _formatearNumero(
-                        i.valor,
-                        i.unidad.isNotEmpty ? i.unidad : k.unidad,
-                      ) +
-                      (i.detalle != null && i.detalle!.isNotEmpty
-                          ? ' · ${i.detalle}'
-                          : ''),
-                ),
-                VistaKpi.tabla => _TablaDetalleKpi(tabla: k.tabla),
-              },
-            ],
+              ),
+            SemaforoKpiBadge(semaforo: k.semaforo),
           ],
-          const SizedBox(height: 14),
-          // Sección «Cómo se calcula».
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  'Cómo se calcula',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  k.comoSeCalcula,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          k.titulo,
+          style: Theme.of(context).textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          k.sinDatosSuficientes ? 'Sin datos' : (k.valorFormateado ?? '—'),
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w900,
+            color: k.sinDatosSuficientes
+                ? scheme.onSurfaceVariant
+                : scheme.primary,
           ),
-          // Desplegable «Métricas usadas» cerrado por defecto.
-          if (k.metricasUsadas.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 8),
-            Theme(
-              data: Theme.of(context)
-                  .copyWith(dividerColor: Colors.transparent),
-              child: ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
-                initiallyExpanded: false,
-                title: Text(
-                  'Métricas usadas (${k.metricasUsadas.length})',
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                Icons.flag_outlined,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Meta: ${k.meta}',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
                 ),
-                children: <Widget>[
-                  for (final MetricaBaseKpi m in k.metricasUsadas)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerLowest,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: scheme.outlineVariant),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: <Widget>[
-                                Text(
-                                  m.nombre,
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(
-                                  m.valor,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                    color: scheme.primary,
-                                  ),
-                                ),
-                                if (m.esReferencia)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: eco.pendienteContenedor,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      'Valor de referencia',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
-                                        color: eco.onPendienteContenedor,
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            if (m.serie.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 8),
-                              BarrasHorizontales(
-                                items: m.serie,
-                                formato: (ItemKpi i) => _formatearNumero(
-                                  i.valor,
-                                  i.unidad.isNotEmpty ? i.unidad : m.unidad,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
               ),
             ),
           ],
+        ),
+      ],
+    );
+
+    final botonDetalle = Align(
+      alignment: Alignment.centerLeft,
+      child: expandido
+          ? FilledButton.tonal(
+              onPressed: widget.onToggle,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Text('Ocultar detalle'),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: 0.5,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.expand_more_rounded),
+                  ),
+                ],
+              ),
+            )
+          : OutlinedButton(
+              onPressed: widget.onToggle,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Text('Ver detalle'),
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(Icons.expand_more_rounded),
+                  ),
+                ],
+              ),
+            ),
+    );
+
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: <Widget>[
+          resumenCompacto,
+          if (expandido) ...<Widget>[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: scheme.outlineVariant),
+            const SizedBox(height: 14),
+            if (k.sinDatosSuficientes) ...<Widget>[
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(
+                      Icons.hourglass_empty_rounded,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        k.mensajeSinDatos,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ] else ...<Widget>[
+              if (k.tendenciaPct != null) ...<Widget>[
+                _TendenciaChip(
+                  tendenciaPct: k.tendenciaPct!,
+                  positiva: k.tendenciaPositiva,
+                ),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                k.interpretacion,
+                style: const TextStyle(fontSize: 15, height: 1.35),
+              ),
+              if (vistas.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 14),
+                if (vistas.length > 1) ...<Widget>[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: <Widget>[
+                      for (final VistaKpi v in vistas)
+                        if (v == vistaActual)
+                          FilledButton.tonal(
+                            onPressed: () => setState(() => _vista = v),
+                            child: Text(v.etiqueta),
+                          )
+                        else
+                          OutlinedButton(
+                            onPressed: () => setState(() => _vista = v),
+                            child: Text(v.etiqueta),
+                          ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                switch (vistaActual!) {
+                  VistaKpi.linea => GraficoLinea(
+                    items: k.seriesLinea,
+                    formato: (double v) => _formatearNumero(v, k.unidad),
+                    referencia: k.metaNumerica,
+                    referenciaEtiqueta: 'Meta: ${k.meta}',
+                  ),
+                  VistaKpi.barras => BarrasHorizontales(
+                    items: k.comparacionBarras,
+                    formato: (ItemKpi i) =>
+                        _formatearNumero(
+                          i.valor,
+                          i.unidad.isNotEmpty ? i.unidad : k.unidad,
+                        ) +
+                        (i.detalle != null && i.detalle!.isNotEmpty
+                            ? ' · ${i.detalle}'
+                            : ''),
+                  ),
+                  VistaKpi.tabla => _TablaDetalleKpi(tabla: k.tabla),
+                },
+              ],
+            ],
+            const SizedBox(height: 14),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Cómo se calcula',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    k.comoSeCalcula,
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (k.metricasUsadas.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  childrenPadding: const EdgeInsets.only(top: 6, bottom: 4),
+                  initiallyExpanded: false,
+                  title: Text(
+                    'Métricas usadas (${k.metricasUsadas.length})',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  children: <Widget>[
+                    for (final MetricaBaseKpi m in k.metricasUsadas)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: <Widget>[
+                                  Text(
+                                    m.nombre,
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    m.valor,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w800,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                  if (m.esReferencia)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: eco.pendienteContenedor,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        'Valor de referencia',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: eco.onPendienteContenedor,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              if (m.serie.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 8),
+                                BarrasHorizontales(
+                                  items: m.serie,
+                                  formato: (ItemKpi i) => _formatearNumero(
+                                    i.valor,
+                                    i.unidad.isNotEmpty ? i.unidad : m.unidad,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+          const SizedBox(height: 12),
+          botonDetalle,
         ],
       ),
     );
@@ -364,69 +490,10 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
         : (v == v.roundToDouble()
               ? v.toStringAsFixed(0)
               : v.toStringAsFixed(1));
-    if (unidad == r'$') {
-      return '\$$numero';
-    }
-    if (unidad == r'$/punto') {
+    if (unidad == r'$' || unidad == r'$/punto') {
       return '\$$numero';
     }
     return unidad.isEmpty ? numero : '$numero $unidad';
-  }
-}
-
-class _SemaforoBadge extends StatelessWidget {
-  const _SemaforoBadge({required this.semaforo});
-
-  final SemaforoKpi semaforo;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final eco = context.eco;
-    final (Color fondo, Color texto, IconData icono) = switch (semaforo) {
-      SemaforoKpi.cumple => (
-        eco.exitoContenedor,
-        eco.onExitoContenedor,
-        Icons.check_circle_outline_rounded,
-      ),
-      SemaforoKpi.cerca => (
-        eco.pendienteContenedor,
-        eco.onPendienteContenedor,
-        Icons.warning_amber_rounded,
-      ),
-      SemaforoKpi.noCumple => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-        Icons.cancel_outlined,
-      ),
-      SemaforoKpi.sinDatos => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
-        Icons.remove_circle_outline_rounded,
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: fondo,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(icono, size: 16, color: texto),
-          const SizedBox(width: 5),
-          Text(
-            semaforo.etiqueta,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: texto,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

@@ -41,9 +41,9 @@ IconData _icono(Severidad s) => switch (s) {
   Severidad.baja => Icons.info_outline_rounded,
 };
 
-/// Panel "Alertas y recomendaciones": los indicadores convertidos en
-/// acciones sugeridas, agrupados por tema. Cada alerta se puede marcar como
-/// revisada (queda oculta en este equipo).
+/// Panel plegable "Alertas y recomendaciones": muestra siempre el conteo en el
+/// título, inicia desplegado si hay al menos una alerta de prioridad alta y
+/// cerrado en caso contrario.
 class AlertasPanel extends ConsumerStatefulWidget {
   const AlertasPanel({super.key});
 
@@ -52,12 +52,30 @@ class AlertasPanel extends ConsumerStatefulWidget {
 }
 
 class _AlertasPanelState extends ConsumerState<AlertasPanel> {
+  bool? _expandidoUsuario;
   bool _verRevisadas = false;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final alertas = ref.watch(alertasProvider);
+    final alertasAsync = ref.watch(alertasProvider);
+    final revisadas = ref.watch(alertasRevisadasProvider);
+
+    final lista = alertasAsync.value?.datos;
+    final pendientes = lista == null
+        ? null
+        : <AlertaKpi>[
+            for (final AlertaKpi a in lista)
+              if (!revisadas.contains(a.id)) a,
+          ];
+    final tieneAlta =
+        pendientes?.any((AlertaKpi a) => a.severidad == Severidad.alta) ??
+        false;
+    final expandido = _expandidoUsuario ?? (tieneAlta || alertasAsync.hasError);
+    final titulo = pendientes == null
+        ? 'Alertas y recomendaciones'
+        : 'Alertas y recomendaciones (${pendientes.length})';
+
     return EcoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,34 +85,53 @@ class _AlertasPanelState extends ConsumerState<AlertasPanel> {
               Icon(Icons.notifications_active_outlined, color: scheme.primary),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
-                  'Alertas y recomendaciones',
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => setState(() => _expandidoUsuario = !expandido),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      titulo,
+                      style: Theme.of(context).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: expandido ? 'Ocultar alertas' : 'Mostrar alertas',
+                onPressed: () => setState(() => _expandidoUsuario = !expandido),
+                icon: AnimatedRotation(
+                  turns: expandido ? 0.5 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(Icons.expand_more_rounded),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            'Lo que los indicadores sugieren hacer. El servidor calcula las '
-            'reglas; tú decides si aplicarlas.',
-            style: TextStyle(color: scheme.onSurfaceVariant),
-          ),
-          const SizedBox(height: 16),
-          alertas.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
+          if (expandido) ...<Widget>[
+            const SizedBox(height: 6),
+            Text(
+              'Lo que los indicadores sugieren hacer. El servidor calcula las '
+              'reglas; tú decides si aplicarlas.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
             ),
-            error: (Object e, StackTrace _) => ErrorRetry(
-              message: e is ApiException
-                  ? e.message
-                  : 'No se pudieron cargar las alertas.',
-              onRetry: () => ref.invalidate(alertasProvider),
+            const SizedBox(height: 16),
+            alertasAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (Object e, StackTrace _) => ErrorRetry(
+                message: e is ApiException
+                    ? e.message
+                    : 'No se pudieron cargar las alertas.',
+                onRetry: () => ref.invalidate(alertasProvider),
+              ),
+              data: _contenido,
             ),
-            data: _contenido,
-          ),
+          ],
         ],
       ),
     );
@@ -136,6 +173,7 @@ class _AlertasPanelState extends ConsumerState<AlertasPanel> {
           if (pendientes.any((AlertaKpi a) => a.tipo.categoria == c))
             _Grupo(
               categoria: c,
+              onRevisar: () => setState(() => _expandidoUsuario = true),
               alertas: <AlertaKpi>[
                 for (final AlertaKpi a in pendientes)
                   if (a.tipo.categoria == c) a,
@@ -201,10 +239,15 @@ class _Prioridad extends StatelessWidget {
 }
 
 class _Grupo extends StatelessWidget {
-  const _Grupo({required this.categoria, required this.alertas});
+  const _Grupo({
+    required this.categoria,
+    required this.alertas,
+    required this.onRevisar,
+  });
 
   final CategoriaAlerta categoria;
   final List<AlertaKpi> alertas;
+  final VoidCallback onRevisar;
 
   @override
   Widget build(BuildContext context) {
@@ -224,7 +267,8 @@ class _Grupo extends StatelessWidget {
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 8),
-          for (final AlertaKpi a in alertas) _AlertaTile(alerta: a),
+          for (final AlertaKpi a in alertas)
+            _AlertaTile(alerta: a, onRevisar: onRevisar),
         ],
       ),
     );
@@ -232,10 +276,15 @@ class _Grupo extends StatelessWidget {
 }
 
 class _AlertaTile extends ConsumerWidget {
-  const _AlertaTile({required this.alerta, this.revisada = false});
+  const _AlertaTile({
+    required this.alerta,
+    this.revisada = false,
+    this.onRevisar,
+  });
 
   final AlertaKpi alerta;
   final bool revisada;
+  final VoidCallback? onRevisar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -308,9 +357,12 @@ class _AlertaTile extends ConsumerWidget {
                   if (!revisada) ...<Widget>[
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
-                      onPressed: () => ref
-                          .read(alertasRevisadasProvider.notifier)
-                          .marcar(alerta.id),
+                      onPressed: () {
+                        onRevisar?.call();
+                        ref
+                            .read(alertasRevisadasProvider.notifier)
+                            .marcar(alerta.id);
+                      },
                       icon: const Icon(Icons.done_rounded),
                       label: const Text('Marcar como revisada'),
                     ),

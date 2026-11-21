@@ -252,14 +252,36 @@ class GraficoLinea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const Text(
-        'Sin puntos suficientes para trazar la tendencia.',
-        style: TextStyle(fontSize: 14),
-      );
-    }
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
+    if (items.length < 2) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Icon(Icons.show_chart_rounded, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Se necesitan al menos 2 períodos para ver la tendencia',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     final valores = <double>[
       for (final ItemKpi i in items) i.valor,

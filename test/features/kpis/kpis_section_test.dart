@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:logistica_camion_front_end/core/export/guardar_archivo.dart';
-import 'package:logistica_camion_front_end/features/kpis/presentation/kpis_section.dart';
+import 'package:logistica_camion_front_end/features/kpis/presentation/kpi_card.dart';
 
 import '../../support/admin_harness.dart';
 
@@ -114,226 +114,236 @@ Map<String, Object?> _kpiSinDatos({
   'metricas_usadas': <Object?>[],
 };
 
-Map<String, Object?> _dashboardJson({bool conReferencia = true}) =>
-    <String, Object?>{
-      'data': <String, Object?>{
-        'periodo': <String, Object?>{
-          'fecha_inicio': '2026-11-01',
-          'fecha_fin': '2026-11-21',
-          'agrupacion': 'mes',
-        },
-        'tiene_valores_referencia': conReferencia,
-        'parametros': <Object?>[
-          <String, Object?>{
-            'clave': 'precio_combustible_litro',
-            'etiqueta': 'Precio del diésel',
-            'descripcion': 'Valor por litro usado para calcular combustible.',
-            'valor': 1100,
-            'unidad': r'$/L',
-            'es_referencia': conReferencia,
-            'min': 100,
-            'max': 5000,
-          },
-          <String, Object?>{
-            'clave': 'limite_velocidad_kmh',
-            'etiqueta': 'Límite urbano de velocidad',
-            'descripcion': 'Referencia legal urbana de Chile (50 km/h).',
-            'valor': 50,
-            'unidad': 'km/h',
-            'es_referencia': false,
-            'min': 20,
-            'max': 120,
-          },
-        ],
-        'kpis': <Object?>[
-          _kpiConDatos(
-            id: 'KPI-01',
-            categoria: 'costos',
-            titulo: 'Costo operativo por punto vaciado',
-            valor: 4250,
-            unidad: r'$/punto',
-            valorFormateado: r'$4.250',
-            meta: r'≤ $5.000/punto',
-            metaNumerica: 5000,
-            interpretacion: 'Costo por punto dentro de meta económica.',
-            comoSeCalcula:
-                '(Combustible + Arriendo total de flota) ÷ Puntos vaciados.',
-            comparacionBarras: <Map<String, Object?>>[
-              <String, Object?>{
-                'etiqueta': 'KJTR-21',
-                'valor': 4250,
-                'unidad': r'$/punto',
-                'detalle': '18 puntos',
-              },
-            ],
-            tabla: <String, Object?>{
-              'columnas': <String>['Camión', 'Costo/punto'],
-              'filas': <List<String>>[
-                <String>['KJTR-21', r'$4.250'],
-              ],
-            },
-          ),
-          _kpiConDatos(
-            id: 'KPI-02',
-            categoria: 'costos',
-            titulo: 'Gasto en viajes evitables',
-            valor: 12000,
-            unidad: r'$',
-            valorFormateado: r'$12.000',
-            meta: r'$0 en viajes evitables',
-            metaNumerica: 0,
-            semaforo: 'cerca',
-            vistas: const <String>['linea'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-03',
-            categoria: 'costos',
-            titulo: 'Uso de la flota arrendada',
-            valor: 78.5,
-            unidad: '%',
-            valorFormateado: '78,5 %',
-            meta: '≥ 80 % de uso',
-            metaNumerica: 80,
-            semaforo: 'cerca',
-            vistas: const <String>['barras'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-04',
-            categoria: 'nivel_servicio',
-            titulo: 'Recolección en el momento justo',
-            valor: 86.0,
-            unidad: '%',
-            valorFormateado: '86,0 %',
-            meta: '≥ 80 % entre 70 % y 90 %',
-            metaNumerica: 80,
-            vistas: const <String>['linea'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-05',
-            categoria: 'nivel_servicio',
-            titulo: 'Puntos atendidos antes del desborde',
-            valor: 94.0,
-            unidad: '%',
-            valorFormateado: '94,0 %',
-            meta: '≥ 95 % bajo 12 h llenos',
-            metaNumerica: 95,
-            semaforo: 'cerca',
-            vistas: const <String>['tabla'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-06',
-            categoria: 'operacion',
-            titulo: 'Aprovechamiento de la ruta',
-            valor: 1.8,
-            unidad: 'km/punto',
-            valorFormateado: '1,8 km/punto',
-            meta: '≤ 2,5 km por punto',
-            metaNumerica: 2.5,
-            vistas: const <String>['linea'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-07',
-            categoria: 'operacion',
-            titulo: 'Cumplimiento del plan del día',
-            valor: 96.5,
-            unidad: '%',
-            valorFormateado: '96,5 %',
-            meta: '≥ 95 % paradas completadas',
-            metaNumerica: 95,
-            vistas: const <String>['linea'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-08',
-            categoria: 'operacion',
-            titulo: 'Sensores funcionando bien',
-            valor: 92.0,
-            unidad: '%',
-            valorFormateado: '92,0 %',
-            meta: '≥ 95 % con reporte reciente',
-            metaNumerica: 95,
-            semaforo: 'cerca',
-            vistas: const <String>['tabla'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-09',
-            categoria: 'operacion',
-            titulo: 'Camiones necesarios mañana',
-            valor: 2,
-            unidad: 'camiones',
-            valorFormateado: '2 camiones',
-            meta: 'Error histórico ≤ 1 camión',
-            metaNumerica: 2,
-            esProyeccion: true,
-            vistas: const <String>['tabla'],
-          ),
-          _kpiConDatos(
-            id: 'KPI-10',
-            categoria: 'choferes',
-            titulo: 'Productividad por chofer',
-            valor: 4.6,
-            unidad: 'puntos/h',
-            valorFormateado: '4,6 pts/h',
-            meta: 'Sobre la mediana de su sector',
-            metaNumerica: 4.0,
-            vistas: const <String>['barras'],
-          ),
-          _kpiSinDatos(
-            id: 'KPI-11',
-            categoria: 'choferes',
-            titulo: 'Conducción segura',
-            meta: '≥ 95 % dentro de 50 km/h',
-          ),
-        ],
+Map<String, Object?> _dashboardJson({
+  bool conReferencia = true,
+}) => <String, Object?>{
+  'data': <String, Object?>{
+    'periodo': <String, Object?>{
+      'fecha_inicio': '2026-11-01',
+      'fecha_fin': '2026-11-21',
+      'agrupacion': 'semana',
+    },
+    'tiene_valores_referencia': conReferencia,
+    'parametros': <Object?>[
+      <String, Object?>{
+        'clave': 'precio_combustible_litro',
+        'etiqueta': 'Precio del diésel',
+        'descripcion': 'Valor por litro usado para calcular combustible.',
+        'valor': 1100,
+        'unidad': r'$/L',
+        'es_referencia': conReferencia,
+        'min': 100,
+        'max': 5000,
       },
-    };
-
-Map<String, Object?> _alertasJson() => <String, Object?>{
-  'data': <Object?>[
-    <String, Object?>{
-      'id': 'eta-1',
-      'tipo': 'desviacion_eta',
-      'severidad': 'baja',
-      'titulo': 'Llegadas antes en Padre Las Casas',
-      'detalle': 'La ruta #95 llegó 4 min antes.',
-      'recomendacion': 'Restar 4 min a las horas estimadas.',
-      'kpi': 'KPI-07',
-    },
-    <String, Object?>{
-      'id': 'desborde-12',
-      'tipo': 'desborde',
-      'severidad': 'alta',
-      'titulo': 'Feria Pinto estuvo 26 h lleno',
-      'detalle': 'Superó el límite de 12 h.',
-      'recomendacion': 'Priorizarlo en la próxima ruta.',
-      'kpi': 'KPI-05',
-    },
-    <String, Object?>{
-      'id': 'sensor-7',
-      'tipo': 'sensor_sin_reporte',
-      'severidad': 'media',
-      'titulo': 'Sensor de Pueblo Nuevo sin reportar',
-      'detalle': 'Sin lecturas hace 9 h.',
-      'recomendacion': 'Revisar el dispositivo en terreno.',
-      'kpi': 'KPI-08',
-    },
-    <String, Object?>{
-      'id': 'x',
-      'tipo': 'tipo_futuro',
-      'severidad': 'alta',
-      'titulo': 'Tipo desconocido',
-    },
-  ],
+      <String, Object?>{
+        'clave': 'limite_velocidad_kmh',
+        'etiqueta': 'Límite urbano de velocidad',
+        'descripcion': 'Referencia legal urbana de Chile (50 km/h).',
+        'valor': 50,
+        'unidad': 'km/h',
+        'es_referencia': false,
+        'min': 20,
+        'max': 120,
+      },
+    ],
+    'kpis': <Object?>[
+      _kpiConDatos(
+        id: 'KPI-01',
+        categoria: 'costos',
+        titulo: 'Costo operativo por punto vaciado',
+        valor: 4250,
+        unidad: r'$/punto',
+        valorFormateado: r'$4.250',
+        meta: r'≤ $5.000/punto',
+        metaNumerica: 5000,
+        interpretacion: 'Costo por punto dentro de meta económica.',
+        comoSeCalcula:
+            '(Combustible + Arriendo total de flota) ÷ Puntos vaciados.',
+        comparacionBarras: <Map<String, Object?>>[
+          <String, Object?>{
+            'etiqueta': 'KJTR-21',
+            'valor': 4250,
+            'unidad': r'$/punto',
+            'detalle': '18 puntos',
+          },
+        ],
+        tabla: <String, Object?>{
+          'columnas': <String>['Camión', 'Costo/punto'],
+          'filas': <List<String>>[
+            <String>['KJTR-21', r'$4.250'],
+          ],
+        },
+      ),
+      _kpiConDatos(
+        id: 'KPI-02',
+        categoria: 'costos',
+        titulo: 'Gasto en viajes evitables',
+        valor: 12000,
+        unidad: r'$',
+        valorFormateado: r'$12.000',
+        meta: r'$0 en viajes evitables',
+        metaNumerica: 0,
+        semaforo: 'no_cumple',
+        vistas: const <String>['linea'],
+      ),
+      _kpiConDatos(
+        id: 'KPI-03',
+        categoria: 'costos',
+        titulo: 'Uso de la flota arrendada',
+        valor: 78.5,
+        unidad: '%',
+        valorFormateado: '78,5 %',
+        meta: '≥ 80 % de uso',
+        metaNumerica: 80,
+        semaforo: 'cerca',
+        vistas: const <String>['barras'],
+      ),
+      // Solo 1 período en series_linea para probar el aviso de < 2 períodos.
+      _kpiConDatos(
+        id: 'KPI-04',
+        categoria: 'nivel_servicio',
+        titulo: 'Recolección en el momento justo',
+        valor: 86.0,
+        unidad: '%',
+        valorFormateado: '86,0 %',
+        meta: '≥ 80 % entre 70 % y 90 %',
+        metaNumerica: 80,
+        vistas: const <String>['linea'],
+        seriesLinea: <Map<String, Object?>>[
+          <String, Object?>{'etiqueta': 'nov 2026', 'valor': 86.0},
+        ],
+      ),
+      _kpiConDatos(
+        id: 'KPI-05',
+        categoria: 'nivel_servicio',
+        titulo: 'Puntos atendidos antes del desborde',
+        valor: 94.0,
+        unidad: '%',
+        valorFormateado: '94,0 %',
+        meta: '≥ 95 % bajo 12 h llenos',
+        metaNumerica: 95,
+        semaforo: 'cerca',
+        vistas: const <String>['tabla'],
+      ),
+      _kpiConDatos(
+        id: 'KPI-06',
+        categoria: 'operacion',
+        titulo: 'Aprovechamiento de la ruta',
+        valor: 1.8,
+        unidad: 'km/punto',
+        valorFormateado: '1,8 km/punto',
+        meta: '≤ 2,5 km por punto',
+        metaNumerica: 2.5,
+        vistas: const <String>['linea'],
+      ),
+      _kpiConDatos(
+        id: 'KPI-07',
+        categoria: 'operacion',
+        titulo: 'Cumplimiento del plan del día',
+        valor: 96.5,
+        unidad: '%',
+        valorFormateado: '96,5 %',
+        meta: '≥ 95 % paradas completadas',
+        metaNumerica: 95,
+        vistas: const <String>['linea'],
+      ),
+      _kpiConDatos(
+        id: 'KPI-08',
+        categoria: 'operacion',
+        titulo: 'Sensores funcionando bien',
+        valor: 92.0,
+        unidad: '%',
+        valorFormateado: '92,0 %',
+        meta: '≥ 95 % con reporte reciente',
+        metaNumerica: 95,
+        semaforo: 'cerca',
+        vistas: const <String>['tabla'],
+      ),
+      _kpiConDatos(
+        id: 'KPI-09',
+        categoria: 'operacion',
+        titulo: 'Camiones necesarios mañana',
+        valor: 2,
+        unidad: 'camiones',
+        valorFormateado: '2 camiones',
+        meta: 'Error histórico ≤ 1 camión',
+        metaNumerica: 2,
+        esProyeccion: true,
+        vistas: const <String>['tabla'],
+      ),
+      _kpiConDatos(
+        id: 'KPI-10',
+        categoria: 'choferes',
+        titulo: 'Productividad por chofer',
+        valor: 4.6,
+        unidad: 'puntos/h',
+        valorFormateado: '4,6 pts/h',
+        meta: 'Sobre la mediana de su sector',
+        metaNumerica: 4.0,
+        vistas: const <String>['barras'],
+      ),
+      _kpiSinDatos(
+        id: 'KPI-11',
+        categoria: 'choferes',
+        titulo: 'Conducción segura',
+        meta: '≥ 95 % dentro de 50 km/h',
+      ),
+    ],
+  },
 };
+
+Map<String, Object?> _alertasJson({bool incluirAlta = true}) =>
+    <String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 'eta-1',
+          'tipo': 'desviacion_eta',
+          'severidad': 'baja',
+          'titulo': 'Llegadas antes en Padre Las Casas',
+          'detalle': 'La ruta #95 llegó 4 min antes.',
+          'recomendacion': 'Restar 4 min a las horas estimadas.',
+          'kpi': 'KPI-07',
+        },
+        if (incluirAlta)
+          <String, Object?>{
+            'id': 'desborde-12',
+            'tipo': 'desborde',
+            'severidad': 'alta',
+            'titulo': 'Feria Pinto estuvo 26 h lleno',
+            'detalle': 'Superó el límite de 12 h.',
+            'recomendacion': 'Priorizarlo en la próxima ruta.',
+            'kpi': 'KPI-05',
+          },
+        <String, Object?>{
+          'id': 'sensor-7',
+          'tipo': 'sensor_sin_reporte',
+          'severidad': 'media',
+          'titulo': 'Sensor de Pueblo Nuevo sin reportar',
+          'detalle': 'Sin lecturas hace 9 h.',
+          'recomendacion': 'Revisar el dispositivo en terreno.',
+          'kpi': 'KPI-08',
+        },
+        <String, Object?>{
+          'id': 'x',
+          'tipo': 'tipo_futuro',
+          'severidad': 'alta',
+          'titulo': 'Tipo desconocido',
+        },
+      ],
+    };
 
 http.Response _respuesta(
   String metodo,
   String ruta, {
   bool conAlertas = false,
+  bool incluirAlta = true,
   bool conReferencia = true,
 }) {
   if (ruta.startsWith('/kpis/alertas')) {
     return jsonResponse(
-      conAlertas ? _alertasJson() : <String, Object?>{'data': <Object?>[]},
+      conAlertas
+          ? _alertasJson(incluirAlta: incluirAlta)
+          : <String, Object?>{'data': <Object?>[]},
     );
   }
   if (ruta.startsWith('/kpis/parametros') && metodo == 'PUT') {
@@ -358,7 +368,7 @@ class _Descargas {
 
 void main() {
   testWidgets(
-    'muestra las 4 categorías, los 11 KPI sin chips de filtro, estado sin datos, proyección y métricas desplegables',
+    'muestra encabezado actualizado, franja de estado, tarjetas compactas y despliega/oculta detalle con ancho completo',
     (tester) async {
       final log = await pumpAdminSection(
         tester,
@@ -371,72 +381,157 @@ void main() {
         (String l) => l.startsWith('GET /kpis/dashboard'),
       );
       expect(consulta, contains('agrupacion=semana'));
-      expect(consulta, contains('fecha_inicio='));
 
-      // Sin chips de filtro de indicadores.
+      // Encabezado actualizado sin KPI-01..06 ni tonelaje.
+      expect(
+        find.text(
+          '11 indicadores de costos, nivel de servicio, operación y choferes.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('tonelaje'), findsNothing);
       expect(find.byType(FilterChip), findsNothing);
-      expect(find.textContaining('Qué mostrar'), findsNothing);
 
-      // 4 categorías de negocio.
-      for (final categoria in <String>[
-        'Costos',
-        'Nivel de servicio',
-        'Operación',
-        'Choferes',
-      ]) {
+      // Franja de resumen general arriba (6 Cumple, 3 Cerca, 1 No cumple, 1 Sin datos).
+      expect(find.text('Estado general (11 indicadores)'), findsOneWidget);
+      expect(find.text('6 · Cumple'), findsOneWidget);
+      expect(find.text('3 · Cerca'), findsOneWidget);
+      expect(find.text('1 · No cumple'), findsOneWidget);
+      expect(find.text('1 · Sin datos'), findsOneWidget);
+
+      // Todos los 11 KPI visibles en estado compacto cerrado.
+      for (var i = 1; i <= 11; i++) {
         expect(
-          find.descendant(
-            of: find.byType(KpisSection),
-            matching: find.text(categoria),
-          ),
+          find.text('KPI-${i.toString().padLeft(2, '0')}'),
           findsOneWidget,
         );
       }
+      expect(find.text('Ver detalle'), findsNWidgets(11));
+      expect(find.text('Ocultar detalle'), findsNothing);
+      // El detalle está oculto mientras las tarjetas están cerradas.
+      expect(
+        find.text('Costo por punto dentro de meta económica.'),
+        findsNothing,
+      );
 
-      // Todos los 11 KPI.
-      for (var i = 1; i <= 11; i++) {
-        final codigo = 'KPI-${i.toString().padLeft(2, '0')}';
-        expect(find.text(codigo), findsOneWidget);
-      }
+      final kpi01Card = find.byKey(const ValueKey<String>('KPI-01'));
+      final kpi02Card = find.byKey(const ValueKey<String>('KPI-02'));
+      final anchoCerrada = tester.getSize(kpi01Card).width;
 
-      // Detalles de KPI-01: valor, meta, tendencia, interpretación y cambio de vista.
-      expect(find.text(r'$4.250'), findsOneWidget);
-      expect(find.text(r'Meta: ≤ $5.000/punto'), findsWidgets);
-      expect(find.text('-4.5 % vs ant.'), findsWidgets);
+      // Pulsar «Ver detalle» en KPI-01 despliega su contenido y cambia el botón.
+      await tester.tap(
+        find.descendant(of: kpi01Card, matching: find.text('Ver detalle')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(of: kpi01Card, matching: find.text('Ocultar detalle')),
+        findsOneWidget,
+      );
       expect(
         find.text('Costo por punto dentro de meta económica.'),
         findsOneWidget,
       );
+      expect(find.text('-4.5 % vs ant.'), findsOneWidget);
       expect(
         find.text('(Combustible + Arriendo total de flota) ÷ Puntos vaciados.'),
         findsOneWidget,
       );
+      // En escritorio la tarjeta abierta ocupa todo el ancho (más que en grilla).
+      expect(tester.getSize(kpi01Card).width, greaterThan(anchoCerrada * 2));
 
-      // Cambio de vista en KPI-01: Tendencia → Comparación → Detalle.
-      await tester.tap(find.text('Comparación').first);
+      // Cambio de vista y desplegable «Métricas usadas» cerrado por defecto.
+      await tester.tap(find.text('Comparación'));
       await tester.pumpAndSettle();
       expect(find.text('KJTR-21'), findsOneWidget);
 
-      await tester.tap(find.text('Detalle').first);
+      await tester.tap(find.text('Detalle'));
       await tester.pumpAndSettle();
       expect(find.text('Costo/punto'), findsOneWidget);
 
-      // Desplegable «Métricas usadas» cerrado por defecto y expandible.
       expect(find.text('Precio del diésel'), findsNothing);
-      await tester.tap(find.text('Métricas usadas (1)').first);
+      await tester.tap(find.text('Métricas usadas (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Precio del diésel'), findsOneWidget);
       expect(find.text('Valor de referencia'), findsOneWidget);
 
-      // KPI-09 marcado como Proyección.
-      expect(find.text('Proyección'), findsOneWidget);
+      // Permite mantener varias tarjetas abiertas a la vez.
+      await tester.tap(
+        find.descendant(of: kpi02Card, matching: find.text('Ver detalle')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ocultar detalle'), findsNWidgets(2));
 
-      // KPI-11 sin datos suficientes explícito.
+      // Ocultar KPI-01 vuelve su botón a «Ver detalle» sin cerrar KPI-02.
+      await tester.tap(
+        find.descendant(of: kpi01Card, matching: find.text('Ocultar detalle')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Ocultar detalle'), findsOneWidget);
+      expect(
+        find.descendant(of: kpi01Card, matching: find.text('Ver detalle')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'pestañas por categoría, control Desplegar/Contraer todos y aviso de < 2 períodos',
+    (tester) async {
+      await pumpAdminSection(tester, 'KPI', _respuesta, size: _alto);
+
+      // Filtrar por pestaña Nivel de servicio (KPI-04 con 1 período y KPI-05).
+      await tester.tap(find.text('Nivel de servicio (2)'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(KpiBusinessCard), findsNWidgets(2));
+      expect(find.text('KPI-01'), findsNothing);
+      expect(find.text('KPI-04'), findsOneWidget);
+      expect(find.text('KPI-05'), findsOneWidget);
+
+      // Abrir KPI-04 muestra el aviso de al menos 2 períodos.
+      final kpi04 = find.byKey(const ValueKey<String>('KPI-04'));
+      await tester.tap(
+        find.descendant(of: kpi04, matching: find.text('Ver detalle')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Se necesitan al menos 2 períodos para ver la tendencia'),
+        findsOneWidget,
+      );
+      // Todavía queda KPI-05 cerrado → botón global sigue en «Desplegar todos».
+      expect(find.text('Desplegar todos'), findsOneWidget);
+
+      // Al abrir manualmente KPI-05 el botón cambia automáticamente a «Contraer todos».
+      final kpi05 = find.byKey(const ValueKey<String>('KPI-05'));
+      await tester.tap(
+        find.descendant(of: kpi05, matching: find.text('Ver detalle')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Contraer todos'), findsOneWidget);
+
+      // «Contraer todos» cierra todos los visibles y vuelve a «Desplegar todos».
+      await tester.tap(find.text('Contraer todos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Desplegar todos'), findsOneWidget);
+      expect(find.text('Ocultar detalle'), findsNothing);
+
+      // En pestaña Choferes, «Desplegar todos» muestra también estado sin datos de KPI-11.
+      await tester.tap(find.text('Choferes (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Desplegar todos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Contraer todos'), findsOneWidget);
       expect(
         find.text('Aún no hay datos suficientes para este período'),
         findsOneWidget,
       );
-      expect(find.text('Sin datos'), findsOneWidget);
+
+      // Volver a Todos (11) incluye KPI cerrados → vuelve a «Desplegar todos».
+      await tester.tap(find.text('Todos (11)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Desplegar todos'), findsOneWidget);
+      expect(find.byType(KpiBusinessCard), findsNWidgets(11));
     },
   );
 
@@ -541,36 +636,63 @@ void main() {
     expect(descargas.archivos.last.$1, 'reporte_kpi.csv');
   });
 
-  testWidgets('el panel agrupa las alertas por tema y prioridad', (
-    tester,
-  ) async {
-    final log = await pumpAdminSection(
-      tester,
-      'KPI',
-      (metodo, ruta) => _respuesta(metodo, ruta, conAlertas: true),
-      size: _alto,
-    );
+  testWidgets(
+    'alertas inicia desplegado con prioridad alta, muestra conteo y es plegable',
+    (tester) async {
+      final log = await pumpAdminSection(
+        tester,
+        'KPI',
+        (metodo, ruta) => _respuesta(metodo, ruta, conAlertas: true),
+        size: _alto,
+      );
 
-    expect(
-      log.lines.where((String l) => l.startsWith('GET /kpis/alertas?')),
-      hasLength(1),
-    );
-    expect(find.text('Alertas y recomendaciones'), findsOneWidget);
-    expect(find.text('1 · Prioridad alta'), findsOneWidget);
-    expect(find.text('1 · Prioridad media'), findsOneWidget);
-    expect(find.text('1 · Informativa'), findsOneWidget);
-    expect(find.text('Horas estimadas'), findsOneWidget);
-    expect(find.text('Paradas omitidas y desbordes'), findsOneWidget);
-    expect(find.text('Salud de sensores'), findsOneWidget);
-    expect(find.text('Tipo desconocido'), findsNothing);
-    expect(
-      find.textContaining(
-        'Restar 4 min a las horas estimadas.',
-        findRichText: true,
-      ),
-      findsOneWidget,
-    );
-  });
+      expect(
+        log.lines.where((String l) => l.startsWith('GET /kpis/alertas?')),
+        hasLength(1),
+      );
+      expect(find.text('Alertas y recomendaciones (3)'), findsOneWidget);
+      expect(find.text('1 · Prioridad alta'), findsOneWidget);
+      expect(find.text('1 · Prioridad media'), findsOneWidget);
+      expect(find.text('1 · Informativa'), findsOneWidget);
+      expect(find.text('Horas estimadas'), findsOneWidget);
+      expect(find.text('Paradas omitidas y desbordes'), findsOneWidget);
+      expect(find.text('Salud de sensores'), findsOneWidget);
+      expect(find.text('Tipo desconocido'), findsNothing);
+
+      // Plegar alertas oculta el listado pero mantiene el título con conteo.
+      await tester.tap(find.byTooltip('Ocultar alertas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Alertas y recomendaciones (3)'), findsOneWidget);
+      expect(find.text('Salud de sensores'), findsNothing);
+
+      // Desplegar nuevamente.
+      await tester.tap(find.byTooltip('Mostrar alertas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Salud de sensores'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'alertas inicia cerrado cuando no hay alertas de prioridad alta',
+    (tester) async {
+      await pumpAdminSection(
+        tester,
+        'KPI',
+        (metodo, ruta) =>
+            _respuesta(metodo, ruta, conAlertas: true, incluirAlta: false),
+        size: _alto,
+      );
+
+      expect(find.text('Alertas y recomendaciones (2)'), findsOneWidget);
+      // Inicia cerrado: el cuerpo no está visible hasta que el usuario lo abre.
+      expect(find.text('Salud de sensores'), findsNothing);
+
+      await tester.tap(find.byTooltip('Mostrar alertas'));
+      await tester.pumpAndSettle();
+      expect(find.text('Salud de sensores'), findsOneWidget);
+      expect(find.text('Horas estimadas'), findsOneWidget);
+    },
+  );
 
   testWidgets('marcar como revisada oculta la alerta y se puede restaurar', (
     tester,
@@ -594,6 +716,7 @@ void main() {
     await tester.tap(boton);
     await tester.pumpAndSettle();
 
+    expect(find.text('Alertas y recomendaciones (2)'), findsOneWidget);
     expect(find.text('Feria Pinto estuvo 26 h lleno'), findsNothing);
     expect(find.text('1 revisada(s)'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
@@ -608,7 +731,7 @@ void main() {
     await tester.tap(find.text('Restaurar'));
     await tester.pumpAndSettle();
     expect(find.text('1 revisada(s)'), findsNothing);
-    expect(find.text('Paradas omitidas y desbordes'), findsOneWidget);
+    expect(find.text('Alertas y recomendaciones (3)'), findsOneWidget);
     expect(prefs.getStringList('kpi_alertas_revisadas'), isEmpty);
   });
 }

@@ -630,6 +630,16 @@ void main() {
     expectNoClippedText(tester);
     expectComfortable(tester);
 
+    // Desplegar detalle de una tarjeta KPI y verificar sin recortes ni controles chicos.
+    final verDetalle = find.text('Ver detalle').first;
+    await tester.ensureVisible(verDetalle);
+    await tester.pumpAndSettle();
+    await tester.tap(verDetalle);
+    await tester.pumpAndSettle();
+    expect(find.text('Ocultar detalle'), findsOneWidget);
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+
     final botonParametros = find.text('Parámetros generales');
     await tester.ensureVisible(botonParametros);
     await tester.pumpAndSettle();
