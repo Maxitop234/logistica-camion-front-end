@@ -1,4 +1,4 @@
-package com.example.logistica_camion_front_end
+package cl.ecoruta.temuco
 
 import io.flutter.embedding.android.FlutterActivity
 

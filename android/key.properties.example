@@ -1,0 +1,6 @@
+# Copia a android/key.properties (ignorado por git) y completa. Nunca lo subas.
+# storeFile: ruta ABSOLUTA al keystore, guardado fuera del repositorio.
+storeFile=/ruta/absoluta/fuera/del/repo/ecoruta-release.jks
+storePassword=
+keyAlias=ecoruta
+keyPassword=
