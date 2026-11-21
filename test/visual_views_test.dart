@@ -636,7 +636,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(verDetalle);
     await tester.pumpAndSettle();
-    expect(find.text('Ocultar detalle'), findsOneWidget);
+    expect(find.text('Ocultar detalle'), findsNWidgets(2));
     expectNoClippedText(tester);
     expectComfortable(tester);
 

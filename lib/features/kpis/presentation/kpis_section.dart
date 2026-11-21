@@ -28,7 +28,7 @@ class KpisSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tablero = ref.watch(kpiDashboardProvider);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         const AlertasPanel(),
         const SizedBox(height: 16),
@@ -283,7 +283,7 @@ class _SeccionesKpiState extends State<_SeccionesKpi> {
         : <CategoriaKpi>[_categoriaActiva!];
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         // 1. Franja de estado general (conteo por semáforo).
         _ResumenSemaforo(kpis: d.kpis),

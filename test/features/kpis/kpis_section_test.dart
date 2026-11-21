@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:logistica_camion_front_end/core/export/guardar_archivo.dart';
+import 'package:logistica_camion_front_end/core/widgets/eco_card.dart';
+import 'package:logistica_camion_front_end/core/widgets/eco_charts.dart';
 import 'package:logistica_camion_front_end/features/kpis/presentation/kpi_card.dart';
 
 import '../../support/admin_harness.dart';
@@ -251,13 +253,48 @@ Map<String, Object?> _dashboardJson({
         id: 'KPI-08',
         categoria: 'operacion',
         titulo: 'Sensores funcionando bien',
-        valor: 92.0,
+        valor: 0.0,
         unidad: '%',
-        valorFormateado: '92,0 %',
+        valorFormateado: '0,0 %',
         meta: '≥ 95 % con reporte reciente',
         metaNumerica: 95,
         semaforo: 'cerca',
-        vistas: const <String>['tabla'],
+        vistas: const <String>['barras', 'tabla'],
+        comparacionBarras: <Map<String, Object?>>[
+          <String, Object?>{
+            'etiqueta': 'Centro',
+            'valor': 0,
+            'unidad': '%',
+            'detalle': '0 de 8',
+          },
+          <String, Object?>{
+            'etiqueta': 'Poniente',
+            'valor': 0,
+            'unidad': '%',
+            'detalle': '0 de 8',
+          },
+        ],
+        metricasUsadas: <Map<String, Object?>>[
+          <String, Object?>{
+            'nombre': 'Sensores confiables (< 8 h)',
+            'valor': '0 de 16',
+            'valor_numerico': 0,
+            'unidad': 'puntos',
+            'es_referencia': false,
+            'serie': <Map<String, Object?>>[
+              <String, Object?>{
+                'etiqueta': 'Centro',
+                'valor': 0,
+                'unidad': '%',
+              },
+              <String, Object?>{
+                'etiqueta': 'Poniente',
+                'valor': 0,
+                'unidad': '%',
+              },
+            ],
+          },
+        ],
       ),
       _kpiConDatos(
         id: 'KPI-09',
@@ -418,7 +455,8 @@ void main() {
       final kpi02Card = find.byKey(const ValueKey<String>('KPI-02'));
       final anchoCerrada = tester.getSize(kpi01Card).width;
 
-      // Pulsar «Ver detalle» en KPI-01 despliega su contenido y cambia el botón.
+      // Pulsar «Ver detalle» en KPI-01 despliega su contenido y muestra
+      // «Ocultar detalle» arriba (cabecera) y abajo (pie).
       await tester.tap(
         find.descendant(of: kpi01Card, matching: find.text('Ver detalle')),
       );
@@ -426,7 +464,21 @@ void main() {
 
       expect(
         find.descendant(of: kpi01Card, matching: find.text('Ocultar detalle')),
-        findsOneWidget,
+        findsNWidgets(2),
+      );
+      final botonArriba = find.byKey(
+        const ValueKey<String>('kpi-ocultar-arriba-KPI-01'),
+      );
+      final botonAbajo = find.byKey(
+        const ValueKey<String>('kpi-toggle-abajo-KPI-01'),
+      );
+      expect(botonArriba, findsOneWidget);
+      expect(botonAbajo, findsOneWidget);
+      expect(tester.getSize(botonArriba).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(botonAbajo).height, greaterThanOrEqualTo(48));
+      expect(
+        tester.getTopLeft(botonArriba).dy,
+        lessThan(tester.getTopLeft(botonAbajo).dy),
       );
       expect(
         find.text('Costo por punto dentro de meta económica.'),
@@ -455,21 +507,80 @@ void main() {
       expect(find.text('Precio del diésel'), findsOneWidget);
       expect(find.text('Valor de referencia'), findsOneWidget);
 
-      // Permite mantener varias tarjetas abiertas a la vez.
+      // Permite mantener varias tarjetas abiertas a la vez (2 botones por tarjeta).
       await tester.tap(
         find.descendant(of: kpi02Card, matching: find.text('Ver detalle')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Ocultar detalle'), findsNWidgets(2));
+      expect(find.text('Ocultar detalle'), findsNWidgets(4));
 
-      // Ocultar KPI-01 vuelve su botón a «Ver detalle» sin cerrar KPI-02.
-      await tester.tap(
-        find.descendant(of: kpi01Card, matching: find.text('Ocultar detalle')),
-      );
+      // Cerrar KPI-01 desde el botón superior «Ocultar detalle» sin cerrar KPI-02.
+      await tester.tap(botonArriba);
       await tester.pumpAndSettle();
-      expect(find.text('Ocultar detalle'), findsOneWidget);
+      expect(find.text('Ocultar detalle'), findsNWidgets(2));
       expect(
         find.descendant(of: kpi01Card, matching: find.text('Ver detalle')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'recuadros de resumen y pestañas alineados en ancho y sin barras repetidas en Métricas usadas',
+    (tester) async {
+      await pumpAdminSection(tester, 'KPI', _respuesta, size: _alto);
+
+      // Anchos alineados entre alertas, período, estado general y pestañas.
+      final tarjetaAlertas = find
+          .ancestor(
+            of: find.text('Alertas y recomendaciones (0)'),
+            matching: find.byType(EcoCard),
+          )
+          .first;
+      final tarjetaPeriodo = find
+          .ancestor(
+            of: find.text('Período y exportación'),
+            matching: find.byType(EcoCard),
+          )
+          .first;
+      final tarjetaResumen = find
+          .ancestor(
+            of: find.text('Estado general (11 indicadores)'),
+            matching: find.byType(EcoCard),
+          )
+          .first;
+      final tarjetaPestanas = find
+          .ancestor(
+            of: find.text('Desplegar todos'),
+            matching: find.byType(EcoCard),
+          )
+          .first;
+
+      final anchoBase = tester.getSize(tarjetaAlertas).width;
+      expect(tester.getSize(tarjetaPeriodo).width, anchoBase);
+      expect(tester.getSize(tarjetaResumen).width, anchoBase);
+      expect(tester.getSize(tarjetaPestanas).width, anchoBase);
+
+      // En KPI-08, «Métricas usadas → Sensores confiables (< 8 h)» muestra
+      // su valor total ("0 de 16") sin repetir las barras de Comparación.
+      final kpi08 = find.byKey(const ValueKey<String>('KPI-08'));
+      await tester.tap(
+        find.descendant(of: kpi08, matching: find.text('Ver detalle')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: kpi08, matching: find.byType(BarrasHorizontales)),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: kpi08, matching: find.text('Métricas usadas (1)')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Sensores confiables (< 8 h)'), findsOneWidget);
+      expect(find.text('0 de 16'), findsOneWidget);
+      expect(
+        find.descendant(of: kpi08, matching: find.byType(BarrasHorizontales)),
         findsOneWidget,
       );
     },

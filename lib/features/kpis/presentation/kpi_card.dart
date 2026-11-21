@@ -123,64 +123,115 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
     final vistas = k.vistasConContenido;
     final vistaActual = _vistaActiva;
 
+    Widget botonToggle({Key? key}) => expandido
+        ? FilledButton.tonal(
+            key: key,
+            onPressed: widget.onToggle,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Text('Ocultar detalle'),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: 0.5,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(Icons.expand_more_rounded),
+                ),
+              ],
+            ),
+          )
+        : OutlinedButton(
+            key: key,
+            onPressed: widget.onToggle,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Text('Ver detalle'),
+                const SizedBox(width: 6),
+                AnimatedRotation(
+                  turns: 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const Icon(Icons.expand_more_rounded),
+                ),
+              ],
+            ),
+          );
+
+    final badgesCabecera = Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: scheme.secondaryContainer,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            k.id,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: scheme.onSecondaryContainer,
+            ),
+          ),
+        ),
+        if (k.esProyeccion)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: eco.infoContenedor,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  Icons.auto_graph_rounded,
+                  size: 16,
+                  color: eco.onInfoContenedor,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Proyección',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: eco.onInfoContenedor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SemaforoKpiBadge(semaforo: k.semaforo),
+      ],
+    );
+
     final resumenCompacto = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        // Cabecera compacta: código, proyección (si aplica) y semáforo.
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: scheme.secondaryContainer,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                k.id,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: scheme.onSecondaryContainer,
+        // Cabecera compacta: código, proyección (si aplica), semáforo y botón
+        // «Ocultar detalle» arriba cuando la tarjeta está desplegada.
+        if (expandido)
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: <Widget>[
+                badgesCabecera,
+                botonToggle(
+                  key: ValueKey<String>('kpi-ocultar-arriba-${k.id}'),
                 ),
-              ),
+              ],
             ),
-            if (k.esProyeccion)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: eco.infoContenedor,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Icon(
-                      Icons.auto_graph_rounded,
-                      size: 16,
-                      color: eco.onInfoContenedor,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Proyección',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: eco.onInfoContenedor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            SemaforoKpiBadge(semaforo: k.semaforo),
-          ],
-        ),
+          )
+        else
+          badgesCabecera,
         const SizedBox(height: 10),
         Text(
           k.titulo,
@@ -227,37 +278,7 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
 
     final botonDetalle = Align(
       alignment: Alignment.centerLeft,
-      child: expandido
-          ? FilledButton.tonal(
-              onPressed: widget.onToggle,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Text('Ocultar detalle'),
-                  const SizedBox(width: 6),
-                  AnimatedRotation(
-                    turns: 0.5,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(Icons.expand_more_rounded),
-                  ),
-                ],
-              ),
-            )
-          : OutlinedButton(
-              onPressed: widget.onToggle,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  const Text('Ver detalle'),
-                  const SizedBox(width: 6),
-                  AnimatedRotation(
-                    turns: 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: const Icon(Icons.expand_more_rounded),
-                  ),
-                ],
-              ),
-            ),
+      child: botonToggle(key: ValueKey<String>('kpi-toggle-abajo-${k.id}')),
     );
 
     return EcoCard(
@@ -457,7 +478,11 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
                                     ),
                                 ],
                               ),
-                              if (m.serie.isNotEmpty) ...<Widget>[
+                              if (m.serie.isNotEmpty &&
+                                  !_repiteDesglosePrincipal(
+                                    m.serie,
+                                    k,
+                                  )) ...<Widget>[
                                 const SizedBox(height: 8),
                                 BarrasHorizontales(
                                   items: m.serie,
@@ -494,6 +519,28 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
       return '\$$numero';
     }
     return unidad.isEmpty ? numero : '$numero $unidad';
+  }
+
+  /// Devuelve true cuando [serie] repite exactamente el mismo desglose
+  /// (`etiqueta` y `valor`) ya mostrado en la vista principal del KPI.
+  bool _repiteDesglosePrincipal(List<ItemKpi> serie, IndicadorKpi k) {
+    if (serie.isEmpty) {
+      return false;
+    }
+    bool igualA(List<ItemKpi> referencia) {
+      if (serie.length != referencia.length) {
+        return false;
+      }
+      for (var i = 0; i < serie.length; i++) {
+        if (serie[i].etiqueta != referencia[i].etiqueta ||
+            (serie[i].valor - referencia[i].valor).abs() > 0.001) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    return igualA(k.comparacionBarras) || igualA(k.seriesLinea);
   }
 }
 
