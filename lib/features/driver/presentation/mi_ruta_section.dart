@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/config/app_config.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
@@ -245,11 +246,11 @@ class _ResumenRutaCard extends ConsumerWidget {
       ),
     );
     if (ok == true && context.mounted) {
-      await _ejecutar(
-        context,
-        ref.read(rutaActivaProvider.notifier).finalizar,
-        'Ruta finalizada. El camión vuelve a quedar disponible.',
-      );
+      await _ejecutar(context, () async {
+        // Vacía los pings GPS pendientes antes de cerrar la ruta en el backend.
+        await ref.read(locationBroadcasterProvider.notifier).vaciarCola();
+        await ref.read(rutaActivaProvider.notifier).finalizar();
+      }, 'Ruta finalizada. El camión vuelve a quedar disponible.');
     }
   }
 
@@ -452,9 +453,9 @@ class _MapaRutaCard extends ConsumerWidget {
                   p.id == siguiente?.id,
                   puntosPorId[p.puntoId],
                 ),
-              if (gps != null)
+              if (gps?.posicion case final GeoPunto pos?)
                 MapaMarcador(
-                  posicion: gps.posicion,
+                  posicion: pos,
                   descripcion: 'Camión ${ruta.camionPatente ?? ''}'.trim(),
                   fondo: scheme.primary,
                   texto: scheme.onPrimary,
@@ -531,34 +532,105 @@ MapaMarcador _marcadorPuntoSoloLectura(BuildContext context, PuntoReciclaje p) {
   );
 }
 
-/// Estado de la transmisión GPS (simulada en esta etapa).
+/// Estado de la transmisión GPS real del chofer hacia `POST /api/v1/gps/ping`.
 class _TransmisionGpsCard extends ConsumerWidget {
   const _TransmisionGpsCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
     final gps = ref.watch(locationBroadcasterProvider);
+
+    final (
+      String titulo,
+      String badgeTexto,
+      Color badgeFondo,
+      Color badgeTextoColor,
+      IconData icono,
+    ) = switch (gps?.estado) {
+      null => (
+        'GPS detenido',
+        'Detenido',
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+        Icons.gps_off_rounded,
+      ),
+      EstadoTransmisionGps.iniciando => (
+        'Iniciando transmisión GPS...',
+        'Iniciando',
+        eco.infoContenedor,
+        eco.onInfoContenedor,
+        Icons.gps_not_fixed_rounded,
+      ),
+      EstadoTransmisionGps.activo => (
+        'GPS activo (cada ${intervaloGps.inSeconds} s)',
+        'GPS activo',
+        eco.exitoContenedor,
+        eco.onExitoContenedor,
+        Icons.satellite_alt_rounded,
+      ),
+      EstadoTransmisionGps.permisoDenegado => (
+        'Permiso de ubicación requerido',
+        'Permiso requerido',
+        eco.pendienteContenedor,
+        eco.onPendienteContenedor,
+        Icons.location_disabled_rounded,
+      ),
+      EstadoTransmisionGps.servicioDesactivado => (
+        'GPS del dispositivo apagado',
+        'GPS apagado',
+        eco.pendienteContenedor,
+        eco.onPendienteContenedor,
+        Icons.location_off_rounded,
+      ),
+      EstadoTransmisionGps.sinSensor => (
+        'Sin sensor GPS disponible',
+        'Sin sensor',
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
+        Icons.gps_off_rounded,
+      ),
+      EstadoTransmisionGps.errorRed => (
+        'GPS activo · guardando en cola',
+        'En cola',
+        eco.pendienteContenedor,
+        eco.onPendienteContenedor,
+        Icons.cloud_off_rounded,
+      ),
+    };
+
     return EcoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              Icon(
-                gps == null
-                    ? Icons.gps_off_rounded
-                    : Icons.satellite_alt_rounded,
-                color: scheme.primary,
+              Icon(icono, color: scheme.primary),
+              Text(
+                titulo,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(width: 10),
-              Expanded(
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeFondo,
+                  borderRadius: BorderRadius.circular(12),
+                ),
                 child: Text(
-                  gps == null
-                      ? 'GPS en espera'
-                      : 'Transmisión GPS activa (cada ${intervaloGps.inSeconds} s)',
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  badgeTexto,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: badgeTextoColor,
+                  ),
                 ),
               ),
             ],
@@ -566,34 +638,102 @@ class _TransmisionGpsCard extends ConsumerWidget {
           if (gps == null) ...<Widget>[
             const SizedBox(height: 8),
             Text(
-              'La posición del camión se envía solo mientras la ruta está en curso.',
+              'La posición del camión se transmite solo mientras la ruta está '
+              'en curso y se detiene automáticamente al finalizar o cerrar sesión.',
               style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
             ),
-          ],
-          if (gps != null) ...<Widget>[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: <Widget>[
-                EcoInfoChip(
-                  icon: Icons.my_location_rounded,
-                  label: coordenada(
-                    gps.posicion.latitud,
-                    gps.posicion.longitud,
+          ] else ...<Widget>[
+            if (gps.ultimoError != null) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                gps.ultimoError!,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: gps.estado == EstadoTransmisionGps.sinSensor
+                      ? scheme.onSurfaceVariant
+                      : scheme.error,
+                ),
+              ),
+            ],
+            if (gps.posicion != null || gps.ultimoEnvio != null) ...<Widget>[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: <Widget>[
+                  if (gps.posicion case final GeoPunto pos?)
+                    EcoInfoChip(
+                      icon: Icons.my_location_rounded,
+                      label: coordenada(pos.latitud, pos.longitud),
+                    ),
+                  EcoInfoChip(
+                    icon: Icons.speed_rounded,
+                    label: '${gps.velocidadKmh.toStringAsFixed(0)} km/h',
                   ),
-                ),
-                EcoInfoChip(
-                  icon: Icons.speed_rounded,
-                  label: '${gps.velocidadKmh.toStringAsFixed(0)} km/h',
-                ),
-                EcoInfoChip(
-                  icon: Icons.schedule_send_rounded,
-                  label:
-                      'Último envío ${horaLarga(gps.ultimoEnvio)} · ${gps.envios} envíos',
-                ),
-              ],
-            ),
+                  if (gps.precisionM != null)
+                    EcoInfoChip(
+                      icon: Icons.gps_fixed_rounded,
+                      label: '±${gps.precisionM!.toStringAsFixed(0)} m',
+                    ),
+                  if (gps.ultimoEnvio != null)
+                    EcoInfoChip(
+                      icon: Icons.schedule_send_rounded,
+                      label:
+                          'Último envío ${horaLarga(gps.ultimoEnvio!)} · '
+                          '${gps.envios} envíos',
+                    ),
+                  if (gps.pendientesCola > 0)
+                    EcoInfoChip(
+                      icon: Icons.upload_rounded,
+                      label: '${gps.pendientesCola} en cola',
+                    ),
+                ],
+              ),
+            ],
+            if (gps.estado == EstadoTransmisionGps.permisoDenegado ||
+                gps.estado ==
+                    EstadoTransmisionGps.servicioDesactivado) ...<Widget>[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: <Widget>[
+                  OutlinedButton.icon(
+                    onPressed: () => ref
+                        .read(locationBroadcasterProvider.notifier)
+                        .reintentarPermiso(),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Reintentar GPS'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () => ref
+                        .read(locationBroadcasterProvider.notifier)
+                        .abrirAjustesGps(),
+                    icon: const Icon(Icons.settings_outlined),
+                    label: const Text('Abrir ajustes'),
+                  ),
+                ],
+              ),
+            ],
+            if (gps.pendientesCola > 0) ...<Widget>[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    ref.read(locationBroadcasterProvider.notifier).vaciarCola(),
+                icon: const Icon(Icons.sync_rounded),
+                label: const Text('Reintentar envío GPS'),
+              ),
+            ],
+            if (AppConfig.demoMode) ...<Widget>[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => ref
+                    .read(locationBroadcasterProvider.notifier)
+                    .emitirPasoSimuladoDemo(),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Simular avance GPS (Demo)'),
+              ),
+            ],
           ],
         ],
       ),

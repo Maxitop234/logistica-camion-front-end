@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../features/driver/data/gps_location_source.dart';
+
 /// Archivo PDF elegido desde el dispositivo del usuario.
 class PdfSeleccionado {
   const PdfSeleccionado({required this.nombre, required this.bytes});
@@ -18,11 +20,17 @@ class PdfSeleccionado {
 
 typedef SeleccionarPdf = Future<PdfSeleccionado?> Function();
 
-typedef PdfViewerBuilder =
-    Widget Function(BuildContext context, Uint8List bytes, String sourceName);
+typedef PdfViewerBuilder = Widget Function(
+  BuildContext context,
+  Uint8List bytes,
+  String sourceName,
+);
 
-typedef AbrirGpsExterno =
-    Future<bool> Function(double latitud, double longitud, String nombre);
+typedef AbrirGpsExterno = Future<bool> Function(
+  double latitud,
+  double longitud,
+  String nombre,
+);
 
 /// Instancia de [SharedPreferences]; se inyecta en `main()` con `overrideWithValue`.
 final sharedPreferencesProvider = Provider<SharedPreferences>(
@@ -76,11 +84,30 @@ final intervaloPollingRutaChoferProvider = Provider<Duration?>(
   (Ref ref) => const Duration(seconds: 15),
 );
 
+/// Intervalo de polling del mapa de flota del administrador (≤ 15 s según SLA).
+/// `null` lo desactiva (usado en tests para evitar timers pendientes).
+final intervaloPollingFlotaProvider = Provider<Duration?>(
+  (Ref ref) => const Duration(seconds: 12),
+);
+
+/// Intervalo de transmisión GPS del chofer mientras la ruta está `en_curso`.
+/// `null` desactiva el temporizador periódico (útil en tests).
+final intervaloGpsChoferProvider = Provider<Duration?>(
+  (Ref ref) => const Duration(seconds: 10),
+);
+
+/// Fuente de ubicación GPS del chofer (`geolocator` en producción; sobreescribible
+/// en tests sin canales nativos).
+final gpsLocationSourceProvider = Provider<GpsLocationSource>(
+  (Ref ref) => const GeolocatorLocationSource(),
+);
+
 /// Abre la navegación externa hacia una coordenada (Google Maps / Waze / web)
 /// sin costo de API.
 final abrirGpsExternoProvider = Provider<AbrirGpsExterno>(
   (Ref ref) => (double latitud, double longitud, String nombre) async {
-    final destino = '${latitud.toStringAsFixed(6)},${longitud.toStringAsFixed(6)}';
+    final destino =
+        '${latitud.toStringAsFixed(6)},${longitud.toStringAsFixed(6)}';
     final uri = Uri.parse(
       'https://www.google.com/maps/dir/?api=1&destination=$destino',
     );

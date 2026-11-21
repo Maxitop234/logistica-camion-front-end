@@ -12,8 +12,39 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/database/app_database.dart';
 import 'package:logistica_camion_front_end/core/providers.dart';
+import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 import 'package:logistica_camion_front_end/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Fuente de ubicación GPS determinista para pruebas sin canales nativos.
+class FakeGpsLocationSource implements GpsLocationSource {
+  FakeGpsLocationSource({
+    this.permiso = EstadoPermisoGps.permitido,
+    this.lecturaInicial,
+    Stream<LecturaGps>? stream,
+  }) : _stream = stream ?? const Stream<LecturaGps>.empty();
+
+  EstadoPermisoGps permiso;
+  LecturaGps? lecturaInicial;
+  final Stream<LecturaGps> _stream;
+  bool ajustesAbiertos = false;
+
+  @override
+  Future<EstadoPermisoGps> verificarYSolicitarPermiso() async => permiso;
+
+  @override
+  Future<bool> abrirAjustes() async {
+    ajustesAbiertos = true;
+    return true;
+  }
+
+  @override
+  Stream<LecturaGps> iniciarSeguimiento({required Duration intervalo}) =>
+      _stream;
+
+  @override
+  Future<LecturaGps?> obtenerActual() async => lecturaInicial;
+}
 
 /// PNG transparente de 1×1 para pruebas de mapa sin red.
 final Uint8List _teselaTransparente = base64Decode(
@@ -62,6 +93,9 @@ Future<void> pumpApp(
   Size size = const Size(1200, 900),
   AppDatabase? database,
   Duration? intervaloPollingRuta,
+  Duration? intervaloPollingFlota,
+  Duration? intervaloGpsChofer,
+  GpsLocationSource? gpsLocationSource,
   AbrirGpsExterno? abrirGpsExterno,
   List<Override> overrides = const <Override>[],
 }) async {
@@ -77,6 +111,11 @@ Future<void> pumpApp(
         mapTileProviderProvider.overrideWithValue(_MemoriaTileProvider()),
         intervaloPollingRutaChoferProvider.overrideWithValue(
           intervaloPollingRuta,
+        ),
+        intervaloPollingFlotaProvider.overrideWithValue(intervaloPollingFlota),
+        intervaloGpsChoferProvider.overrideWithValue(intervaloGpsChofer),
+        gpsLocationSourceProvider.overrideWithValue(
+          gpsLocationSource ?? FakeGpsLocationSource(),
         ),
         abrirGpsExternoProvider.overrideWithValue(
           abrirGpsExterno ?? (_, _, _) async => true,

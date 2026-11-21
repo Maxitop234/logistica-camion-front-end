@@ -5,6 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
+import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../puntos/application/puntos_notifiers.dart';
@@ -15,11 +16,12 @@ import '../../rutas/domain/ruta_activa.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../domain/flota_en_vivo.dart';
+import 'camion_flota_detalle_dialog.dart';
 
 const GeoPunto _centroTemuco = GeoPunto(-38.7359, -72.5904);
 
-/// Sección "Mapa" del administrador: camiones en vivo y puntos de reciclaje
-/// reales persistidos en la API (con soporte para sensores ESP32).
+/// Sección "Mapa" del administrador: flota GPS real (`GET /api/v1/gps/flota`)
+/// y puntos de reciclaje reales (`GET /api/v1/puntos`).
 class FlotaEnVivoSection extends ConsumerStatefulWidget {
   const FlotaEnVivoSection({super.key});
 
@@ -30,6 +32,7 @@ class FlotaEnVivoSection extends ConsumerStatefulWidget {
 class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
   bool _modoNuevoPunto = false;
   GeoPunto? _previewNuevoPunto;
+  TrazaRuta? _trazaActiva;
 
   Future<void> _abrirCrearEn(GeoPunto posicion) async {
     setState(() => _previewNuevoPunto = posicion);
@@ -52,6 +55,18 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     });
   }
 
+  Future<void> _abrirDetalleCamion(CamionEnMapa camion) async {
+    await showCamionFlotaDetalleDialog(
+      context,
+      camion: camion,
+      onVerTrazaEnMapa: (TrazaRuta traza) {
+        if (mounted) {
+          setState(() => _trazaActiva = traza);
+        }
+      },
+    );
+  }
+
   void _actualizarTodo() {
     ref.read(fleetMapPollingProvider.notifier).actualizar();
     ref.invalidate(puntosAdminProvider);
@@ -59,7 +74,11 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
 
   @override
   Widget build(BuildContext context) {
-    final flota = ref.watch(fleetMapPollingProvider);
+    final flotaAsync = ref.watch(fleetMapPollingProvider);
+    final flota = flotaAsync.value;
+    final camiones = flota?.camiones ?? const <CamionEnMapa>[];
+    final camionesEnRuta = flota?.camionesEnRuta ?? 0;
+
     final puntosAsync = ref.watch(puntosAdminProvider);
     final puntos = puntosAsync.value ?? const <PuntoReciclaje>[];
     final puntosActivos = puntos.where((PuntoReciclaje p) => p.activo).toList();
@@ -79,8 +98,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
           children: <Widget>[
             EcoInfoChip(
               icon: Icons.local_shipping_outlined,
-              label:
-                  'En ruta: ${flota.camionesEnRuta} / ${flota.camiones.length}',
+              label: 'En ruta: $camionesEnRuta / ${camiones.length}',
             ),
             EcoInfoChip(
               icon: Icons.delete_outline_rounded,
@@ -88,12 +106,13 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                   'Listos para recolectar: $puntosListos / '
                   '${puntosActivos.length}',
             ),
-            EcoInfoChip(
-              icon: Icons.timer_outlined,
-              label:
-                  'Actualizado ${horaLarga(flota.actualizadoEn)} · cada '
-                  '${intervaloPollingFlota.inSeconds} s',
-            ),
+            if (flota != null)
+              EcoInfoChip(
+                icon: Icons.timer_outlined,
+                label:
+                    'Actualizado ${horaLarga(flota.actualizadoEn)} · cada '
+                    '${intervaloPollingFlota.inSeconds} s',
+              ),
             OutlinedButton.icon(
               onPressed: _actualizarTodo,
               icon: const Icon(Icons.refresh_rounded),
@@ -154,8 +173,52 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (puntosAsync.isLoading && puntos.isEmpty) ...<Widget>[
+              if (_trazaActiva case final TrazaRuta traza?) ...<Widget>[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: eco.infoContenedor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: <Widget>[
+                      Icon(Icons.timeline_rounded, color: eco.onInfoContenedor),
+                      Text(
+                        'Traza real de ${traza.patente} (${traza.choferNombre}) · '
+                        '${traza.distanciaRealKm.toStringAsFixed(1)} km reales '
+                        '(${traza.puntosReales.length} pings)',
+                        style: TextStyle(
+                          color: eco.onInfoContenedor,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(() => _trazaActiva = null),
+                        icon: const Icon(Icons.close_rounded),
+                        label: const Text('Ocultar traza'),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if ((flotaAsync.isLoading && flota == null) ||
+                  (puntosAsync.isLoading && puntos.isEmpty)) ...<Widget>[
                 const LinearProgressIndicator(),
+                const SizedBox(height: 12),
+              ],
+              if (flotaAsync.hasError && flota == null) ...<Widget>[
+                ErrorRetry(
+                  message: flotaAsync.error is ApiException
+                      ? (flotaAsync.error! as ApiException).message
+                      : 'No se pudo cargar la posición en vivo de la flota.',
+                  onRetry: _actualizarTodo,
+                ),
                 const SizedBox(height: 12),
               ],
               if (puntosAsync.hasError && puntos.isEmpty) ...<Widget>[
@@ -169,8 +232,10 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               ],
               EcoMap(
                 semanticLabel:
-                    'Mapa de Temuco con ${flota.camiones.length} camiones y '
+                    'Mapa de Temuco con ${camiones.length} camiones y '
                     '${puntos.length} puntos de reciclaje',
+                trazado: _trazaActiva?.puntosPlanificados ?? const <GeoPunto>[],
+                trazadoReal: _trazaActiva?.puntosReales ?? const <GeoPunto>[],
                 onMapTap: _modoNuevoPunto ? _abrirCrearEn : null,
                 marcadores: <MapaMarcador>[
                   for (final PuntoReciclaje p in puntos)
@@ -185,40 +250,52 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                       icono: Icons.add_location_alt_rounded,
                       destacado: true,
                     ),
-                  for (final CamionEnMapa c in flota.camiones)
-                    MapaMarcador(
-                      posicion: c.posicion,
-                      descripcion:
-                          'Camión ${c.patente} · ${c.chofer} · '
-                          '${c.velocidadKmh.toStringAsFixed(0)} km/h',
-                      fondo: c.enRuta ? scheme.primary : scheme.outline,
-                      texto: c.enRuta ? scheme.onPrimary : scheme.surface,
-                      borde: scheme.surface,
-                      icono: Icons.local_shipping_rounded,
-                      destacado: true,
-                    ),
+                  for (final CamionEnMapa c in camiones)
+                    if (c.posicion case final GeoPunto pos?)
+                      MapaMarcador(
+                        posicion: pos,
+                        descripcion:
+                            'Camión ${c.patente} · ${c.chofer} · '
+                            '${c.velocidadKmh.toStringAsFixed(0)} km/h · '
+                            '${c.estadoSenal.etiqueta}',
+                        fondo: c.enRuta ? scheme.primary : scheme.outline,
+                        texto: c.enRuta ? scheme.onPrimary : scheme.surface,
+                        borde: scheme.surface,
+                        icono: Icons.local_shipping_rounded,
+                        destacado: true,
+                        onTap: () => _abrirDetalleCamion(c),
+                      ),
                 ],
               ),
               const SizedBox(height: 12),
               LeyendaLlenado(
                 extras: <Widget>[
-                  _LeyendaCamion(
-                    color: scheme.primary,
+                  _LeyendaChip(
+                    fondo: scheme.primary,
+                    textoColor: scheme.onPrimary,
+                    icono: Icons.local_shipping_rounded,
                     texto: 'Camión en ruta',
                   ),
+                  if (_trazaActiva != null)
+                    _LeyendaChip(
+                      fondo: eco.infoContenedor,
+                      textoColor: eco.onInfoContenedor,
+                      icono: Icons.timeline_rounded,
+                      texto: 'Traza real GPS',
+                    ),
                 ],
               ),
             ],
           ),
         ),
         const SizedBox(height: 16),
-        _SelectorLista(
-          camiones: flota.camiones.length,
-          contenedores: puntos.length,
-        ),
+        _SelectorLista(camiones: camiones.length, contenedores: puntos.length),
         const SizedBox(height: 12),
         switch (ref.watch(listaMapaProvider)) {
-          ListaMapa.camiones => _ListaCamiones(camiones: flota.camiones),
+          ListaMapa.camiones => _ListaCamiones(
+            camiones: camiones,
+            onTapCamion: _abrirDetalleCamion,
+          ),
           ListaMapa.contenedores => _ListaPuntos(
             puntos: puntos,
             onTapPunto: (PuntoReciclaje p) =>
@@ -259,30 +336,36 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
   }
 }
 
-class _LeyendaCamion extends StatelessWidget {
-  const _LeyendaCamion({required this.color, required this.texto});
+class _LeyendaChip extends StatelessWidget {
+  const _LeyendaChip({
+    required this.fondo,
+    required this.textoColor,
+    required this.icono,
+    required this.texto,
+  });
 
-  final Color color;
+  final Color fondo;
+  final Color textoColor;
+  final IconData icono;
   final String texto;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color,
+        color: fondo,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(Icons.local_shipping_rounded, size: 18, color: scheme.onPrimary),
+          Icon(icono, size: 18, color: textoColor),
           const SizedBox(width: 6),
           Text(
             texto,
             style: TextStyle(
-              color: scheme.onPrimary,
+              color: textoColor,
               fontWeight: FontWeight.w800,
               fontSize: 14,
             ),
@@ -356,66 +439,111 @@ class _GrillaTarjetas extends StatelessWidget {
 }
 
 class _ListaCamiones extends StatelessWidget {
-  const _ListaCamiones({required this.camiones});
+  const _ListaCamiones({required this.camiones, required this.onTapCamion});
 
   final List<CamionEnMapa> camiones;
+  final ValueChanged<CamionEnMapa> onTapCamion;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (camiones.isEmpty) {
+      return const EcoCard(
+        padding: EdgeInsets.all(20),
+        child: Text(
+          'No hay camiones activos transmitiendo ubicación por el momento.',
+          style: TextStyle(fontSize: 15),
+        ),
+      );
+    }
+
     return _GrillaTarjetas(
       children: <Widget>[
         for (final CamionEnMapa c in camiones)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: EcoCard(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Row(
+            child: Card(
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onTapCamion(c),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Icon(
-                        Icons.local_shipping_rounded,
-                        color: c.enRuta ? scheme.primary : scheme.outline,
+                      Row(
+                        children: <Widget>[
+                          EcoChoferAvatar(
+                            config: c.choferAvatar,
+                            size: 44,
+                            semanticLabel: 'Avatar de ${c.chofer}',
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  '${c.patente} · ${c.chofer}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  c.enRuta
+                                      ? '${c.velocidadKmh.toStringAsFixed(0)} km/h · '
+                                            '${c.distanciaRealKm.toStringAsFixed(1)} km reales · '
+                                            '${c.descripcionAntiguedad}'
+                                      : 'En planta · ${c.descripcionAntiguedad}',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          '${c.patente} · ${c.chofer}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          EstadoSenalBadge(estado: c.estadoSenal),
+                          if (c.enRuta && c.paradasTotales > 0)
+                            Text(
+                              'Paradas ${c.paradasAtendidas} de ${c.paradasTotales}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (c.enRuta && c.paradasTotales > 0) ...<Widget>[
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: c.paradasAtendidas / c.paradasTotales,
+                            minHeight: 8,
+                            backgroundColor: scheme.surfaceContainerHighest,
+                            semanticsLabel: 'Avance de la ruta de ${c.patente}',
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    c.enRuta
-                        ? '${c.velocidadKmh.toStringAsFixed(0)} km/h · '
-                              'paradas ${c.paradasAtendidas} de ${c.paradasTotales} · '
-                              'GPS ${horaLarga(c.ultimaActualizacion)}'
-                        : 'En planta · último GPS ${horaCorta(c.ultimaActualizacion)}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (c.enRuta && c.paradasTotales > 0) ...<Widget>[
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: c.paradasAtendidas / c.paradasTotales,
-                        minHeight: 8,
-                        backgroundColor: scheme.surfaceContainerHighest,
-                        semanticsLabel: 'Avance de la ruta de ${c.patente}',
-                      ),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),

@@ -10,6 +10,93 @@ import 'support/visual_harness.dart';
 /// (1280x720), en claro y oscuro, y falla si hay desborde o texto cortado.
 
 http.Response _datos(String metodo, String ruta) {
+  if (ruta == '/gps/flota') {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 1,
+          'patente': 'KJTR-21',
+          'marca': 'Hino',
+          'modelo': '500 Serie Larga',
+          'estado_operativo': 'en_ruta',
+          'en_ruta': true,
+          'chofer': <String, Object?>{
+            'id': 7,
+            'nombre': 'Pedro Soto Muñoz de la Fuente',
+            'avatar': <String, Object?>{
+              'peinado': 'corto',
+              'color_pelo': 'castano',
+              'tono_piel': 'medio_claro',
+              'lentes': true,
+            },
+          },
+          'posicion': <String, Object?>{
+            'latitud': -38.738,
+            'longitud': -72.592,
+          },
+          'velocidad_kmh': 28.0,
+          'ultima_actualizacion_gps': '2026-11-21T10:00:00Z',
+          'antiguedad_segundos': 8,
+          'estado_senal': 'en_linea',
+          'ruta_activa': <String, Object?>{
+            'id': 10,
+            'estado': 'en_curso',
+            'paradas_atendidas': 2,
+            'paradas_totales': 5,
+            'distancia_estimada_km': 6.4,
+            'distancia_real_km': 2.3,
+          },
+        },
+        <String, Object?>{
+          'id': 2,
+          'patente': 'BB2222',
+          'marca': 'Isuzu',
+          'modelo': 'NPR Compactador',
+          'estado_operativo': 'disponible',
+          'en_ruta': false,
+          'chofer': null,
+          'posicion': null,
+          'velocidad_kmh': 0.0,
+          'ultima_actualizacion_gps': null,
+          'antiguedad_segundos': null,
+          'estado_senal': 'sin_senal',
+          'ruta_activa': null,
+        },
+      ],
+    });
+  }
+  if (ruta == '/rutas/10/traza') {
+    return jsonResponse(<String, Object?>{
+      'data': <String, Object?>{
+        'ruta_id': 10,
+        'estado': 'en_curso',
+        'camion': <String, Object?>{'id': 1, 'patente': 'KJTR-21'},
+        'chofer': <String, Object?>{
+          'id': 7,
+          'nombre': 'Pedro Soto Muñoz de la Fuente',
+        },
+        'distancia_estimada_km': 6.4,
+        'distancia_real_km': 2.3,
+        'encoded_polyline': null,
+        'puntos': <Object?>[
+          <String, Object?>{
+            'latitud': -38.7655,
+            'longitud': -72.5865,
+            'velocidad_kmh': 22.0,
+            'precision_m': 8.0,
+            'capturado_en': '2026-11-21T09:50:00Z',
+          },
+          <String, Object?>{
+            'latitud': -38.738,
+            'longitud': -72.592,
+            'velocidad_kmh': 28.0,
+            'precision_m': 9.0,
+            'capturado_en': '2026-11-21T10:00:00Z',
+          },
+        ],
+      },
+    });
+  }
   // Rutas y KPI aún no existen en el backend: se ven con datos de ejemplo.
   if (ruta.startsWith('/rutas') || ruta.startsWith('/kpis')) {
     return jsonResponse(<String, Object?>{'message': 'Not found'}, 404);
@@ -659,6 +746,25 @@ void main() {
     );
     await tester.ensureVisible(find.text('Proponer nuevo punto'));
     await tester.tap(find.text('Proponer nuevo punto'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+  });
+
+  testVisual('flota GPS real: detalle de camión y traza en mapa', (
+    tester,
+    c,
+  ) async {
+    await pumpVisual(tester, c, role: 'administrador', handler: _datos);
+    await tester.ensureVisible(
+      find.text('KJTR-21 · Pedro Soto Muñoz de la Fuente'),
+    );
+    await tester.tap(find.text('KJTR-21 · Pedro Soto Muñoz de la Fuente'));
+    await tester.pumpAndSettle();
+    expectNoClippedText(tester);
+    expectComfortable(tester);
+
+    await tester.tap(find.text('Ver traza real'));
     await tester.pumpAndSettle();
     expectNoClippedText(tester);
     expectComfortable(tester);

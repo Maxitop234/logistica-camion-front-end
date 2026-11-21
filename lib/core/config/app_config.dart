@@ -11,4 +11,12 @@ class AppConfig {
 
   /// Prefijo versionado de la API.
   static const String apiPrefix = '/api/v1';
+
+  /// Modo demostración (por defecto `false` para el ambiente de la empresa).
+  /// Solo habilita controles de simulación GPS en escritorio cuando se compila
+  /// explícitamente con `--dart-define=APP_DEMO_MODE=true`.
+  static const bool demoMode = bool.fromEnvironment(
+    'APP_DEMO_MODE',
+    defaultValue: false,
+  );
 }

@@ -87,7 +87,7 @@ void main() {
     expect(find.textContaining('Camión asignado: KJTR-21'), findsOneWidget);
     // Sin iniciar no se puede registrar ni hay transmisión GPS.
     expect(find.widgetWithText(FilledButton, 'Recolectado'), findsNothing);
-    expect(find.text('GPS en espera'), findsOneWidget);
+    expect(find.text('GPS detenido'), findsOneWidget);
   });
 
   testWidgets('sin ruta asignada muestra el estado vacío', (tester) async {
@@ -102,7 +102,10 @@ void main() {
         'auth_email': 'chofer@ecoruta.test',
       },
     );
-    expect(find.text('No tienes rutas asignadas por el momento'), findsOneWidget);
+    expect(
+      find.text('No tienes rutas asignadas por el momento'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('iniciar la ruta activa el registro y la transmisión GPS', (
@@ -116,7 +119,7 @@ void main() {
 
     expect(backend.log.lines, contains('POST /rutas/7/iniciar'));
     expect(find.text('Finalizar ruta'), findsOneWidget);
-    expect(find.textContaining('Transmisión GPS activa'), findsOneWidget);
+    expect(find.textContaining('GPS activo'), findsWidgets);
     expect(find.widgetWithText(FilledButton, 'Recolectado'), findsOneWidget);
   });
 

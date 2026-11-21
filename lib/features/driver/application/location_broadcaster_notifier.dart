@@ -1,26 +1,79 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
+import '../../../core/api/api_client.dart';
+import '../../../core/config/app_config.dart';
+import '../../../core/providers.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../data/gps_location_source.dart';
+import '../data/gps_repository.dart';
 import 'ruta_activa_notifier.dart';
 
-/// Intervalo de envío de la posición (12–15 s según el SLA).
-const Duration intervaloGps = Duration(seconds: 13);
+/// Intervalo objetivo de envío de la posición GPS del chofer (10 s).
+const Duration intervaloGps = Duration(seconds: 10);
 
-/// Último "envío" de posición del camión.
+const int _maxColaPings = 200;
+
+/// Estado operativo de la transmisión GPS del chofer.
+enum EstadoTransmisionGps {
+  iniciando,
+  activo,
+  permisoDenegado,
+  servicioDesactivado,
+  sinSensor,
+  errorRed,
+}
+
+/// Estado observable de la transmisión GPS mientras la ruta está `en_curso`.
 class TransmisionGps {
   const TransmisionGps({
-    required this.posicion,
-    required this.velocidadKmh,
-    required this.envios,
-    required this.ultimoEnvio,
+    required this.estado,
+    this.posicion,
+    this.velocidadKmh = 0,
+    this.precisionM,
+    this.envios = 0,
+    this.pendientesCola = 0,
+    this.ultimoEnvio,
+    this.ultimoError,
+    this.permisoPermanente = false,
   });
 
-  final GeoPunto posicion;
+  final EstadoTransmisionGps estado;
+  final GeoPunto? posicion;
   final double velocidadKmh;
+  final double? precisionM;
   final int envios;
-  final DateTime ultimoEnvio;
+  final int pendientesCola;
+  final DateTime? ultimoEnvio;
+  final String? ultimoError;
+  final bool permisoPermanente;
+
+  bool get activo => estado == EstadoTransmisionGps.activo;
+
+  TransmisionGps copyWith({
+    EstadoTransmisionGps? estado,
+    GeoPunto? posicion,
+    double? velocidadKmh,
+    double? precisionM,
+    int? envios,
+    int? pendientesCola,
+    DateTime? ultimoEnvio,
+    String? ultimoError,
+    bool limpiarError = false,
+    bool? permisoPermanente,
+  }) => TransmisionGps(
+    estado: estado ?? this.estado,
+    posicion: posicion ?? this.posicion,
+    velocidadKmh: velocidadKmh ?? this.velocidadKmh,
+    precisionM: precisionM ?? this.precisionM,
+    envios: envios ?? this.envios,
+    pendientesCola: pendientesCola ?? this.pendientesCola,
+    ultimoEnvio: ultimoEnvio ?? this.ultimoEnvio,
+    ultimoError: limpiarError ? null : (ultimoError ?? this.ultimoError),
+    permisoPermanente: permisoPermanente ?? this.permisoPermanente,
+  );
 }
 
 final locationBroadcasterProvider =
@@ -28,42 +81,307 @@ final locationBroadcasterProvider =
       LocationBroadcasterNotifier.new,
     );
 
-/// Transmisión GPS del chofer **simulada** (solo representación visual).
+/// Transmisión GPS real del chofer hacia `POST /api/v1/gps/ping`.
 ///
-/// Mientras la ruta está `en_curso` genera cada [intervaloGps] una posición
-/// interpolada entre la última parada atendida y la siguiente. No usa
-/// `geolocator` ni llama a `POST /api/v1/gps/ping`: eso se conectará cuando la
-/// app se pruebe con el GPS del teléfono. Es `null` si no hay ruta en curso.
+/// Solo opera mientras la ruta activa está `en_curso`, respetando el corte
+/// automático fuera de ruta (Ley 21.719). Ante microcortes de señal conserva
+/// los pings con `ping_uuid` en cola y los reintenta automáticamente y antes
+/// de finalizar la ruta.
 class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
+  static const Uuid _uuid = Uuid();
+
+  StreamSubscription<LecturaGps>? _sub;
   Timer? _timer;
-  var _avance = 0.0;
+  final List<GpsPingPayload> _cola = <GpsPingPayload>[];
+  bool _enviando = false;
+  DateTime? _ultimaCapturaEncolada;
+  int? _rutaActivaId;
+  int _pasoDemo = 0;
 
   @override
   TransmisionGps? build() {
-    final enCurso = ref.watch(
+    final datosRuta = ref.watch(
       rutaActivaProvider.select(
-        (AsyncValue<JornadaChofer> j) =>
-            j.value?.ruta?.estado == EstadoRuta.enCurso,
+        (AsyncValue<JornadaChofer> j) => (
+          id: j.value?.ruta?.id,
+          enCurso: j.value?.ruta?.estado == EstadoRuta.enCurso,
+        ),
       ),
     );
-    if (!enCurso) {
+
+    _detenerRecursos();
+    ref.onDispose(_detenerRecursos);
+
+    if (!datosRuta.enCurso || datosRuta.id == null) {
+      _rutaActivaId = null;
+      _pasoDemo = 0;
       return null;
     }
-    _avance = 0;
-    _timer = Timer.periodic(intervaloGps, (_) => _emitir());
-    ref.onDispose(() => _timer?.cancel());
-    return _calcular(envios: 1);
+
+    _rutaActivaId = datosRuta.id;
+    final rutaId = datosRuta.id!;
+    unawaited(Future<void>.microtask(() => _iniciarTransmision(rutaId)));
+
+    return const TransmisionGps(estado: EstadoTransmisionGps.iniciando);
   }
 
-  void _emitir() {
-    _avance = (_avance + 0.2).clamp(0, 0.9);
-    state = _calcular(envios: (state?.envios ?? 0) + 1);
+  void _detenerRecursos() {
+    unawaited(_sub?.cancel());
+    _sub = null;
+    _timer?.cancel();
+    _timer = null;
+    _ultimaCapturaEncolada = null;
   }
 
-  TransmisionGps? _calcular({required int envios}) {
+  Future<void> _iniciarTransmision(int rutaId) async {
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+
+    final source = ref.read(gpsLocationSourceProvider);
+    final permiso = await source.verificarYSolicitarPermiso();
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+
+    switch (permiso) {
+      case EstadoPermisoGps.denegado:
+        state =
+            (state ??
+                    const TransmisionGps(
+                      estado: EstadoTransmisionGps.permisoDenegado,
+                    ))
+                .copyWith(
+                  estado: EstadoTransmisionGps.permisoDenegado,
+                  permisoPermanente: false,
+                  ultimoError: 'Permiso de ubicación denegado. Actívalo para transmitir GPS en ruta.',
+                );
+        return;
+      case EstadoPermisoGps.denegadoPermanente:
+        state =
+            (state ??
+                    const TransmisionGps(
+                      estado: EstadoTransmisionGps.permisoDenegado,
+                    ))
+                .copyWith(
+                  estado: EstadoTransmisionGps.permisoDenegado,
+                  permisoPermanente: true,
+                  ultimoError: 'Permiso de ubicación bloqueado. Habilítalo en los ajustes del dispositivo.',
+                );
+        return;
+      case EstadoPermisoGps.servicioDesactivado:
+        state =
+            (state ??
+                    const TransmisionGps(
+                      estado: EstadoTransmisionGps.servicioDesactivado,
+                    ))
+                .copyWith(
+                  estado: EstadoTransmisionGps.servicioDesactivado,
+                  ultimoError: 'El GPS del dispositivo está desactivado.',
+                );
+        return;
+      case EstadoPermisoGps.noDisponible:
+        state =
+            (state ??
+                    const TransmisionGps(
+                      estado: EstadoTransmisionGps.sinSensor,
+                    ))
+                .copyWith(
+                  estado: EstadoTransmisionGps.sinSensor,
+                  ultimoError:
+                      'Este dispositivo no expone un sensor GPS activo.',
+                );
+        return;
+      case EstadoPermisoGps.permitido:
+        break;
+    }
+
+    final intervalo = ref.read(intervaloGpsChoferProvider);
+    final cadencia = intervalo ?? intervaloGps;
+
+    state = (state ?? const TransmisionGps(estado: EstadoTransmisionGps.activo))
+        .copyWith(estado: EstadoTransmisionGps.activo, limpiarError: true);
+
+    _sub = source
+        .iniciarSeguimiento(intervalo: cadencia)
+        .listen(
+          (LecturaGps lectura) =>
+              _alRecibirLecturaStream(lectura, rutaId, cadencia),
+          onError: (_) {
+            if (!ref.mounted || _rutaActivaId != rutaId) {
+              return;
+            }
+            state = state?.copyWith(
+              estado: EstadoTransmisionGps.errorRed,
+              ultimoError: 'No se pudo leer la ubicación del dispositivo.',
+            );
+          },
+        );
+
+    final inicial = await source.obtenerActual();
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    if (inicial != null && _ultimaCapturaEncolada == null) {
+      await _encolarYEnviar(inicial, rutaId: rutaId);
+    }
+
+    if (intervalo != null) {
+      _timer = Timer.periodic(
+        intervalo,
+        (_) => unawaited(_tick(rutaId, intervalo)),
+      );
+    }
+  }
+
+  Future<void> _tick(int rutaId, Duration intervalo) async {
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    final ahora = DateTime.now();
+    final faltaLecturaReciente =
+        _ultimaCapturaEncolada == null ||
+        ahora.difference(_ultimaCapturaEncolada!) >= intervalo;
+    if (faltaLecturaReciente) {
+      final lectura = await ref.read(gpsLocationSourceProvider).obtenerActual();
+      if (!ref.mounted || _rutaActivaId != rutaId) {
+        return;
+      }
+      if (lectura != null) {
+        await _encolarYEnviar(lectura, rutaId: rutaId);
+        return;
+      }
+    }
+    if (_cola.isNotEmpty) {
+      await _vaciarColaInterna();
+    }
+  }
+
+  void _alRecibirLecturaStream(
+    LecturaGps lectura,
+    int rutaId,
+    Duration cadencia,
+  ) {
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    final ahora = DateTime.now();
+    if (_ultimaCapturaEncolada != null &&
+        ahora.difference(_ultimaCapturaEncolada!) < cadencia) {
+      // Actualizamos posición visual local sin saturar la API antes del intervalo.
+      state = state?.copyWith(
+        posicion: GeoPunto(lectura.latitud, lectura.longitud),
+        velocidadKmh: lectura.velocidadKmh,
+        precisionM: lectura.precisionM,
+      );
+      return;
+    }
+    unawaited(_encolarYEnviar(lectura, rutaId: rutaId));
+  }
+
+  Future<void> _encolarYEnviar(
+    LecturaGps lectura, {
+    required int rutaId,
+  }) async {
+    _ultimaCapturaEncolada = DateTime.now();
+
+    if (_cola.length >= _maxColaPings) {
+      _cola.removeAt(0);
+    }
+    _cola.add(
+      GpsPingPayload(
+        pingUuid: _uuid.v4(),
+        rutaId: rutaId,
+        latitud: lectura.latitud,
+        longitud: lectura.longitud,
+        velocidadKmh: lectura.velocidadKmh,
+        precisionM: lectura.precisionM,
+        capturadoEn: lectura.capturadoEn,
+        simulado: lectura.simulado,
+      ),
+    );
+
+    state = state?.copyWith(
+      posicion: GeoPunto(lectura.latitud, lectura.longitud),
+      velocidadKmh: lectura.velocidadKmh,
+      precisionM: lectura.precisionM,
+      pendientesCola: _cola.length,
+    );
+
+    await _vaciarColaInterna();
+  }
+
+  Future<void> _vaciarColaInterna() async {
+    if (_enviando || _cola.isEmpty) {
+      return;
+    }
+    _enviando = true;
+    final lote = List<GpsPingPayload>.from(_cola);
+    final uuids = <String>{for (final GpsPingPayload p in lote) p.pingUuid};
+    try {
+      await ref.read(gpsRepositoryProvider).enviarPings(lote);
+      _cola.removeWhere((GpsPingPayload p) => uuids.contains(p.pingUuid));
+      if (!ref.mounted) {
+        return;
+      }
+      state = state?.copyWith(
+        estado: EstadoTransmisionGps.activo,
+        envios: (state?.envios ?? 0) + lote.length,
+        pendientesCola: _cola.length,
+        ultimoEnvio: DateTime.now(),
+        limpiarError: true,
+      );
+    } on ApiException catch (e) {
+      // Rechazos definitivos (403 modo demo, 409 fuera de horario, 422) se descartan.
+      if (e.statusCode == 403 || e.statusCode == 409 || e.statusCode == 422) {
+        _cola.removeWhere((GpsPingPayload p) => uuids.contains(p.pingUuid));
+      }
+      if (!ref.mounted) {
+        return;
+      }
+      state = state?.copyWith(
+        estado: EstadoTransmisionGps.errorRed,
+        pendientesCola: _cola.length,
+        ultimoError: e.message,
+      );
+    } finally {
+      _enviando = false;
+    }
+  }
+
+  /// Reintenta el envío de todos los pings pendientes en cola (usado antes de
+  /// finalizar la ruta para no perder tramos tras microcortes de señal).
+  Future<void> vaciarCola() => _vaciarColaInterna();
+
+  /// Vuelve a verificar permisos y activar el GPS si el chofer los otorgó.
+  Future<void> reintentarPermiso() async {
+    final rutaId = _rutaActivaId;
+    if (rutaId == null) {
+      return;
+    }
+    _detenerRecursos();
+    state = state?.copyWith(
+      estado: EstadoTransmisionGps.iniciando,
+      limpiarError: true,
+    );
+    await _iniciarTransmision(rutaId);
+  }
+
+  /// Abre los ajustes de ubicación/app del sistema operativo.
+  Future<void> abrirAjustesGps() =>
+      ref.read(gpsLocationSourceProvider).abrirAjustes();
+
+  /// Exclusivo del ambiente de demostración (`--dart-define=APP_DEMO_MODE=true`).
+  /// En el ambiente de la empresa (`AppConfig.demoMode == false`) no ejecuta nada.
+  Future<void> emitirPasoSimuladoDemo() async {
+    if (!AppConfig.demoMode) {
+      return;
+    }
     final ruta = ref.read(rutaActivaProvider).value?.ruta;
-    if (ruta == null || ruta.paradas.isEmpty) {
-      return null;
+    if (ruta == null ||
+        ruta.estado != EstadoRuta.enCurso ||
+        ruta.paradas.isEmpty) {
+      return;
     }
     final siguiente = ruta.siguienteParada;
     final atendidas = ruta.paradas.where((Parada p) => p.recolectada);
@@ -71,20 +389,16 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
         ? ruta.paradas.first.ubicacion
         : atendidas.last.ubicacion;
     final hasta = siguiente?.ubicacion ?? desde;
-    return TransmisionGps(
-      posicion: GeoPunto(
-        desde.latitud + (hasta.latitud - desde.latitud) * _avance,
-        desde.longitud + (hasta.longitud - desde.longitud) * _avance,
-      ),
-      velocidadKmh: siguiente == null ? 0 : 22 + (envios % 4) * 6,
-      envios: envios,
-      ultimoEnvio: DateTime.now(),
+    _pasoDemo = (_pasoDemo + 1) % 5;
+    final t = _pasoDemo / 4.0;
+    final lectura = LecturaGps(
+      latitud: desde.latitud + (hasta.latitud - desde.latitud) * t,
+      longitud: desde.longitud + (hasta.longitud - desde.longitud) * t,
+      velocidadKmh: siguiente == null ? 0 : 26.0,
+      precisionM: 8.0,
+      capturadoEn: DateTime.now().toUtc(),
+      simulado: true,
     );
-  }
-
-  /// Reinicia la interpolación al llegar a una parada.
-  void llegoAParada() {
-    _avance = 0;
-    state = _calcular(envios: (state?.envios ?? 0) + 1);
+    await _encolarYEnviar(lectura, rutaId: ruta.id);
   }
 }

@@ -11,7 +11,6 @@ import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../rutas/domain/estado_llenado.dart';
 import '../../rutas/domain/ruta_activa.dart';
-import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
 
 /// Pide confirmación (con observaciones opcionales) y registra la recolección
@@ -39,7 +38,6 @@ Future<void> confirmarRecoleccion(
               ? null
               : observaciones.trim(),
         );
-    ref.read(locationBroadcasterProvider.notifier).llegoAParada();
     showEcoSnackBar(
       messenger,
       'Parada ${parada.orden} registrada como recolectada.',

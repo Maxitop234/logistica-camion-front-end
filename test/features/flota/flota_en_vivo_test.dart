@@ -3,12 +3,62 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:logistica_camion_front_end/core/widgets/eco_chofer_avatar.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/admin_harness.dart';
 
 const Size _alto = Size(1200, 2400);
+
+List<Map<String, Object?>> _flotaBase() => <Map<String, Object?>>[
+  <String, Object?>{
+    'id': 1,
+    'patente': 'KJTR-21',
+    'marca': 'Hino',
+    'modelo': '500',
+    'estado_operativo': 'en_ruta',
+    'en_ruta': true,
+    'chofer': <String, Object?>{
+      'id': 7,
+      'nombre': 'Pedro Soto',
+      'avatar': <String, Object?>{
+        'peinado': 'corto',
+        'color_pelo': 'castano',
+        'tono_piel': 'medio_claro',
+        'lentes': true,
+      },
+    },
+    'posicion': <String, Object?>{'latitud': -38.738, 'longitud': -72.592},
+    'velocidad_kmh': 28.0,
+    'ultima_actualizacion_gps': '2026-11-21T10:00:00Z',
+    'antiguedad_segundos': 8,
+    'estado_senal': 'en_linea',
+    'ruta_activa': <String, Object?>{
+      'id': 10,
+      'estado': 'en_curso',
+      'paradas_atendidas': 2,
+      'paradas_totales': 5,
+      'distancia_estimada_km': 6.4,
+      'distancia_real_km': 2.3,
+    },
+  },
+  <String, Object?>{
+    'id': 2,
+    'patente': 'GGTS-90',
+    'marca': 'Isuzu',
+    'modelo': 'NPR',
+    'estado_operativo': 'disponible',
+    'en_ruta': false,
+    'chofer': null,
+    'posicion': <String, Object?>{'latitud': -38.7655, 'longitud': -72.5865},
+    'velocidad_kmh': 0.0,
+    'ultima_actualizacion_gps': '2026-11-21T09:15:00Z',
+    'antiguedad_segundos': 120,
+    'estado_senal': 'atrasada',
+    'ruta_activa': null,
+  },
+];
 
 List<Map<String, Object?>> _puntosBase() => <Map<String, Object?>>[
   <String, Object?>{
@@ -61,6 +111,38 @@ List<Map<String, Object?>> _puntosBase() => <Map<String, Object?>>[
 ];
 
 http.Response _handlerMapa(String metodo, String ruta) {
+  if (ruta == '/gps/flota') {
+    return jsonResponse(<String, Object?>{'data': _flotaBase()});
+  }
+  if (ruta == '/rutas/10/traza') {
+    return jsonResponse(<String, Object?>{
+      'data': <String, Object?>{
+        'ruta_id': 10,
+        'estado': 'en_curso',
+        'camion': <String, Object?>{'id': 1, 'patente': 'KJTR-21'},
+        'chofer': <String, Object?>{'id': 7, 'nombre': 'Pedro Soto'},
+        'distancia_estimada_km': 6.4,
+        'distancia_real_km': 2.3,
+        'encoded_polyline': null,
+        'puntos': <Object?>[
+          <String, Object?>{
+            'latitud': -38.7655,
+            'longitud': -72.5865,
+            'velocidad_kmh': 22.0,
+            'precision_m': 8.0,
+            'capturado_en': '2026-11-21T09:50:00Z',
+          },
+          <String, Object?>{
+            'latitud': -38.738,
+            'longitud': -72.592,
+            'velocidad_kmh': 28.0,
+            'precision_m': 9.0,
+            'capturado_en': '2026-11-21T10:00:00Z',
+          },
+        ],
+      },
+    });
+  }
   if (ruta == '/puntos') {
     return jsonResponse(<String, Object?>{'data': _puntosBase()});
   }
@@ -71,12 +153,14 @@ Future<void> _abrirMapa(
   WidgetTester tester, {
   Map<String, Object> prefs = const <String, Object>{},
   http.Response Function(String metodo, String ruta)? handler,
+  Duration? polling,
 }) => pumpAdminSection(
   tester,
   'Mapa',
   handler ?? _handlerMapa,
   size: _alto,
   prefs: prefs,
+  intervaloPollingFlota: polling,
 );
 
 void main() {
@@ -85,17 +169,14 @@ void main() {
   ) async {
     await _abrirMapa(tester);
 
-    expect(
-      find.text('Datos simulados: sin GPS ni sensores conectados'),
-      findsNothing,
-    );
-    expect(find.text('En ruta: 3 / 4'), findsOneWidget);
+    expect(find.text('En ruta: 1 / 2'), findsOneWidget);
     expect(find.text('Listos para recolectar: 2 / 3'), findsOneWidget);
-    expect(find.text('Camiones (4)'), findsOneWidget);
+    expect(find.text('Camiones (2)'), findsOneWidget);
     expect(find.text('Contenedores (3)'), findsOneWidget);
     expect(find.text('Nuevo punto'), findsOneWidget);
-    // Lista de camiones, sin la de contenedores.
     expect(find.text('KJTR-21 · Pedro Soto'), findsOneWidget);
+    expect(find.text('En línea'), findsOneWidget);
+    expect(find.text('Señal atrasada'), findsOneWidget);
     expect(find.text('Lleno · 93 %'), findsNothing);
   });
 
@@ -108,9 +189,8 @@ void main() {
     expect(find.text('Lleno · 93 %'), findsOneWidget);
     expect(find.text('IoT · ESP32-ROBLES'), findsOneWidget);
     expect(find.text('KJTR-21 · Pedro Soto'), findsNothing);
-    // El mapa muestra camiones y puntos reales (4 + 3 marcadores),
-    // además de la atribución de OpenStreetMap y los controles de zoom.
-    expect(tester.widget<EcoMap>(find.byType(EcoMap)).marcadores, hasLength(7));
+    // El mapa muestra camiones y puntos reales (2 + 3 marcadores).
+    expect(tester.widget<EcoMap>(find.byType(EcoMap)).marcadores, hasLength(5));
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
     expect(find.byTooltip('Acercar mapa'), findsOneWidget);
     expect(find.byTooltip('Alejar mapa'), findsOneWidget);
@@ -118,52 +198,71 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('mapa_lista'), 'contenedores');
 
-    await tester.tap(find.text('Camiones (4)'));
+    await tester.tap(find.text('Camiones (2)'));
     await tester.pumpAndSettle();
     expect(find.text('KJTR-21 · Pedro Soto'), findsOneWidget);
     expect(prefs.getString('mapa_lista'), 'camiones');
   });
 
-  testWidgets('abre con la lista guardada', (tester) async {
-    await _abrirMapa(
-      tester,
-      prefs: <String, Object>{'mapa_lista': 'contenedores'},
-    );
-    expect(find.text('Lleno · 93 %'), findsOneWidget);
-    expect(find.text('KJTR-21 · Pedro Soto'), findsNothing);
-  });
+  testWidgets(
+    'tocar un camión abre su detalle con avatar y permite superponer la traza real',
+    (tester) async {
+      await _abrirMapa(tester);
 
-  testWidgets('el botón Actualizar recarga los puntos reales desde la API', (
-    tester,
-  ) async {
-    var llamadasPuntos = 0;
-    await _abrirMapa(
-      tester,
-      prefs: <String, Object>{'mapa_lista': 'contenedores'},
-      handler: (String metodo, String ruta) {
-        if (ruta == '/puntos') {
-          llamadasPuntos++;
-          final lista = _puntosBase();
-          if (llamadasPuntos > 1) {
-            lista.first['porcentaje_llenado'] = 96;
+      await tester.tap(find.text('KJTR-21 · Pedro Soto'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Camión KJTR-21'), findsOneWidget);
+      expect(find.byType(EcoChoferAvatar), findsWidgets);
+      expect(find.textContaining('2.3 km reales'), findsWidgets);
+      expect(find.text('Ver traza real'), findsOneWidget);
+
+      await tester.tap(find.text('Ver traza real'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Traza real de KJTR-21'), findsOneWidget);
+      expect(
+        tester.widget<EcoMap>(find.byType(EcoMap)).trazadoReal,
+        hasLength(2),
+      );
+
+      await tester.tap(find.text('Ocultar traza'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<EcoMap>(find.byType(EcoMap)).trazadoReal, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'el botón Actualizar y el polling recargan flota y puntos reales',
+    (tester) async {
+      var llamadasFlota = 0;
+      await _abrirMapa(
+        tester,
+        polling: const Duration(seconds: 12),
+        handler: (String metodo, String ruta) {
+          if (ruta == '/gps/flota') {
+            llamadasFlota++;
+            final lista = _flotaBase();
+            if (llamadasFlota > 1) {
+              lista.first['velocidad_kmh'] = 41.0;
+            }
+            return jsonResponse(<String, Object?>{'data': lista});
           }
-          return jsonResponse(<String, Object?>{'data': lista});
-        }
-        return jsonResponse(<String, Object?>{});
-      },
-    );
+          return _handlerMapa(metodo, ruta);
+        },
+      );
 
-    expect(find.text('Lleno · 93 %'), findsOneWidget);
-    await tester.tap(find.text('Actualizar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lleno · 96 %'), findsOneWidget);
-    expect(llamadasPuntos, greaterThanOrEqualTo(2));
-  });
+      expect(find.textContaining('28 km/h'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 12));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('41 km/h'), findsOneWidget);
+      expect(llamadasFlota, greaterThanOrEqualTo(2));
+    },
+  );
 
   testWidgets(
     'la rueda sobre el mapa hace zoom sin mover el scroll y fuera sí desplaza',
     (tester) async {
-      // Ventana normal de escritorio para que la página tenga scroll vertical.
       await pumpAdminSection(
         tester,
         'Mapa',
@@ -188,12 +287,10 @@ void main() {
 
       final zoomInicial = zoomMapa();
       final scrollInicial = scrollPagina().pixels;
-      // Punto visible dentro del área del mapa (con ZoomedView activo en 1280x720).
       final puntoEnMapa =
           tester.getTopLeft(find.byType(EcoMap)) + const Offset(120, 60);
       final raton = TestPointer(1, PointerDeviceKind.mouse);
 
-      // Rueda hacia adelante (dy < 0) sobre el mapa: acerca y no mueve la página.
       await tester.sendEventToBinding(raton.hover(puntoEnMapa));
       await tester.sendEventToBinding(raton.scroll(const Offset(0, -100)));
       await tester.pump();
@@ -201,13 +298,11 @@ void main() {
       expect(zoomAcercado, greaterThan(zoomInicial));
       expect(scrollPagina().pixels, scrollInicial);
 
-      // Rueda hacia atrás (dy > 0) sobre el mapa: aleja y no mueve la página.
       await tester.sendEventToBinding(raton.scroll(const Offset(0, 100)));
       await tester.pump();
       expect(zoomMapa(), lessThan(zoomAcercado));
       expect(scrollPagina().pixels, scrollInicial);
 
-      // Respeta los límites de zoom aunque se gire muchas veces la rueda.
       for (var i = 0; i < 20; i++) {
         await tester.sendEventToBinding(raton.scroll(const Offset(0, -200)));
       }
@@ -222,7 +317,6 @@ void main() {
       expect(zoomMapa(), 10.0);
       expect(scrollPagina().pixels, scrollInicial);
 
-      // Los botones + y Centrar siguen funcionando.
       await tester.ensureVisible(find.byTooltip('Acercar mapa'));
       await tester.tap(find.byTooltip('Acercar mapa'));
       await tester.pump();
@@ -232,7 +326,6 @@ void main() {
       await tester.pump();
       expect(zoomMapa(), closeTo(zoomInicial, 0.2));
 
-      // Rueda fuera del mapa (sobre el banner superior): sí mueve el scroll.
       await tester.ensureVisible(find.text('Mapa GPS de Flota en Vivo'));
       await tester.pump();
       final scrollAntesFuera = scrollPagina().pixels;

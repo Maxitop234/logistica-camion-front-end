@@ -173,6 +173,7 @@ class EcoMap extends ConsumerStatefulWidget {
     super.key,
     required this.marcadores,
     this.trazado = const <GeoPunto>[],
+    this.trazadoReal = const <GeoPunto>[],
     this.semanticLabel = 'Mapa de OpenStreetMap',
     this.mostrarFlechas = true,
     this.permitirPantallaCompleta = true,
@@ -185,6 +186,9 @@ class EcoMap extends ConsumerStatefulWidget {
 
   /// Recorrido planificado (polilínea) que se dibuja bajo los marcadores.
   final List<GeoPunto> trazado;
+
+  /// Traza real recorrida por GPS (polilínea secundaria para contraste).
+  final List<GeoPunto> trazadoReal;
   final String semanticLabel;
   final bool mostrarFlechas;
   final bool permitirPantallaCompleta;
@@ -204,7 +208,11 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   @override
   void didUpdateWidget(EcoMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_trazadoCambio(oldWidget.trazado, widget.trazado)) {
+    final primerCargaMarcadores =
+        oldWidget.marcadores.isEmpty && widget.marcadores.isNotEmpty;
+    if (primerCargaMarcadores ||
+        _trazadoCambio(oldWidget.trazado, widget.trazado) ||
+        _trazadoCambio(oldWidget.trazadoReal, widget.trazadoReal)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _encuadrar();
@@ -236,6 +244,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
     for (final MapaMarcador m in widget.marcadores)
       LatLng(m.posicion.latitud, m.posicion.longitud),
     for (final GeoPunto p in widget.trazado) LatLng(p.latitud, p.longitud),
+    for (final GeoPunto p in widget.trazadoReal) LatLng(p.latitud, p.longitud),
   ];
 
   CameraFit? _cameraFitPara(List<LatLng> puntos) {
@@ -329,6 +338,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
             child: EcoMap(
               marcadores: widget.marcadores,
               trazado: widget.trazado,
+              trazadoReal: widget.trazadoReal,
               semanticLabel: widget.semanticLabel,
               mostrarFlechas: widget.mostrarFlechas,
               permitirPantallaCompleta: false,
@@ -467,19 +477,32 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                             ? const TileDisplay.instantaneous()
                             : const TileDisplay.fadeIn(),
                       ),
-                      if (widget.trazado.length >= 2)
+                      if (widget.trazado.length >= 2 ||
+                          widget.trazadoReal.length >= 2)
                         PolylineLayer(
                           polylines: <Polyline>[
-                            Polyline(
-                              points: <LatLng>[
-                                for (final GeoPunto p in widget.trazado)
-                                  LatLng(p.latitud, p.longitud),
-                              ],
-                              strokeWidth: 4.5,
-                              color: scheme.primary,
-                              borderStrokeWidth: 2.5,
-                              borderColor: eco.hero,
-                            ),
+                            if (widget.trazado.length >= 2)
+                              Polyline(
+                                points: <LatLng>[
+                                  for (final GeoPunto p in widget.trazado)
+                                    LatLng(p.latitud, p.longitud),
+                                ],
+                                strokeWidth: 4.5,
+                                color: scheme.primary,
+                                borderStrokeWidth: 2.5,
+                                borderColor: eco.hero,
+                              ),
+                            if (widget.trazadoReal.length >= 2)
+                              Polyline(
+                                points: <LatLng>[
+                                  for (final GeoPunto p in widget.trazadoReal)
+                                    LatLng(p.latitud, p.longitud),
+                                ],
+                                strokeWidth: 4.5,
+                                color: eco.info,
+                                borderStrokeWidth: 2.0,
+                                borderColor: scheme.surface,
+                              ),
                           ],
                         ),
                       if (flechas.isNotEmpty)

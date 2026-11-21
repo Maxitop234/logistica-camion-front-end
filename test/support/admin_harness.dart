@@ -23,6 +23,7 @@ Future<RequestLog> pumpAdminSection(
   String seccion,
   http.Response Function(String metodo, String ruta) handler, {
   List<Override> overrides = const <Override>[],
+  Duration? intervaloPollingFlota,
   Size size = const Size(1200, 900),
   Map<String, Object> prefs = const <String, Object>{},
 }) async {
@@ -30,6 +31,7 @@ Future<RequestLog> pumpAdminSection(
   await pumpApp(
     tester,
     overrides: overrides,
+    intervaloPollingFlota: intervaloPollingFlota,
     size: size,
     client: MockClient((http.Request r) async {
       final ruta = r.url.path.replaceFirst('/api/v1', '');
