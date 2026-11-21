@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/config/app_config.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_notifier.dart';
+import 'core/widgets/demo_mode_banner.dart';
 import 'core/widgets/gradient_background.dart';
 import 'core/zoom/eco_scale.dart';
 import 'features/admin/presentation/admin_shell_screen.dart';
@@ -44,9 +46,19 @@ class EcoRutaApp extends ConsumerWidget {
       themeMode: ref.watch(themeModeProvider),
       // Cambio de tema inmediato: evita interpolar el tema en cada cuadro.
       themeAnimationDuration: Duration.zero,
-      builder: (BuildContext context, Widget? child) =>
-          // El fondo no se escala; todo lo demás recibe la escala base.
-          GradientBackground(child: EcoRootScale(child: child!)),
+      builder: (BuildContext context, Widget? child) {
+        final contenido = AppConfig.demoMode
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  const DemoModeBanner(),
+                  Expanded(child: child!),
+                ],
+              )
+            : child!;
+        // El fondo no se escala; todo lo demás recibe la escala base.
+        return GradientBackground(child: EcoRootScale(child: contenido));
+      },
       home: const AuthGate(),
     );
   }
@@ -62,9 +74,10 @@ class AuthGate extends ConsumerWidget {
     return switch (session?.role) {
       null => const LoginScreen(),
       UserRole.administrador => const AdminShellScreen(),
-      UserRole.chofer => session!.isActive
-          ? const DriverShellScreen()
-          : const CuentaDesactivadaScreen(),
+      UserRole.chofer =>
+        session!.isActive
+            ? const DriverShellScreen()
+            : const CuentaDesactivadaScreen(),
     };
   }
 }

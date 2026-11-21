@@ -10,6 +10,7 @@ import '../../rutas/domain/ruta_activa.dart';
 import '../data/gps_location_source.dart';
 import '../data/gps_repository.dart';
 import 'ruta_activa_notifier.dart';
+import 'ubicacion_prueba_notifier.dart';
 
 /// Intervalo objetivo de envío de la posición GPS del chofer (10 s).
 const Duration intervaloGps = Duration(seconds: 10);
@@ -108,6 +109,9 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
         ),
       ),
     );
+    if (AppConfig.demoMode) {
+      ref.watch(ubicacionPruebaProvider);
+    }
 
     _detenerRecursos();
     ref.onDispose(_detenerRecursos);
@@ -136,6 +140,37 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
   Future<void> _iniciarTransmision(int rutaId) async {
     if (!ref.mounted || _rutaActivaId != rutaId) {
       return;
+    }
+
+    if (AppConfig.demoMode) {
+      final prueba = ref.read(ubicacionPruebaProvider);
+      if (prueba.usaPuntoMapa) {
+        final intervalo = ref.read(intervaloGpsChoferProvider);
+        state =
+            (state ?? const TransmisionGps(estado: EstadoTransmisionGps.activo))
+                .copyWith(
+                  estado: EstadoTransmisionGps.activo,
+                  limpiarError: true,
+                );
+        await _encolarYEnviar(_lecturaDePrueba(prueba.punto), rutaId: rutaId);
+        if (!ref.mounted || _rutaActivaId != rutaId) {
+          return;
+        }
+        if (intervalo != null) {
+          _timer = Timer.periodic(intervalo, (_) {
+            if (!ref.mounted || _rutaActivaId != rutaId) {
+              return;
+            }
+            final actual = ref.read(ubicacionPruebaProvider);
+            if (actual.usaPuntoMapa) {
+              unawaited(
+                _encolarYEnviar(_lecturaDePrueba(actual.punto), rutaId: rutaId),
+              );
+            }
+          });
+        }
+        return;
+      }
     }
 
     final source = ref.read(gpsLocationSourceProvider);
@@ -370,6 +405,15 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
   /// Abre los ajustes de ubicación/app del sistema operativo.
   Future<void> abrirAjustesGps() =>
       ref.read(gpsLocationSourceProvider).abrirAjustes();
+
+  LecturaGps _lecturaDePrueba(GeoPunto punto) => LecturaGps(
+    latitud: punto.latitud,
+    longitud: punto.longitud,
+    velocidadKmh: 0,
+    precisionM: 5,
+    capturadoEn: DateTime.now().toUtc(),
+    simulado: true,
+  );
 
   /// Exclusivo del ambiente de demostración (`--dart-define=APP_DEMO_MODE=true`).
   /// En el ambiente de la empresa (`AppConfig.demoMode == false`) no ejecuta nada.

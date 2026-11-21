@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/eco_colors.dart';
 import '../../../core/theme/theme_mode_notifier.dart';
-import '../../../core/zoom/eco_scale.dart';
-import '../../../core/zoom/zoomed_view.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_logo.dart';
+import '../../../core/widgets/eco_map.dart';
+import '../../../core/zoom/eco_scale.dart';
+import '../../../core/zoom/zoomed_view.dart';
+import '../../auth/application/auth_notifier.dart';
+import '../../auth/domain/auth_session.dart';
+import '../../driver/application/ubicacion_prueba_notifier.dart';
 
 /// Botón de la cabecera que abre la pantalla de Configuración.
 class SettingsButton extends StatelessWidget {
@@ -28,14 +34,16 @@ class SettingsButton extends StatelessWidget {
 /// base de la app).
 const double _escalaAncha = 1.3;
 
-/// Configuración de la app: por ahora, el modo de tema (Claro / Oscuro /
-/// Según el sistema). La elección se guarda en SharedPreferences.
+/// Configuración de la app: tema (Claro / Oscuro / Sistema) y, exclusivamente
+/// en modo demostración (`APP_DEMO_MODE=true`) para choferes, «Ubicación de
+/// prueba».
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final modo = ref.watch(themeModeProvider);
+    final session = ref.watch(authProvider);
     final textos = Theme.of(context).textTheme;
 
     // Configuración queda fuera del zoom del portal, pero en pantallas anchas
@@ -53,7 +61,7 @@ class SettingsScreen extends ConsumerWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 600),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     const EcoHeroBanner(
                       icon: Icons.palette_outlined,
@@ -104,6 +112,11 @@ class SettingsScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (AppConfig.demoMode &&
+                        session?.role == UserRole.chofer) ...<Widget>[
+                      const SizedBox(height: 20),
+                      const _SeccionUbicacionPrueba(),
+                    ],
                     const SizedBox(height: 28),
                     const Center(child: EcoLogo(size: 56)),
                     const SizedBox(height: 8),
@@ -119,6 +132,132 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Opción «Ubicación de prueba» compilada y visible únicamente cuando
+/// `AppConfig.demoMode == true` y el usuario es chofer.
+class _SeccionUbicacionPrueba extends ConsumerWidget {
+  const _SeccionUbicacionPrueba();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final estado = ref.watch(ubicacionPruebaProvider);
+    final notifier = ref.read(ubicacionPruebaProvider.notifier);
+    final scheme = Theme.of(context).colorScheme;
+    final eco = context.eco;
+    final textos = Theme.of(context).textTheme;
+    final usaMapa = estado.modo == ModoUbicacionPrueba.puntoMapa;
+
+    return EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.my_location_rounded, color: scheme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Ubicación de prueba',
+                  style: textos.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Elige si deseas transmitir tu GPS real o fijar un punto de '
+            'demostración en el mapa de Temuco.',
+            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              if (!usaMapa)
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      notifier.seleccionarModo(ModoUbicacionPrueba.gpsReal),
+                  icon: const Icon(Icons.gps_fixed_rounded),
+                  label: const Text('Usar GPS real'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      notifier.seleccionarModo(ModoUbicacionPrueba.gpsReal),
+                  icon: const Icon(Icons.gps_fixed_rounded),
+                  label: const Text('Usar GPS real'),
+                ),
+              if (usaMapa)
+                FilledButton.tonalIcon(
+                  onPressed: () =>
+                      notifier.seleccionarModo(ModoUbicacionPrueba.puntoMapa),
+                  icon: const Icon(Icons.pin_drop_outlined),
+                  label: const Text('Elegir punto en el mapa'),
+                )
+              else
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      notifier.seleccionarModo(ModoUbicacionPrueba.puntoMapa),
+                  icon: const Icon(Icons.pin_drop_outlined),
+                  label: const Text('Elegir punto en el mapa'),
+                ),
+            ],
+          ),
+          if (usaMapa) ...<Widget>[
+            const SizedBox(height: 14),
+            Text(
+              'Toca cualquier punto del mapa para actualizar tu ubicación '
+              'simulada en ruta:',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: 260,
+              child: EcoMap(
+                semanticLabel: 'Mapa para elegir ubicación de prueba',
+                permitirPantallaCompleta: false,
+                onMapTap: notifier.fijarPunto,
+                marcadores: <MapaMarcador>[
+                  MapaMarcador(
+                    posicion: estado.punto,
+                    descripcion: 'Ubicación de prueba seleccionada',
+                    fondo: eco.pendienteContenedor,
+                    texto: eco.onPendienteContenedor,
+                    borde: eco.pendiente,
+                    icono: Icons.local_shipping_rounded,
+                    destacado: true,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: eco.pendienteContenedor,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Punto elegido: ${estado.punto.latitud.toStringAsFixed(5)}, '
+                '${estado.punto.longitud.toStringAsFixed(5)} · Se enviará como '
+                'posición simulada de demostración.',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: eco.onPendienteContenedor,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

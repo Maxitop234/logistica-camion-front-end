@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logistica_camion_front_end/core/config/app_config.dart';
 
 import 'support/admin_harness.dart';
 import 'support/ruta_fixture.dart';
@@ -759,6 +760,15 @@ void main() {
     // Las tres opciones de tema se ven completas.
     for (final t in <String>['Claro', 'Oscuro', 'Sistema']) {
       expect(find.text(t), findsOneWidget);
+    }
+    if (AppConfig.demoMode) {
+      final elegirMapa = find.text('Elegir punto en el mapa');
+      await tester.ensureVisible(elegirMapa);
+      await tester.pumpAndSettle();
+      await tester.tap(elegirMapa);
+      await tester.pumpAndSettle();
+      expectNoClippedText(tester);
+      expectComfortable(tester);
     }
   });
 
