@@ -2,7 +2,7 @@
 
 | Campo | Valor |
 |---|---|
-| Estado | Pendiente |
+| Estado | En progreso |
 | Prioridad | P0 |
 | Responsable sugerido | Nelson |
 | Depende de | BE-03, FE-01 |
@@ -33,3 +33,13 @@ El administrador ve en una lista y en el mapa todos los puntos reales con su sec
 
 ## Archivos probables
 `lib/features/puntos/**`, `lib/features/admin/presentation/admin_shell_screen.dart`, `test/features/puntos/*`, `test/visual_views_test.dart`.
+
+## Avance (2026-11-21)
+
+Hecho, con BE-03 ya integrado:
+- Modelo `Sector`, `SectoresRepository` (`GET /sectores?activo=1`) y `sectoresProvider`.
+- `PuntoReciclaje` lee `sector_id`, `requiere_revision`, `estado_vigente` y marca `sinMedicion` cuando la API envía estado y porcentaje en `null`. Sin sector se muestra "Sin sector" (ya no "Centro").
+- **Formulario de puntos (paso 4):** el selector usa los 12 sectores reales y envía `sector_id` (se eliminó la lista cerrada de 5 sectores inventados). Al crear sin elegir sector, la API asigna el del punto más cercano y lo deja por revisar. El nivel es opcional: vacío = sin medición, y al editar solo se envía si cambió, para no registrar un ajuste manual en cada edición.
+- Pruebas: `test/features/puntos/sectores_y_puntos_domain_test.dart` y `formulario_sectores_test.dart`.
+
+Pendiente: mostrar "sin medición" en el mapa, la lista y el detalle (paso 6c; hoy el mapa y el detalle aún lo pintan como 0 %), filtros por sector (paso 3), gestión de sectores (paso 6), bandeja "Por revisar" (paso 6b) y mostrar los errores de la API junto al campo.

@@ -9,7 +9,7 @@ La plantilla de ficha está en el índice general.
 |---|---|---|---|---|---|---|
 | [FE-12](FE-12-configuracion-por-entorno.md) | Configuración por entorno, red y builds de demo | P0 | BE-16 | Maximiliano | A | Pendiente |
 | [FE-01](FE-01-mapa-openstreetmap.md) | Mapa real con OpenStreetMap (`flutter_map`) | P0 | — | Maximiliano | A | Pendiente |
-| [FE-05](FE-05-puntos-y-sectores.md) | Mantenedor de puntos de reciclaje y sectores | P0 | BE-03, FE-01 | Nelson | A | Pendiente |
+| [FE-05](FE-05-puntos-y-sectores.md) | Mantenedor de puntos de reciclaje y sectores | P0 | BE-03, FE-01 | Nelson | A | En progreso |
 | [FE-09](FE-09-licencias-de-choferes.md) | Licencias en la sección Choferes | P0 | BE-12 | Nelson | A | Pendiente |
 | [FE-11](FE-11-generador-de-rutas-real.md) | Generador de rutas sobre puntos reales con mapa | P0 | BE-10, FE-01 | Maximiliano | B | Pendiente |
 | [FE-04](FE-04-eliminar-datos-de-ejemplo.md) | Eliminar los datos de ejemplo (rutas y KPI) | P0 | BE-10, BE-13 | Nelson | B–C | Pendiente |

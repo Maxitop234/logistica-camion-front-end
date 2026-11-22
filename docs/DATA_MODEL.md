@@ -15,7 +15,7 @@ El modelo persistente del sistema está en el back-end ([`DATA_MODEL.md`](../../
 | `FlotaEnVivo`, `CamionEnMapa`, `ContenedorIot` | `features/flota/domain/flota_en_vivo.dart` | `GET /gps/flota` + `GET /puntos` | Hoy los llena el simulador; FE-02 los parsea desde la API |
 | `KpiDashboard`, `ItemKpi`, `KpiId` | `features/kpis/domain/kpi_dashboard.dart` | `GET /kpis/dashboard` | **Formato anterior** (métricas por KPI). FE-10 lo reemplaza por `{kpis: [{valor, meta, cumple, …}], metricas}` |
 | `AlertaKpi` | `features/kpis/domain/alerta_kpi.dart` | `GET /kpis/alertas` | |
-| (nuevo) `Punto`, `Sector` | `features/puntos/domain/` | §4.2 de la API | FE-05 |
+| `PuntoReciclaje`, `Sector` | `features/puntos/domain/punto_reciclaje.dart`, `sector.dart` | `PuntoResource`, `SectorResource` (§3.5 de la API del back-end) | `PuntoReciclaje.sinMedicion` = `estado_llenado` y `porcentaje_llenado` en `null` (nunca medido, ADR-0013); `sectorId` = `sector_id`. `Sector.etiqueta` = nombre y días de recolección |
 | (nuevo) `Dispositivo`, `LecturaIot` | `features/sensores/domain/` | §4.3 y §4.4 | FE-06 |
 | (nuevo) `DispositivoMovil` | `features/gps/domain/` | §4.5 | FE-07 |
 | (nuevo) `ConsumoComunicacion` | `features/comunicaciones/domain/` | §4.6 | FE-08 |

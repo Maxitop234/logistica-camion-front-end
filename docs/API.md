@@ -28,7 +28,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 | Camiones | `camiones_repository.dart` | `GET/POST/PUT/DELETE /camiones` | ✅ | Real; el `motivo` del DELETE se ignora (BE-02) | FE-09 (PBV) |
 | Choferes | `choferes_repository.dart` | `GET/POST/PUT/DELETE /choferes` | ✅ | Real | FE-09 |
 | Licencias | — | `/choferes/{id}/licencia[/verificar]` | ⏳ BE-12 | Sin pantalla | FE-09 |
-| Puntos y sectores | — | `/puntos`, `/sectores` | ⏳ BE-03 | Sin pantalla; los puntos del mapa son inventados | FE-05, FE-02 |
+| Puntos y sectores | `puntos_repository.dart`, `sectores_repository.dart` | `/puntos`, `GET /sectores?activo=1` | ✅ BE-03 | Real. El formulario elige el sector real (`sector_id`; sin elegir, la API asigna el más cercano y lo deja por revisar) y el nivel es opcional (vacío = sin medición; al editar solo se envía si cambió) | FE-05 (mostrar «sin medición», bandeja «Por revisar», gestión de sectores), FE-02 |
 | Kits de sensores | — | `/dispositivos[/…/lecturas]` | ⏳ BE-05, BE-06 | Sin pantalla; los "contenedores IoT" del mapa son simulados | FE-06 |
 | Flota en vivo | `fleet_map_polling_notifier.dart` | `GET /gps/flota` | ⏳ BE-07 | **Simulado** (no llama a la API) | FE-02 |
 | GPS del chofer | `location_broadcaster_notifier.dart` | `POST /gps/ping` | ⏳ BE-07 | **Simulado** (no usa geolocator ni la API) | FE-03 |
