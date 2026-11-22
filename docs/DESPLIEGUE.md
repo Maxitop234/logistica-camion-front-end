@@ -4,6 +4,23 @@ Guía completa (Neon, Render, Netlify) en `../logistica-camion-back-end/docs/DES
 
 `API_BASE_URL` y `APP_DEMO_MODE` se pasan siempre por `--dart-define` (ver `lib/core/config/app_config.dart`); no hay URLs en el código.
 
+## Mapas: área y proveedor de teselas
+
+Toda la configuración de mapas vive en `lib/core/config/mapa_config.dart` (límites y zoom) y `lib/core/widgets/capa_teselas.dart` (capa común a todos los mapas). Se ajusta con `--dart-define`; los valores por defecto sirven para la demo:
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `MAP_TILES_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Plantilla de teselas |
+| `MAP_TILES_URL_DARK` | vacío | Teselas del tema oscuro; vacío = las mismas con filtro oscuro |
+| `MAP_ATTRIBUTION` | `© OpenStreetMap contributors` | Atribución visible en el mapa |
+| `MAP_USER_AGENT_PACKAGE` | `cl.terranova.ecoruta` | Identificador de la app ante el servidor de teselas |
+| `MAP_BOUNDS` | `-38.84,-72.70,-38.67,-72.47` | Área navegable `sur,oeste,norte,este` (Temuco, Padre Las Casas, planta y accesos) |
+| `MAP_MIN_ZOOM` | `11` | Zoom mínimo (no permite alejarse a ver todo el país) |
+
+**Producción:** los servidores públicos de OpenStreetMap son solo para pruebas y demostración, con uso limitado y sin garantías ([política de uso de teselas de la OSM Foundation](https://operations.osmfoundation.org/policies/tiles/)). La empresa debe contratar un proveedor de teselas con su propia cuenta (o alojar las suyas), y pasar su URL, su atribución y su identificador con los `--dart-define` anteriores. Las claves de API del proveedor no deben quedar en el repositorio.
+
+**Caché de teselas:** `flutter_map` 8 incluye un caché en disco propio (`BuiltInMapCachingProvider`) que ya usa la app en Android, iOS y Linux; en web lo gestiona el navegador. Un caché más avanzado (p. ej. `flutter_map_cache`) exigiría un paquete nuevo: no se agregó, queda anotado como mejora posible.
+
 ## Panel web
 
 ```bash
