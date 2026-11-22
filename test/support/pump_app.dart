@@ -61,21 +61,24 @@ class _MemoriaTileProvider extends TileProvider {
 }
 
 /// Respuesta de login válida del backend para el [role] indicado.
-http.Response loginOk(String role, {String nombre = 'Usuario Ejemplo'}) =>
-    http.Response(
-      jsonEncode(<String, Object?>{
-        'token': '1|abc',
-        'token_type': 'Bearer',
-        'role': role,
-        'user': <String, Object?>{
-          'id': 1,
-          'email': '$role@ecoruta.test',
-          'role': role,
-          'perfil': <String, Object?>{'nombre': nombre},
-        },
-      }),
-      200,
-    );
+http.Response loginOk(
+  String role, {
+  String nombre = 'Usuario Ejemplo',
+  int id = 1,
+}) => http.Response(
+  jsonEncode(<String, Object?>{
+    'token': '1|abc',
+    'token_type': 'Bearer',
+    'role': role,
+    'user': <String, Object?>{
+      'id': id,
+      'email': '$role@ecoruta.test',
+      'role': role,
+      'perfil': <String, Object?>{'nombre': nombre},
+    },
+  }),
+  200,
+);
 
 /// Base Drift en memoria para pruebas.
 AppDatabase memoryDatabase() {
@@ -99,7 +102,12 @@ Future<void> pumpApp(
   AbrirGpsExterno? abrirGpsExterno,
   List<Override> overrides = const <Override>[],
 }) async {
-  SharedPreferences.setMockInitialValues(prefs);
+  // Toda sesión guardada trae el id de su usuario (lo usa la cola offline).
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    if (prefs.containsKey('auth_token') && !prefs.containsKey('auth_user_id'))
+      'auth_user_id': 1,
+    ...prefs,
+  });
   final sharedPrefs = await SharedPreferences.getInstance();
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));

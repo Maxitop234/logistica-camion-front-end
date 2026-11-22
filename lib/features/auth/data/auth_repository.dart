@@ -72,6 +72,32 @@ class AuthRepository {
     }
   }
 
+  /// Id del usuario dueño del [token] (`GET /auth/me`); null si no se pudo
+  /// consultar (sin red, token inválido o respuesta inesperada).
+  Future<int?> idDeUsuario(String token) async {
+    try {
+      final response = await _client.get(
+        _uri('/auth/me'),
+        headers: <String, String>{
+          'Accept': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+      );
+      if (response.statusCode != 200) {
+        return null;
+      }
+      final json = jsonDecode(response.body);
+      final data = json is Map<String, dynamic> ? (json['data'] ?? json) : null;
+      return data is Map<String, dynamic>
+          ? (data['id'] as num?)?.toInt()
+          : null;
+    } on http.ClientException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   AuthSession _parseSession(String body) {
     final json = jsonDecode(body) as Map<String, dynamic>;
     final role = UserRole.fromApi(json['role'] as String?);
@@ -90,6 +116,7 @@ class AuthRepository {
       nombre: perfil?['nombre'] as String?,
       isActive: (user['is_active'] as bool?) ?? true,
       avatar: AvatarConfig.fromJson(avatarJson),
+      userId: (user['id'] as num?)?.toInt(),
     );
   }
 }

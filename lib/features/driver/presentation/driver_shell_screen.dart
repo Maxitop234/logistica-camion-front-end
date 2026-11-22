@@ -3,13 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/responsive_shell_scaffold.dart';
-import '../../auth/application/auth_notifier.dart';
 import '../../desvios/application/desvios_notifiers.dart';
 import '../../desvios/presentation/desvios_chofer_section.dart';
 import '../../licencia/application/licencia_notifiers.dart';
 import '../../licencia/presentation/mi_licencia_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 import '../application/ruta_activa_notifier.dart';
+import 'cola_offline_widgets.dart';
 import 'mi_ruta_section.dart';
 import 'notificaciones_chofer_dialog.dart';
 import 'perfil_chofer.dart';
@@ -75,7 +75,7 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
         IconButton(
           icon: const Icon(Icons.logout_rounded),
           tooltip: 'Cerrar sesión',
-          onPressed: () => ref.read(authProvider.notifier).logout(),
+          onPressed: () => cerrarSesionChofer(context, ref),
         ),
       ],
       body: KeyedSubtree(

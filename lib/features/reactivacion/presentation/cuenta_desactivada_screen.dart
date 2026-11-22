@@ -8,7 +8,7 @@ import '../../../core/widgets/eco_logo.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
-import '../../auth/application/auth_notifier.dart';
+import '../../driver/presentation/cola_offline_widgets.dart';
 import '../../driver/presentation/notificaciones_chofer_dialog.dart';
 import '../../licencia/domain/licencia_chofer.dart';
 import '../application/reactivacion_notifiers.dart';
@@ -108,7 +108,7 @@ class _CuentaDesactivadaScreenState
           IconButton(
             tooltip: 'Cerrar sesión',
             icon: const Icon(Icons.logout_rounded),
-            onPressed: () => ref.read(authProvider.notifier).logout(),
+            onPressed: () => cerrarSesionChofer(context, ref),
           ),
           const SizedBox(width: 8),
         ],
@@ -334,7 +334,7 @@ class _CuentaDesactivadaScreenState
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: () =>
-                                      ref.read(authProvider.notifier).logout(),
+                                      cerrarSesionChofer(context, ref),
                                   icon: const Icon(Icons.logout_rounded),
                                   label: const Text('Cerrar sesión'),
                                 ),

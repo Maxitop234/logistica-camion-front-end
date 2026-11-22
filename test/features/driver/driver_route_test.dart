@@ -22,6 +22,9 @@ class _Backend {
   String estado;
   bool sinRed = false;
 
+  /// Código con que responde `sincronizar-lote` (null = 200).
+  int? codigoLote;
+
   /// Si no es null, el backend responde que el administrador canceló la ruta.
   Map<String, Object?>? cancelada;
   final RequestLog log = RequestLog();
@@ -43,6 +46,16 @@ class _Backend {
         });
       }
       return jsonResponse(rutaActivaJson(estado: estado));
+    }
+    if (ruta.endsWith('/sincronizar-lote') && codigoLote != null) {
+      return jsonResponse(<String, Object?>{
+        'message': codigoLote == 401
+            ? 'Unauthenticated.'
+            : 'La ruta debe estar en curso para registrar recolecciones.',
+      }, codigoLote!);
+    }
+    if (ruta == '/auth/login') {
+      return loginOk('chofer');
     }
     if (ruta.endsWith('/iniciar')) {
       estado = 'en_curso';
@@ -434,4 +447,86 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'una recolección rechazada se muestra con su motivo y se descarta',
+    (tester) async {
+      final backend = _Backend(estado: 'en_curso')..codigoLote = 422;
+      await _pumpChofer(tester, backend);
+      await _irA(tester, 'Recolección');
+      await _marcarPrimera(tester);
+
+      expect(find.textContaining('no se pudieron registrar'), findsOneWidget);
+      expect(find.textContaining('La ruta debe estar en curso'), findsWidgets);
+      // No se reintenta sola: un único envío.
+      expect(
+        backend.log.lines.where((l) => l.endsWith('sincronizar-lote')),
+        hasLength(1),
+      );
+      // La parada vuelve a quedar pendiente (el servidor no la aceptó).
+      expect(find.textContaining('· por sincronizar'), findsNothing);
+
+      await tester.tap(find.text('Descartar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('no se pudieron registrar'), findsNothing);
+    },
+  );
+
+  testWidgets('cerrar sesión con pendientes avisa y conserva la cola', (
+    tester,
+  ) async {
+    final db = memoryDatabase();
+    addTearDown(db.close);
+    final backend = _Backend(estado: 'en_curso');
+    await _pumpChofer(tester, backend, database: db);
+    backend.sinRed = true;
+    await _irA(tester, 'Recolección');
+    await _marcarPrimera(tester);
+
+    await tester.tap(find.byTooltip('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hay recolecciones sin enviar'), findsOneWidget);
+
+    await tester.tap(find.text('Volver'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ingresar'), findsNothing);
+
+    await tester.tap(find.byTooltip('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ingresar'), findsOneWidget);
+    expect(await db.recoleccionesPendientes(), hasLength(1));
+  });
+
+  testWidgets('token vencido (401): vuelve al login sin perder la cola y al '
+      'entrar de nuevo se retoma la ruta', (tester) async {
+    final db = memoryDatabase();
+    addTearDown(db.close);
+    final backend = _Backend(estado: 'en_curso')..codigoLote = 401;
+    await _pumpChofer(tester, backend, database: db);
+    await _irA(tester, 'Recolección');
+    await _marcarPrimera(tester);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ingresar'), findsOneWidget);
+    expect(await db.recoleccionesPendientes(), hasLength(1));
+    expect(await db.recoleccionesFallidas(), isEmpty);
+
+    // Vuelve a iniciar sesión: la ruta sigue en curso y lo pendiente se envía.
+    backend.codigoLote = null;
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Correo electrónico'),
+      'chofer@ecoruta.test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Contraseña'),
+      'secreto123',
+    );
+    await tester.tap(find.text('Ingresar'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ruta del 18-11-2026'), findsOneWidget);
+    expect(await db.recoleccionesPendientes(), isEmpty);
+  });
 }

@@ -143,6 +143,23 @@ class Parada {
     );
   }
 
+  /// La parada vuelve a pendiente (su recolección fue rechazada o descartada).
+  Parada desmarcarRecolectada() {
+    return Parada(
+      id: id,
+      puntoId: puntoId,
+      orden: orden,
+      nombre: nombre,
+      direccion: direccion,
+      ubicacion: ubicacion,
+      estadoLlenadoInicial: estadoLlenadoInicial,
+      estado: EstadoParada.pendiente,
+      distanciaTramoKm: distanciaTramoKm,
+      duracionTramoMin: duracionTramoMin,
+      horaEstimada: horaEstimada,
+    );
+  }
+
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
     'orden_parada': orden,

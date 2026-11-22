@@ -71,6 +71,16 @@ class AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authProvider);
+    ref.listen<String?>(authProvider.select((AuthSession? s) => s?.token), (
+      String? antes,
+      String? ahora,
+    ) {
+      // Al cerrar sesión (o si el token vence con la navegación abierta) se
+      // vuelve a la raíz: ninguna pantalla de la sesión anterior queda encima.
+      if (antes != null && ahora == null) {
+        Navigator.of(context).popUntil((Route<void> r) => r.isFirst);
+      }
+    });
     return switch (session?.role) {
       null => const LoginScreen(),
       UserRole.administrador => const AdminShellScreen(),

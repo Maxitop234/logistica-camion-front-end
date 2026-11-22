@@ -9,6 +9,7 @@ import '../../../core/widgets/error_retry.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../application/ruta_activa_notifier.dart';
 import '../application/sync_outbox_service.dart';
+import 'cola_offline_widgets.dart';
 import 'mi_ruta_section.dart';
 import 'parada_widgets.dart';
 
@@ -41,6 +42,8 @@ class RecoleccionSection extends ConsumerWidget {
         const SizedBox(height: 12),
         const SyncEstadoCard(),
         const SizedBox(height: 16),
+        const RecoleccionesFallidasCard(),
+        const AvisoColaRetenida(),
         jornada.when(
           loading: () => const Padding(
             padding: EdgeInsets.all(40),

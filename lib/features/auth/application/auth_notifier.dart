@@ -12,6 +12,7 @@ const String _emailKey = 'auth_email';
 const String _nombreKey = 'auth_nombre';
 const String _isActiveKey = 'auth_is_active';
 const String _avatarKey = 'auth_avatar';
+const String _userIdKey = 'auth_user_id';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (Ref ref) => AuthRepository(ref.watch(httpClientProvider)),
@@ -32,6 +33,11 @@ class AuthNotifier extends Notifier<AuthSession?> {
     if (token == null || role == null || email == null) {
       return null;
     }
+    final userId = prefs.getInt(_userIdKey);
+    if (userId == null) {
+      // Sesión guardada antes de persistir el id: se completa en segundo plano.
+      Future<void>.microtask(_completarUserId);
+    }
     return AuthSession(
       token: token,
       role: role,
@@ -39,7 +45,21 @@ class AuthNotifier extends Notifier<AuthSession?> {
       nombre: prefs.getString(_nombreKey),
       isActive: prefs.getBool(_isActiveKey) ?? true,
       avatar: AvatarConfig.fromEncoded(prefs.getString(_avatarKey)),
+      userId: userId,
     );
+  }
+
+  Future<void> _completarUserId() async {
+    final actual = state;
+    if (actual == null || actual.userId != null) {
+      return;
+    }
+    final id = await ref.read(authRepositoryProvider).idDeUsuario(actual.token);
+    if (id == null || !ref.mounted || state?.token != actual.token) {
+      return;
+    }
+    await ref.read(sharedPreferencesProvider).setInt(_userIdKey, id);
+    state = state!.copyWith(userId: id);
   }
 
   /// Inicia sesión y la guarda; lanza [AuthException] si falla.
@@ -57,6 +77,9 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.setString(_emailKey, session.email);
     await prefs.setBool(_isActiveKey, session.isActive);
     await prefs.setString(_avatarKey, session.avatar.toEncoded());
+    if (session.userId != null) {
+      await prefs.setInt(_userIdKey, session.userId!);
+    }
     if (session.nombre != null) {
       await prefs.setString(_nombreKey, session.nombre!);
     }
@@ -95,6 +118,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.remove(_nombreKey);
     await prefs.remove(_isActiveKey);
     await prefs.remove(_avatarKey);
+    await prefs.remove(_userIdKey);
     state = null;
     // La ruta guardada es de quien cerró sesión: otro chofer en el mismo
     // teléfono no debe verla sin señal. La cola pendiente se conserva.

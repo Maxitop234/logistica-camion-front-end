@@ -24,6 +24,7 @@ class AuthSession {
     this.nombre,
     this.isActive = true,
     this.avatar = AvatarConfig.predeterminado,
+    this.userId,
   });
 
   final String token;
@@ -33,14 +34,20 @@ class AuthSession {
   final bool isActive;
   final AvatarConfig avatar;
 
-  AuthSession copyWith({bool? isActive, AvatarConfig? avatar}) => AuthSession(
-    token: token,
-    role: role,
-    email: email,
-    nombre: nombre,
-    isActive: isActive ?? this.isActive,
-    avatar: avatar ?? this.avatar,
-  );
+  /// Id del usuario en el backend; distingue de quién es cada elemento de la
+  /// cola offline. Null en sesiones guardadas antes de que se persistiera.
+  final int? userId;
+
+  AuthSession copyWith({bool? isActive, AvatarConfig? avatar, int? userId}) =>
+      AuthSession(
+        token: token,
+        role: role,
+        email: email,
+        nombre: nombre,
+        isActive: isActive ?? this.isActive,
+        avatar: avatar ?? this.avatar,
+        userId: userId ?? this.userId,
+      );
 }
 
 /// Error de autenticación con un mensaje apto para mostrar al usuario.

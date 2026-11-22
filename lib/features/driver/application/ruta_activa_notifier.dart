@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
+import '../../auth/application/auth_notifier.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../data/ruta_chofer_repository.dart';
 import 'sync_outbox_service.dart';
@@ -41,6 +42,8 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
 
   @override
   Future<JornadaChofer> build() async {
+    // Otro usuario en el mismo teléfono: la ruta y el avance se recargan.
+    final userId = ref.watch(authProvider.select((s) => s?.userId));
     _pollingTimer?.cancel();
     final intervalo = ref.watch(intervaloPollingRutaChoferProvider);
     if (intervalo != null) {
@@ -59,8 +62,14 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
       SyncState? antes,
       SyncState ahora,
     ) {
-      if (antes != null && ahora.pendientes < antes.pendientes) {
-        _refrescarMarcasPendientes();
+      if (antes != null &&
+          (ahora.pendientes < antes.pendientes ||
+              ahora.fallidas.length != antes.fallidas.length)) {
+        unawaited(_refrescarMarcasPendientes());
+      }
+      if (antes != null && ahora.fallidas.length > antes.fallidas.length) {
+        // Un rechazo suele significar que la ruta cambió (p. ej. se canceló).
+        unawaited(_consultarActualizacion());
       }
     });
 
@@ -91,7 +100,7 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
       await _db.borrarRutas();
       return JornadaChofer(cancelada: cancelada);
     }
-    ruta = await _aplicarPendientes(ruta);
+    ruta = await _aplicarPendientes(ruta, userId);
     await _guardar(ruta);
     return JornadaChofer(ruta: ruta, desdeCache: desdeCache);
   }
@@ -165,10 +174,24 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
 
   /// Marca como recolectadas (y por sincronizar) las paradas que siguen en la
   /// cola offline; el backend aún no las conoce.
-  Future<RutaActiva> _aplicarPendientes(RutaActiva ruta) async {
+  Future<RutaActiva> _aplicarPendientes(RutaActiva ruta, [int? userId]) async {
+    final uid = userId ?? ref.read(authProvider)?.userId;
+    // Sin usuario conocido no se mezcla ninguna cola con la ruta.
     final pendientes = <int, PendingCollection>{
-      for (final PendingCollection p in await _db.recoleccionesPendientes())
-        if (p.rutaId == ruta.id) p.puntoId: p,
+      if (uid != null)
+        for (final PendingCollection p in await _db.recoleccionesPendientes(
+          userId: uid,
+        ))
+          if (p.rutaId == ruta.id) p.puntoId: p,
+    };
+    // Una recolección rechazada por el servidor no está hecha: la parada
+    // vuelve a quedar pendiente.
+    final fallidas = <int>{
+      if (uid != null)
+        for (final PendingCollection p in await _db.recoleccionesFallidas(
+          userId: uid,
+        ))
+          if (p.rutaId == ruta.id) p.puntoId,
     };
     return ruta.copyWith(
       paradas: <Parada>[
@@ -179,6 +202,10 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
               observaciones: r.observaciones,
               pendienteSincronizar: true,
             )
+          else if (p.recolectada &&
+              p.pendienteSincronizar &&
+              fallidas.contains(p.puntoId))
+            p.desmarcarRecolectada()
           else if (p.recolectada && p.pendienteSincronizar)
             p.marcarRecolectada(
               hora: p.horaReal ?? DateTime.now(),

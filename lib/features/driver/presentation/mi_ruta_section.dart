@@ -27,6 +27,7 @@ import '../../rutas/domain/ruta_activa.dart';
 import '../../navegacion/application/simulador_notifier.dart';
 import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
+import 'cola_offline_widgets.dart';
 import 'parada_widgets.dart';
 
 /// Sección "Mi ruta": resumen de la ruta del día, siguiente parada, mapa
@@ -57,6 +58,7 @@ class MiRutaSection extends ConsumerWidget {
         final siguiente = ruta.siguienteParada;
         return Column(
           children: <Widget>[
+            const RecoleccionesFallidasCard(),
             if (j.desdeCache) ...<Widget>[
               const AvisoSinConexion(),
               const SizedBox(height: 12),
