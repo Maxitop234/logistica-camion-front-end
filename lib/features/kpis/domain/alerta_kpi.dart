@@ -75,6 +75,7 @@ class AlertaKpi {
     required this.detalle,
     required this.recomendacion,
     this.kpi,
+    this.gravedad = 0,
   });
 
   /// Devuelve null si el tipo no es conocido (versiones futuras del backend).
@@ -91,6 +92,7 @@ class AlertaKpi {
       detalle: (j['detalle'] as String?) ?? '',
       recomendacion: (j['recomendacion'] as String?) ?? '',
       kpi: j['kpi'] as String?,
+      gravedad: (j['gravedad'] as num?)?.toDouble() ?? 0,
     );
   }
 
@@ -104,4 +106,8 @@ class AlertaKpi {
 
   /// Indicador relacionado (p. ej. "KPI-05"), si aplica.
   final String? kpi;
+
+  /// Qué tan grave es frente a otras alertas del mismo tipo (veces superado,
+  /// minutos de desvío, horas sin reporte…); 0 si el servidor no lo informa.
+  final double gravedad;
 }

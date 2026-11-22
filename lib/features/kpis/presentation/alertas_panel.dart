@@ -8,6 +8,7 @@ import '../../../core/widgets/error_retry.dart';
 import '../../rutas/data/rutas_repository.dart';
 import '../application/alertas_notifier.dart';
 import '../domain/alerta_kpi.dart';
+import '../domain/orden_alertas.dart';
 
 /// Colores (fondo / texto / ícono) de una prioridad, todos del tema.
 ({Color fondo, Color texto, Color icono}) _colores(
@@ -167,16 +168,12 @@ class _AlertasPanelState extends ConsumerState<AlertasPanel> {
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text('No hay alertas pendientes en el periodo.'),
           ),
-        for (final CategoriaAlerta c in CategoriaAlerta.values)
-          if (pendientes.any((AlertaKpi a) => a.tipo.categoria == c))
-            _Grupo(
-              categoria: c,
-              onRevisar: () => setState(() => _expandidoUsuario = true),
-              alertas: <AlertaKpi>[
-                for (final AlertaKpi a in pendientes)
-                  if (a.tipo.categoria == c) a,
-              ],
-            ),
+        for (final SeccionAlertas s in ordenarSecciones(pendientes))
+          _Grupo(
+            categoria: s.categoria,
+            onRevisar: () => setState(() => _expandidoUsuario = true),
+            alertas: s.alertas,
+          ),
         if (yaRevisadas.isNotEmpty) ...<Widget>[
           const SizedBox(height: 12),
           Wrap(
