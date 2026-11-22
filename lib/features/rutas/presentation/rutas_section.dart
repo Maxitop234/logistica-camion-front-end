@@ -12,6 +12,7 @@ import '../../camiones/application/camiones_notifier.dart';
 import '../../camiones/domain/camion.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../../choferes/domain/chofer.dart';
+import '../../desvios/presentation/calles_problematicas_card.dart';
 import '../application/ruta_resaltada_notifier.dart';
 import '../application/rutas_notifier.dart';
 import '../data/rutas_repository.dart';
@@ -34,6 +35,8 @@ class RutasSection extends StatelessWidget {
         GeneradorRutaCard(),
         SizedBox(height: 20),
         ListadoRutas(),
+        SizedBox(height: 20),
+        CallesProblematicasCard(),
       ],
     );
   }

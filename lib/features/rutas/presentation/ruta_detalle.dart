@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/format/formatos.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_map.dart';
+import '../../desvios/application/desvios_notifiers.dart';
+import '../../desvios/domain/desvio.dart';
 import '../domain/estado_llenado.dart';
 import '../domain/planta.dart';
 import '../domain/polyline.dart';
@@ -64,15 +67,31 @@ MapaMarcador marcadorPlanta(BuildContext context) {
   );
 }
 
-/// Detalle de una ruta: resumen, mapa y paradas ordenadas.
-class RutaDetalle extends StatelessWidget {
+/// Detalle de una ruta: resumen, mapa y paradas ordenadas. Si la ruta está en
+/// curso o terminada compara el recorrido planificado con la traza real.
+class RutaDetalle extends ConsumerWidget {
   const RutaDetalle({super.key, required this.ruta});
 
   final RutaActiva ruta;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final conSeguimiento =
+        ruta.estado == EstadoRuta.enCurso ||
+        ruta.estado == EstadoRuta.completada;
+    final seguimiento = conSeguimiento
+        ? ref
+              .watch(
+                seguimientoRutaProvider((
+                  rutaId: ruta.id,
+                  enCurso: ruta.estado == EstadoRuta.enCurso,
+                )),
+              )
+              .value
+        : null;
+    final comparar = seguimiento != null && seguimiento.hayTraza;
+    final reales = seguimiento?.traza.puntosReales ?? const <GeoPunto>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -80,17 +99,56 @@ class RutaDetalle extends StatelessWidget {
         const SizedBox(height: 16),
         EcoMap(
           semanticLabel: 'Mapa de la ruta ${ruta.id}',
-          trazado: trazadoDeRuta(ruta),
+          trazado: comparar ? const <GeoPunto>[] : trazadoDeRuta(ruta),
+          trazadosTenues: comparar
+              ? seguimiento.noSeguidos
+              : const <List<GeoPunto>>[],
+          trazadoReal: comparar ? reales : const <GeoPunto>[],
           marcadores: <MapaMarcador>[
             marcadorPlanta(context),
             for (final Parada p in ruta.paradas) marcadorParada(context, p),
+            if (comparar && ruta.estado == EstadoRuta.enCurso)
+              MapaMarcador(
+                posicion: reales.last,
+                descripcion:
+                    'Posición actual del camión ${ruta.camionPatente ?? ''}'
+                        .trim(),
+                fondo: scheme.primary,
+                texto: scheme.onPrimary,
+                borde: scheme.onPrimary,
+                icono: Icons.local_shipping_rounded,
+                destacado: true,
+              ),
           ],
         ),
         const SizedBox(height: 10),
         Text(
-          'Mapa OpenStreetMap. Sale y vuelve a la $plantaTerranovaNombre.',
+          comparar
+              ? 'Línea azul: recorrido real del camión. Rojo tenue: parte de '
+                    'lo planificado que no se recorrió o no se siguió.'
+              : 'Mapa OpenStreetMap. Sale y vuelve a la $plantaTerranovaNombre.',
           style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
         ),
+        if (seguimiento != null && seguimiento.desvios.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          Text(
+            'Desvíos detectados (${seguimiento.desvios.length})',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 8),
+          for (final DesvioRuta d in seguimiento.desvios)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(
+                '${horaCorta(d.inicio)} · ${d.distanciaM} m fuera de ruta '
+                '(hasta ${d.maxSeparacionM} m) · '
+                '${d.motivo?.etiqueta ?? 'sin motivo informado'}'
+                '${d.motivoTexto == null ? '' : ': ${d.motivoTexto}'}',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+        ],
         const SizedBox(height: 16),
         Text(
           'Paradas en orden',

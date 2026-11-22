@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/widgets/responsive_shell_scaffold.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../desvios/application/desvios_notifiers.dart';
+import '../../desvios/presentation/desvios_chofer_section.dart';
 import '../../licencia/application/licencia_notifiers.dart';
 import '../../licencia/presentation/mi_licencia_section.dart';
 import '../../settings/presentation/settings_screen.dart';
@@ -57,6 +59,11 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
           icon: Icons.verified_user_outlined,
           selectedIcon: Icons.verified_user_rounded,
         ),
+        ShellDestination(
+          label: 'Desvíos',
+          icon: Icons.u_turn_right_outlined,
+          selectedIcon: Icons.u_turn_right_rounded,
+        ),
       ],
       selectedIndex: _selectedIndex,
       onDestinationSelected: (int i) => setState(() => _selectedIndex = i),
@@ -73,9 +80,11 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
       body: KeyedSubtree(
         key: ValueKey<int>(_selectedIndex),
         child: RefreshIndicator(
-          onRefresh: () => _selectedIndex == 2
-              ? ref.refresh(licenciaChoferProvider.future)
-              : ref.refresh(rutaActivaProvider.future),
+          onRefresh: () => switch (_selectedIndex) {
+            2 => ref.refresh(licenciaChoferProvider.future),
+            3 => ref.refresh(desviosChoferProvider.future),
+            _ => ref.refresh(rutaActivaProvider.future),
+          },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(20),
@@ -85,7 +94,8 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
                 child: switch (_selectedIndex) {
                   0 => const MiRutaSection(),
                   1 => const RecoleccionSection(),
-                  _ => const MiLicenciaSection(),
+                  2 => const MiLicenciaSection(),
+                  _ => const DesviosChoferSection(),
                 },
               ),
             ),

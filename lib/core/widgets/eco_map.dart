@@ -174,6 +174,7 @@ class EcoMap extends ConsumerStatefulWidget {
     required this.marcadores,
     this.trazado = const <GeoPunto>[],
     this.trazadoReal = const <GeoPunto>[],
+    this.trazadosTenues = const <List<GeoPunto>>[],
     this.semanticLabel = 'Mapa de OpenStreetMap',
     this.mostrarFlechas = true,
     this.permitirPantallaCompleta = true,
@@ -189,6 +190,10 @@ class EcoMap extends ConsumerStatefulWidget {
 
   /// Traza real recorrida por GPS (polilínea secundaria para contraste).
   final List<GeoPunto> trazadoReal;
+
+  /// Tramos planificados que no se recorrieron (se dibujan en rojo tenue,
+  /// debajo de la traza real).
+  final List<List<GeoPunto>> trazadosTenues;
   final String semanticLabel;
   final bool mostrarFlechas;
   final bool permitirPantallaCompleta;
@@ -339,6 +344,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               marcadores: widget.marcadores,
               trazado: widget.trazado,
               trazadoReal: widget.trazadoReal,
+              trazadosTenues: widget.trazadosTenues,
               semanticLabel: widget.semanticLabel,
               mostrarFlechas: widget.mostrarFlechas,
               permitirPantallaCompleta: false,
@@ -478,9 +484,20 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                             : const TileDisplay.fadeIn(),
                       ),
                       if (widget.trazado.length >= 2 ||
-                          widget.trazadoReal.length >= 2)
+                          widget.trazadoReal.length >= 2 ||
+                          widget.trazadosTenues.isNotEmpty)
                         PolylineLayer(
                           polylines: <Polyline>[
+                            for (final List<GeoPunto> t
+                                in widget.trazadosTenues)
+                              Polyline(
+                                points: <LatLng>[
+                                  for (final GeoPunto p in t)
+                                    LatLng(p.latitud, p.longitud),
+                                ],
+                                strokeWidth: 5,
+                                color: scheme.error.withValues(alpha: 0.4),
+                              ),
                             if (widget.trazado.length >= 2)
                               Polyline(
                                 points: <LatLng>[
