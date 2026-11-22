@@ -176,6 +176,8 @@ class EcoMap extends ConsumerStatefulWidget {
     this.trazado = const <GeoPunto>[],
     this.trazadoReal = const <GeoPunto>[],
     this.trazadosTenues = const <List<GeoPunto>>[],
+    this.capaRuta,
+    this.marcadoresRuta = const <Marker>[],
     this.semanticLabel = 'Mapa de OpenStreetMap',
     this.mostrarFlechas = true,
     this.permitirPantallaCompleta = true,
@@ -195,6 +197,15 @@ class EcoMap extends ConsumerStatefulWidget {
   /// Tramos planificados que no se recorrieron (se dibujan en rojo tenue,
   /// debajo de la traza real).
   final List<List<GeoPunto>> trazadosTenues;
+
+  /// Capa propia para dibujar la ruta (p. ej. `CapaRutaNavegacion`). Si se
+  /// define, reemplaza la polilínea de [trazado] y sus flechas sueltas; el
+  /// [trazado] solo se usa para encuadrar el mapa.
+  final Widget? capaRuta;
+
+  /// Marcadores ya armados que se dibujan encima de [marcadores] (paradas y
+  /// camión con el mismo aspecto que la navegación).
+  final List<Marker> marcadoresRuta;
   final String semanticLabel;
   final bool mostrarFlechas;
   final bool permitirPantallaCompleta;
@@ -346,6 +357,8 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               trazado: widget.trazado,
               trazadoReal: widget.trazadoReal,
               trazadosTenues: widget.trazadosTenues,
+              capaRuta: widget.capaRuta,
+              marcadoresRuta: widget.marcadoresRuta,
               semanticLabel: widget.semanticLabel,
               mostrarFlechas: widget.mostrarFlechas,
               permitirPantallaCompleta: false,
@@ -362,7 +375,9 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   /// Calcula flechas direccionales espaciadas a lo largo de la polilínea con su
   /// rumbo geográfico (en radianes, 0 = Norte).
   List<_FlechaRuta> _calcularFlechas() {
-    if (!widget.mostrarFlechas || widget.trazado.length < 2) {
+    if (!widget.mostrarFlechas ||
+        widget.capaRuta != null ||
+        widget.trazado.length < 2) {
       return const <_FlechaRuta>[];
     }
     final pts = widget.trazado;
@@ -484,7 +499,9 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                             ? const TileDisplay.instantaneous()
                             : const TileDisplay.fadeIn(),
                       ),
-                      if (widget.trazado.length >= 2 ||
+                      ?widget.capaRuta,
+                      if ((widget.capaRuta == null &&
+                              widget.trazado.length >= 2) ||
                           widget.trazadoReal.length >= 2 ||
                           widget.trazadosTenues.isNotEmpty)
                         PolylineLayer(
@@ -499,7 +516,8 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                                 strokeWidth: 5,
                                 color: scheme.error.withValues(alpha: 0.4),
                               ),
-                            if (widget.trazado.length >= 2)
+                            if (widget.capaRuta == null &&
+                                widget.trazado.length >= 2)
                               Polyline(
                                 points: <LatLng>[
                                   for (final GeoPunto p in widget.trazado)
@@ -564,6 +582,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                         markers: <Marker>[
                           for (final MapaMarcador m in widget.marcadores)
                             _marcador(m),
+                          ...widget.marcadoresRuta,
                         ],
                       ),
                     ],

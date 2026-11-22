@@ -24,6 +24,37 @@ void main() {
       expect(p.indice, 1);
     });
 
+    test('tramo activo: del camión a la próxima parada, sin lo recorrido', () {
+      const destino = GeoPunto(-38.70, -72.5925);
+      final tramo = tramoActivoPlanificado(
+        linea,
+        destino: destino,
+        posicion: const GeoPunto(-38.7001, -72.598),
+      );
+      expect(tramo.first.longitud, closeTo(-72.598, 1e-4));
+      expect(tramo.last.longitud, closeTo(-72.5925, 1e-4));
+      expect(tramo.length, 3); // inicio, vértice intermedio y destino
+      // Sin GPS parte de la parada anterior; si el camión ya pasó el destino
+      // y no hay parada anterior, el tramo parte del inicio de la ruta.
+      final sinGps = tramoActivoPlanificado(
+        linea,
+        destino: destino,
+        anterior: const GeoPunto(-38.70, -72.5975),
+      );
+      expect(sinGps.first.longitud, closeTo(-72.5975, 1e-4));
+      final pasado = tramoActivoPlanificado(
+        linea,
+        destino: destino,
+        posicion: const GeoPunto(-38.70, -72.591),
+      );
+      expect(pasado.first.longitud, closeTo(-72.60, 1e-4));
+      expect(pasado.last.longitud, closeTo(-72.5925, 1e-4));
+      expect(
+        tramoActivoPlanificado(const <GeoPunto>[], destino: destino),
+        isEmpty,
+      );
+    });
+
     test('puntoEn y desdeProgreso recorren la línea', () {
       final mitad = puntoEn(linea, acum, acum.last / 2);
       expect(mitad.longitud, closeTo(-72.595, 1e-4));
@@ -130,7 +161,7 @@ void main() {
       expect(textoManiobra(paso('turn', mod: 'left')), 'Gira a la izquierda');
       expect(
         textoManiobra(paso('roundabout', salida: 2, calle: 'Av. Alemania')),
-        'En la rotonda toma la segunda salida en Av. Alemania',
+        'Rotonda: 2.ª salida → Av. Alemania',
       );
       expect(textoManiobra(paso('turn', mod: 'uturn')), 'Haz un retorno');
       expect(

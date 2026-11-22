@@ -8,6 +8,7 @@ import '../../support/abrir_seccion.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/database/app_database.dart';
+import 'package:logistica_camion_front_end/features/navegacion/presentation/capa_ruta_navegacion.dart';
 
 import '../../support/admin_harness.dart';
 import '../../support/pump_app.dart';
@@ -312,8 +313,8 @@ void main() {
 
       expect(find.text('Ruta del 18-11-2026'), findsOneWidget);
       expect(find.textContaining('3.4 km · ~7 min'), findsOneWidget);
-      // Flechas direccionales dibujadas sobre la polilínea.
-      expect(find.byIcon(Icons.navigation_rounded), findsWidgets);
+      // Misma capa de ruta que la navegación (flechas continuas, tramo activo).
+      expect(find.byType(CapaRutaNavegacion), findsOneWidget);
 
       // Botón "Abrir en GPS" sin costo de API.
       await tester.tap(find.text('Abrir en GPS'));

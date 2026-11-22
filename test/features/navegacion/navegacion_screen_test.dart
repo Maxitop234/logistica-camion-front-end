@@ -115,7 +115,14 @@ void main() {
     // encuadrar la ruta completa.
     await tester.tap(find.byTooltip('Ver ruta completa'));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Acceso a pie / ingreso'), findsOneWidget);
+    // Solo ícono: el texto aparece al tocarlo y queda dentro de la pantalla.
+    expect(find.text('Acceso a pie / ingreso'), findsNothing);
+    await tester.tap(find.byIcon(Icons.directions_walk_rounded));
+    await tester.pump(const Duration(milliseconds: 300));
+    final etiqueta = tester.getRect(find.text('Acceso a pie / ingreso'));
+    final pantalla = tester.getRect(find.byType(Scaffold).first);
+    expect(pantalla.contains(etiqueta.topLeft), isTrue);
+    expect(pantalla.contains(etiqueta.bottomRight), isTrue);
     // Alternativas con tiempo y km; la más corta no pasa por peaje.
     expect(find.text('Más rápida'), findsOneWidget);
     expect(find.text('Más corta'), findsOneWidget);

@@ -103,6 +103,11 @@ Future<void> pumpApp(
   final sharedPrefs = await SharedPreferences.getInstance();
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
+  // Las flechas animadas del mapa se repiten sin fin: se apagan para que
+  // `pumpAndSettle` termine (en la app real respetan esta misma preferencia).
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' show Marker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
@@ -12,6 +13,9 @@ import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../../core/providers.dart';
 import '../../navegacion/domain/google_maps_url.dart';
+import '../../navegacion/domain/geo.dart';
+import '../../navegacion/presentation/capa_ruta_navegacion.dart';
+import '../../navegacion/presentation/marcadores_navegacion.dart';
 import '../../navegacion/presentation/navegacion_screen.dart';
 import '../../puntos/application/puntos_notifiers.dart';
 import '../../puntos/domain/punto_reciclaje.dart';
@@ -600,31 +604,54 @@ class _MapaRutaCard extends ConsumerWidget {
         .where((PuntoReciclaje p) => !paradaPuntoIds.contains(p.id))
         .toList();
     final siguiente = ruta.siguienteParada;
+    final trazado = _trazado();
+    final posCamion = gps?.posicion;
+    Parada? anterior;
+    for (final Parada p in ruta.paradas) {
+      if (p.recolectada) {
+        anterior = p;
+      }
+    }
+    final activa = siguiente == null
+        ? const <GeoPunto>[]
+        : tramoActivoPlanificado(
+            trazado,
+            destino: siguiente.ubicacion,
+            posicion: posCamion,
+            anterior: anterior?.ubicacion,
+          );
     return EcoCard(
       child: Column(
         children: <Widget>[
           EcoMap(
             semanticLabel: 'Mapa de la ruta con ${ruta.paradas.length} paradas',
-            trazado: _trazado(),
+            trazado: trazado,
+            capaRuta: CapaRutaNavegacion(
+              planificada: trazado,
+              activa: activa,
+              colorActivo: context.eco.info,
+              colorTenue: scheme.onSurfaceVariant,
+              colorBorde: scheme.surface,
+              animar: !MediaQuery.disableAnimationsOf(context),
+            ),
             marcadores: <MapaMarcador>[
               for (final PuntoReciclaje p in otrosPuntos)
                 _marcadorPuntoSoloLectura(context, p),
+            ],
+            marcadoresRuta: <Marker>[
               for (final Parada p in ruta.paradas)
-                _marcadorParada(
+                marcadorParadaNavegacion(
                   context,
                   p,
                   p.id == siguiente?.id,
-                  puntosPorId[p.puntoId],
+                  onTap: () =>
+                      _verDetalleParada(context, p, puntosPorId[p.puntoId]),
                 ),
-              if (gps?.posicion case final GeoPunto pos?)
-                MapaMarcador(
-                  posicion: pos,
-                  descripcion: 'Camión ${ruta.camionPatente ?? ''}'.trim(),
-                  fondo: scheme.primary,
-                  texto: scheme.onPrimary,
-                  borde: scheme.onPrimary,
-                  icono: Icons.local_shipping_rounded,
-                  destacado: true,
+              if (posCamion != null)
+                marcadorCamionNavegacion(
+                  posCamion,
+                  activa.length >= 2 ? rumboGrados(activa[0], activa[1]) : 0,
+                  rotado: false,
                 ),
             ],
           ),
@@ -637,14 +664,12 @@ class _MapaRutaCard extends ConsumerWidget {
     );
   }
 
-  MapaMarcador _marcadorParada(
+  void _verDetalleParada(
     BuildContext context,
     Parada p,
-    bool destacada,
     PuntoReciclaje? puntoReal,
   ) {
     final estado = p.recolectada ? EstadoLlenado.vacio : p.estadoLlenadoInicial;
-    final c = coloresLlenado(context, estado);
     final detalle =
         puntoReal ??
         PuntoReciclaje(
@@ -659,17 +684,7 @@ class _MapaRutaCard extends ConsumerWidget {
           estadoLlenado: estado,
           origenActualizacion: 'manual',
         );
-    return MapaMarcador(
-      posicion: p.ubicacion,
-      descripcion: 'Parada ${p.orden}: ${p.nombre} (${estadoParadaTexto(p)})',
-      fondo: c.fondo,
-      texto: c.texto,
-      borde: c.borde,
-      etiqueta: '${p.orden}',
-      destacado: destacada,
-      onTap: () =>
-          showPuntoDetalleDialog(context, punto: detalle, esAdmin: false),
-    );
+    showPuntoDetalleDialog(context, punto: detalle, esAdmin: false);
   }
 }
 

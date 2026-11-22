@@ -165,3 +165,37 @@ List<GeoPunto> desdeProgreso(
   }
   return <GeoPunto>[puntoEn(linea, acum, progresoM), ...linea.sublist(i + 1)];
 }
+
+/// Tramo de la ruta planificada [planificada] que falta para llegar a
+/// [destino]: parte de [posicion] (o, sin GPS, de [anterior], o del inicio) y
+/// termina en la proyección de [destino]. Vacío si no hay tramo por delante.
+List<GeoPunto> tramoActivoPlanificado(
+  List<GeoPunto> planificada, {
+  required GeoPunto destino,
+  GeoPunto? posicion,
+  GeoPunto? anterior,
+}) {
+  if (planificada.length < 2) {
+    return const <GeoPunto>[];
+  }
+  final acum = acumulado(planificada);
+  final fin = proyectar(planificada, acum, destino).progresoM;
+  double inicioDe(GeoPunto? p) =>
+      p == null ? 0 : proyectar(planificada, acum, p).progresoM;
+  var inicio = inicioDe(posicion ?? anterior);
+  if (inicio >= fin) {
+    inicio = inicioDe(anterior);
+  }
+  if (inicio >= fin) {
+    return const <GeoPunto>[];
+  }
+  final desde = desdeProgreso(planificada, acum, inicio);
+  final acumDesde = acumulado(desde);
+  final largo = fin - inicio;
+  final r = <GeoPunto>[
+    for (var i = 0; i < desde.length; i++)
+      if (acumDesde[i] < largo) desde[i],
+    puntoEn(desde, acumDesde, largo),
+  ];
+  return r.length < 2 ? const <GeoPunto>[] : r;
+}

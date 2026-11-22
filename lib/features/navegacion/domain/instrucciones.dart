@@ -51,15 +51,6 @@ String _lado(String? modificador) => switch (modificador) {
   _ => '',
 };
 
-String _ordinal(int n) => switch (n) {
-  1 => 'primera',
-  2 => 'segunda',
-  3 => 'tercera',
-  4 => 'cuarta',
-  5 => 'quinta',
-  _ => '$n',
-};
-
 /// Texto en español de la maniobra que ocurre al comienzo de [paso]
 /// (por ejemplo "Gira a la derecha en Av. Alemania").
 String textoManiobra(PasoNavegacion paso) {
@@ -75,9 +66,11 @@ String textoManiobra(PasoNavegacion paso) {
     case 'rotary':
     case 'roundabout turn':
       final salida = paso.salidaRotonda;
-      return salida == null
-          ? 'Entra a la rotonda$en'
-          : 'En la rotonda toma la ${_ordinal(salida)} salida$en';
+      if (salida == null) {
+        return 'Entra a la rotonda$en';
+      }
+      // Frase corta: cabe completa en dos líneas aun con calles largas.
+      return 'Rotonda: $salida.ª salida${calle.isEmpty ? '' : ' → $calle'}';
     case 'exit roundabout':
     case 'exit rotary':
       return 'Sal de la rotonda$en';
@@ -139,4 +132,31 @@ String duracionLegible(double segundos) {
     return '${min < 1 ? 1 : min} min';
   }
   return '${min ~/ 60} h ${(min % 60).toString().padLeft(2, '0')} min';
+}
+
+const Map<String, String> _abreviaturas = <String, String>{
+  'Avenida': 'Av.',
+  'Pasaje': 'Pje.',
+  'Presidente': 'Pdte.',
+  'Doctor': 'Dr.',
+  'General': 'Gral.',
+  'Capitán': 'Cap.',
+  'Ingeniero': 'Ing.',
+  'Carretera': 'Ruta',
+  'Camino': 'Cam.',
+  'Poniente': 'Pte.',
+  'Oriente': 'Ote.',
+};
+
+/// Versión abreviada de [texto] para cuando no cabe en la tarjeta de
+/// instrucción ("Avenida" → "Av.", "Presidente" → "Pdte.", …).
+String abreviarTexto(String texto) {
+  var r = texto;
+  _abreviaturas.forEach((String largo, String corto) {
+    r = r.replaceAll(
+      RegExp('(?<!\\p{L})$largo(?!\\p{L})', unicode: true),
+      corto,
+    );
+  });
+  return r;
 }

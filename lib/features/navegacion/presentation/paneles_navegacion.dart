@@ -122,17 +122,7 @@ class PanelInstruccion extends StatelessWidget {
                         height: 1.0,
                       ),
                     ),
-                    Text(
-                      instruccion,
-                      maxLines: 2,
-                      overflow: TextOverflow.fade,
-                      style: TextStyle(
-                        color: texto,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        height: 1.15,
-                      ),
-                    ),
+                    TextoEnDosLineas(instruccion, color: texto),
                   ],
                 ),
               ),
@@ -546,6 +536,119 @@ class _BarraInferiorState extends State<BarraInferior> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Texto que debe verse completo en [maxLineas] líneas: baja la fuente desde
+/// [maximo] hasta [minimo] (nunca menos de 14 px); si aun así no cabe usa la
+/// versión abreviada ([abreviarTexto]) y solo como último recurso recorta con
+/// puntos suspensivos.
+class TextoEnDosLineas extends StatelessWidget {
+  const TextoEnDosLineas(
+    this.texto, {
+    super.key,
+    required this.color,
+    this.maximo = 18,
+    this.minimo = 14,
+    this.maxLineas = 2,
+  });
+
+  final String texto;
+  final Color color;
+  final double maximo;
+  final double minimo;
+  final int maxLineas;
+
+  static bool _cabe(
+    String texto,
+    double tamano,
+    double ancho,
+    int maxLineas,
+    TextScaler escala,
+    TextDirection direccion,
+  ) {
+    final p = TextPainter(
+      text: TextSpan(
+        text: texto,
+        style: TextStyle(
+          fontSize: tamano,
+          fontWeight: FontWeight.w700,
+          height: 1.15,
+        ),
+      ),
+      textDirection: direccion,
+      textScaler: escala,
+      maxLines: maxLineas,
+    )..layout(maxWidth: ancho);
+    final r = !p.didExceedMaxLines;
+    p.dispose();
+    return r;
+  }
+
+  /// Mayor tamaño de fuente (entre [minimo] y [maximo]) con el que [texto]
+  /// cabe en [maxLineas] líneas de [ancho] píxeles; [minimo] si no cabe.
+  static double tamanoQueCabe({
+    required String texto,
+    required double ancho,
+    required double maximo,
+    required double minimo,
+    required int maxLineas,
+    required TextScaler escala,
+    TextDirection direccion = TextDirection.ltr,
+  }) {
+    for (var t = maximo; t > minimo; t--) {
+      if (_cabe(texto, t, ancho, maxLineas, escala, direccion)) {
+        return t;
+      }
+    }
+    return minimo;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final escala = MediaQuery.textScalerOf(context);
+    final direccion = Directionality.of(context);
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints c) {
+        var mostrado = texto;
+        var tamano = maximo;
+        if (c.maxWidth.isFinite) {
+          tamano = tamanoQueCabe(
+            texto: texto,
+            ancho: c.maxWidth,
+            maximo: maximo,
+            minimo: minimo,
+            maxLineas: maxLineas,
+            escala: escala,
+            direccion: direccion,
+          );
+          if (tamano <= minimo &&
+              !_cabe(texto, minimo, c.maxWidth, maxLineas, escala, direccion)) {
+            mostrado = abreviarTexto(texto);
+            tamano = tamanoQueCabe(
+              texto: mostrado,
+              ancho: c.maxWidth,
+              maximo: maximo,
+              minimo: minimo,
+              maxLineas: maxLineas,
+              escala: escala,
+              direccion: direccion,
+            );
+          }
+        }
+        return Text(
+          mostrado,
+          maxLines: maxLineas,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: color,
+            fontSize: tamano,
+            fontWeight: FontWeight.w700,
+            height: 1.15,
+          ),
+        );
+      },
     );
   }
 }

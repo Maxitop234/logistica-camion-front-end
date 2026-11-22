@@ -17,6 +17,7 @@ import '../application/simulador_notifier.dart';
 import '../domain/geo.dart';
 import '../domain/google_maps_url.dart';
 import 'capa_ruta_navegacion.dart';
+import 'marcadores_navegacion.dart';
 import 'panel_simulador.dart';
 import 'paneles_navegacion.dart';
 
@@ -263,26 +264,14 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
               MarkerLayer(
                 markers: <Marker>[
                   for (final Parada p in ruta.paradas)
-                    _marcadorParada(context, p, p.id == siguiente?.id),
+                    marcadorParadaNavegacion(context, p, p.id == siguiente?.id),
                   if (tramo != null && tramo.tieneAccesoAPie)
-                    Marker(
-                      point: LatLng(
-                        tramo.destinoCalle!.latitud,
-                        tramo.destinoCalle!.longitud,
-                      ),
-                      width: 150,
-                      height: 44,
-                      child: const _EtiquetaAcceso(),
-                    ),
+                    marcadorAccesoAPie(tramo.destinoCalle!),
                   if (nav.posicion case final GeoPunto pos?)
-                    Marker(
-                      point: LatLng(pos.latitud, pos.longitud),
-                      width: 52,
-                      height: 52,
-                      child: _MarcadorCamion(
-                        rumbo: nav.rumbo,
-                        rotado: _siguiendo,
-                      ),
+                    marcadorCamionNavegacion(
+                      pos,
+                      nav.rumbo,
+                      rotado: _siguiendo,
                     ),
                 ],
               ),
@@ -487,114 +476,6 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Marker _marcadorParada(BuildContext context, Parada p, bool destacada) {
-    final scheme = Theme.of(context).colorScheme;
-    final lado = destacada ? 44.0 : 32.0;
-    return Marker(
-      point: LatLng(p.ubicacion.latitud, p.ubicacion.longitud),
-      width: lado,
-      height: lado,
-      child: Semantics(
-        label: 'Parada ${p.orden}: ${p.nombre}',
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: p.recolectada
-                ? scheme.surfaceContainerHighest
-                : (destacada ? scheme.error : scheme.secondary),
-            border: Border.all(color: scheme.surface, width: 3),
-          ),
-          child: Center(
-            child: p.recolectada
-                ? Icon(Icons.check_rounded, size: 18, color: scheme.onSurface)
-                : Text(
-                    '${p.orden}',
-                    style: TextStyle(
-                      color: destacada ? scheme.onError : scheme.onSecondary,
-                      fontWeight: FontWeight.w900,
-                      fontSize: destacada ? 20 : 15,
-                    ),
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MarcadorCamion extends StatelessWidget {
-  const _MarcadorCamion({required this.rumbo, required this.rotado});
-
-  final double rumbo;
-
-  /// En seguimiento el mapa ya gira con el rumbo: la flecha apunta hacia arriba.
-  final bool rotado;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      label: 'Tu camión',
-      child: Transform.rotate(
-        angle: rotado ? 0 : rumbo * 3.141592653589793 / 180,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: scheme.primary,
-            border: Border.all(color: scheme.onPrimary, width: 4),
-            boxShadow: const <BoxShadow>[
-              BoxShadow(blurRadius: 8, color: Color(0x66000000)),
-            ],
-          ),
-          child: Icon(
-            Icons.navigation_rounded,
-            color: scheme.onPrimary,
-            size: 30,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EtiquetaAcceso extends StatelessWidget {
-  const _EtiquetaAcceso();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: BoxDecoration(
-        color: scheme.tertiaryContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.tertiary, width: 2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Icon(
-            Icons.directions_walk_rounded,
-            color: scheme.onTertiaryContainer,
-          ),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              'Acceso a pie / ingreso',
-              maxLines: 2,
-              style: TextStyle(
-                color: scheme.onTertiaryContainer,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
