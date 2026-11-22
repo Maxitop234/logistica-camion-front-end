@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -78,5 +80,20 @@ void main() {
       api.send('GET', '/camiones'),
       throwsA(isA<ApiException>()),
     );
+  });
+
+  testWidgets('una petición colgada termina con ApiException sin código', (
+    WidgetTester tester,
+  ) async {
+    final api = _client(MockClient((_) => Completer<http.Response>().future));
+    ApiException? error;
+    unawaited(
+      api.send('GET', '/camiones').then<void>((_) {}).catchError((Object e) {
+        error = e as ApiException;
+      }),
+    );
+    await tester.pump(tiempoLimitePeticion + const Duration(seconds: 1));
+    expect(error, isNotNull);
+    expect(error!.statusCode, isNull);
   });
 }

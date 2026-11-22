@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -33,6 +34,10 @@ class ArchivoDescargado {
   /// Nombre sugerido por `Content-Disposition` (si viene).
   final String? nombre;
 }
+
+/// Tiempo máximo de espera de una petición. Sin señal real la conexión puede
+/// quedar colgada sin error y la pantalla (o la cola offline) esperaría siempre.
+const Duration tiempoLimitePeticion = Duration(seconds: 30);
 
 /// Cliente JSON autenticado con el token Bearer de la sesión activa.
 class ApiClient {
@@ -120,9 +125,13 @@ class ApiClient {
   Future<http.Response> _ejecutar(http.BaseRequest request) async {
     final http.Response response;
     try {
-      response = await http.Response.fromStream(await client.send(request));
+      response = await (() async => http.Response.fromStream(
+        await client.send(request),
+      ))().timeout(tiempoLimitePeticion);
     } on http.ClientException {
       throw const ApiException('Sin conexión con el servidor.');
+    } on TimeoutException {
+      throw const ApiException('El servidor no responde. Revisa tu conexión.');
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {

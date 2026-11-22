@@ -128,6 +128,10 @@ class SyncOutboxService extends Notifier<SyncState> {
             ? 'Sin conexión. Se reintentará automáticamente.'
             : e.message;
         await _db.registrarFallo(uuids, e.message);
+      } on FormatException {
+        // Respuesta no interpretable: se conserva la cola y se reintenta.
+        error = 'Respuesta inesperada del servidor. Se reintentará.';
+        await _db.registrarFallo(uuids, error);
       }
     }
 
