@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/eco_colors.dart';
+import '../../../core/widgets/eco_map.dart' show tileBuilderModoOscuro;
 import '../../driver/application/ruta_activa_notifier.dart';
 import '../../rutas/domain/polyline.dart';
 import '../../rutas/domain/ruta_activa.dart';
@@ -93,7 +94,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
       ..fitCamera(
         CameraFit.coordinates(
           coordinates: puntos,
-          padding: const EdgeInsets.fromLTRB(32, 220, 32, 200),
+          padding: const EdgeInsets.fromLTRB(32, 180, 72, 160),
         ),
       );
   }
@@ -152,6 +153,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
+    final esOscuro = Theme.of(context).brightness == Brightness.dark;
     final nav = ref.watch(navegacionProvider);
     final ruta = ref.watch(rutaActivaProvider).value?.ruta;
     ref.listen<NavegacionState>(navegacionProvider, (
@@ -247,6 +249,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'cl.terranova.ecoruta',
                 tileProvider: ref.watch(mapTileProviderProvider),
+                tileBuilder: esOscuro ? tileBuilderModoOscuro : null,
               ),
               CapaRutaNavegacion(
                 planificada: _planificada(ruta),
@@ -324,22 +327,16 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                     alignment: Alignment.centerRight,
                     child: Column(
                       children: <Widget>[
-                        _BotonMapa(
+                        _BotonRedondo(
                           icono: Icons.zoom_out_map_rounded,
-                          texto: 'Ver ruta completa',
+                          tooltip: 'Ver ruta completa',
                           onTap: () => _verRutaCompleta(ruta),
                         ),
-                        const SizedBox(height: 8),
-                        _BotonMapa(
-                          icono: Icons.map_outlined,
-                          texto: 'Abrir en Google Maps',
-                          onTap: () => unawaited(_abrirGoogleMaps(ruta)),
-                        ),
                         if (!_siguiendo) ...<Widget>[
-                          const SizedBox(height: 8),
-                          _BotonMapa(
+                          const SizedBox(height: 10),
+                          _BotonRedondo(
                             icono: Icons.my_location_rounded,
-                            texto: 'Recentrar',
+                            tooltip: 'Recentrar',
                             destacado: true,
                             onTap: _recentrar,
                           ),
@@ -383,18 +380,15 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                       alignment: Alignment.centerLeft,
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: () => setState(
-                            () => _simuladorAbierto = !_simuladorAbierto,
-                          ),
-                          icon: const Icon(Icons.science_outlined),
+                        child: ActionChip(
+                          avatar: const Icon(Icons.science_outlined, size: 20),
                           label: Text(
                             _simuladorAbierto
                                 ? 'Ocultar simulador'
                                 : 'Simular ubicación',
+                          ),
+                          onPressed: () => setState(
+                            () => _simuladorAbierto = !_simuladorAbierto,
                           ),
                         ),
                       ),
@@ -431,9 +425,10 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                     ),
                   BarraInferior(
                     nav: nav,
-                    paradasRestantes: pendientes.length,
+                    pendientes: pendientes,
                     segundosTotales: segundosTotales,
                     ahora: reloj,
+                    menu: _menuAcciones(ruta),
                     accion: nav.llegando && nav.llegadaPospuesta
                         ? FilledButton(
                             style: FilledButton.styleFrom(
@@ -454,6 +449,44 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _menuAcciones(RutaActiva ruta) {
+    return PopupMenuButton<String>(
+      tooltip: 'Más opciones',
+      icon: const Icon(Icons.more_horiz_rounded),
+      iconSize: 28,
+      constraints: const BoxConstraints(minWidth: 48),
+      onSelected: (String v) {
+        if (v == 'maps') {
+          unawaited(_abrirGoogleMaps(ruta));
+        } else {
+          Navigator.of(context).pop();
+        }
+      },
+      itemBuilder: (BuildContext _) => const <PopupMenuEntry<String>>[
+        PopupMenuItem<String>(
+          value: 'maps',
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.map_outlined),
+              SizedBox(width: 12),
+              Text('Abrir en Google Maps'),
+            ],
+          ),
+        ),
+        PopupMenuItem<String>(
+          value: 'terminar',
+          child: Row(
+            children: <Widget>[
+              Icon(Icons.stop_circle_outlined),
+              SizedBox(width: 12),
+              Text('Terminar navegación'),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -566,16 +599,16 @@ class _EtiquetaAcceso extends StatelessWidget {
   }
 }
 
-class _BotonMapa extends StatelessWidget {
-  const _BotonMapa({
+class _BotonRedondo extends StatelessWidget {
+  const _BotonRedondo({
     required this.icono,
-    required this.texto,
+    required this.tooltip,
     required this.onTap,
     this.destacado = false,
   });
 
   final IconData icono;
-  final String texto;
+  final String tooltip;
   final VoidCallback onTap;
   final bool destacado;
 
@@ -584,35 +617,15 @@ class _BotonMapa extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Material(
       color: destacado ? scheme.primary : scheme.surface,
+      shape: const CircleBorder(),
       elevation: 6,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Icon(
-                  icono,
-                  color: destacado ? scheme.onPrimary : scheme.onSurface,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  texto,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: destacado ? scheme.onPrimary : scheme.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      child: IconButton(
+        tooltip: tooltip,
+        iconSize: 26,
+        constraints: const BoxConstraints.tightFor(width: 52, height: 52),
+        color: destacado ? scheme.onPrimary : scheme.onSurface,
+        icon: Icon(icono),
+        onPressed: onTap,
       ),
     );
   }

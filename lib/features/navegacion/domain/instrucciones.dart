@@ -101,6 +101,26 @@ String textoManiobra(PasoNavegacion paso) {
   return 'Gira $lado$en';
 }
 
+/// Etiqueta corta de una maniobra para el chip "Luego": la calle si la hay,
+/// y si no una palabra ("Llegada", "Rotonda", "Retorno", "Gira").
+String etiquetaCortaManiobra(PasoNavegacion paso) {
+  final calle = paso.nombreCalle.trim();
+  if (paso.tipo == 'arrive') {
+    return 'Llegada';
+  }
+  if (calle.isNotEmpty) {
+    return calle;
+  }
+  if (paso.modificador == 'uturn') {
+    return 'Retorno';
+  }
+  return switch (paso.tipo) {
+    'roundabout' || 'rotary' || 'roundabout turn' => 'Rotonda',
+    'exit roundabout' || 'exit rotary' => 'Salida de rotonda',
+    _ => 'Gira',
+  };
+}
+
 /// Distancia legible para el chofer: "350 m", "1,2 km".
 String distanciaLegible(double metros) {
   if (metros < 50) {

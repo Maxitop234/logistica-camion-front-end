@@ -94,20 +94,21 @@ class PanelInstruccion extends StatelessWidget {
           ? 'Deja el camión y sigue a pie hasta el contenedor'
           : (proxima == null ? 'Llegas a tu destino' : textoManiobra(proxima));
       cuerpo = Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
               Container(
-                width: 64,
-                height: 64,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
                   color: texto.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(iconoMaterial(icono), size: 44, color: texto),
+                child: Icon(iconoMaterial(icono), size: 36, color: texto),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,16 +117,18 @@ class PanelInstruccion extends StatelessWidget {
                       distanciaLegible(distancia),
                       style: TextStyle(
                         color: texto,
-                        fontSize: 32,
+                        fontSize: 30,
                         fontWeight: FontWeight.w900,
-                        height: 1.05,
+                        height: 1.0,
                       ),
                     ),
                     Text(
                       instruccion,
+                      maxLines: 2,
+                      overflow: TextOverflow.fade,
                       style: TextStyle(
                         color: texto,
-                        fontSize: 20,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
                         height: 1.15,
                       ),
@@ -137,30 +140,55 @@ class PanelInstruccion extends StatelessWidget {
           ),
           if (luego != null) ...<Widget>[
             const SizedBox(height: 8),
-            Row(
-              children: <Widget>[
-                Icon(
-                  iconoMaterial(iconoDeManiobra(luego.tipo, luego.modificador)),
-                  size: 22,
-                  color: texto.withValues(alpha: 0.9),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: texto.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Luego: ${textoManiobra(luego)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: texto.withValues(alpha: 0.9),
-                      fontSize: 16,
-                    ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        'Luego',
+                        style: TextStyle(color: texto, fontSize: 14),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        iconoMaterial(
+                          iconoDeManiobra(luego.tipo, luego.modificador),
+                        ),
+                        size: 20,
+                        color: texto,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          etiquetaCortaManiobra(luego),
+                          maxLines: 1,
+                          overflow: TextOverflow.fade,
+                          softWrap: false,
+                          style: TextStyle(
+                            color: texto,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ],
           if (nav.fueraDeRuta) ...<Widget>[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
               nav.cargando
                   ? 'Recalculando desde tu posición…'
@@ -179,7 +207,7 @@ class PanelInstruccion extends StatelessWidget {
       color: fondo,
       elevation: 6,
       borderRadius: BorderRadius.circular(20),
-      child: Padding(padding: const EdgeInsets.all(14), child: cuerpo),
+      child: Padding(padding: const EdgeInsets.all(12), child: cuerpo),
     );
   }
 }
@@ -364,42 +392,64 @@ class TarjetaLlegada extends StatelessWidget {
   }
 }
 
-/// Barra inferior: tiempo y distancia a la próxima parada, hora de llegada y
-/// paradas restantes con su tiempo total.
-class BarraInferior extends StatelessWidget {
+/// Barra inferior compacta: tiempo · distancia · llegada en una fila y las
+/// paradas restantes en una línea pequeña. Se expande para listar las paradas.
+class BarraInferior extends StatefulWidget {
   const BarraInferior({
     super.key,
     required this.nav,
-    required this.paradasRestantes,
+    required this.pendientes,
     required this.segundosTotales,
     required this.ahora,
     this.accion,
+    this.menu,
   });
 
   final NavegacionState nav;
-  final int paradasRestantes;
+  final List<Parada> pendientes;
   final double segundosTotales;
   final DateTime ahora;
 
   /// Botón opcional (p. ej. "Marcar recolectado" tras posponer la llegada).
   final Widget? accion;
 
+  /// Menú "⋯" con las acciones secundarias.
+  final Widget? menu;
+
+  @override
+  State<BarraInferior> createState() => _BarraInferiorState();
+}
+
+class _BarraInferiorState extends State<BarraInferior> {
+  bool _expandida = false;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
+    final nav = widget.nav;
+    final restantes = widget.pendientes.length;
     final tramo = nav.tramo;
     final restanteS = tramo?.restanteS(nav.progresoM);
     final restanteM = tramo?.restanteM(nav.progresoM);
     final llegada = restanteS == null
         ? null
-        : ahora.add(Duration(seconds: restanteS.round()));
+        : widget.ahora.add(Duration(seconds: restanteS.round()));
+    final resumen = [
+      restanteS == null ? '—' : duracionLegible(restanteS),
+      restanteM == null ? '—' : distanciaLegible(restanteM),
+      llegada == null ? '—' : horaCorta(llegada),
+    ].join(' · ');
+    final linea = restantes == 0
+        ? 'Sin paradas pendientes'
+        : '$restantes ${restantes == 1 ? 'parada restante' : 'paradas restantes'}'
+              ' · ${duracionLegible(widget.segundosTotales)} en total';
     return Material(
       color: scheme.surface,
       elevation: 8,
       borderRadius: BorderRadius.circular(20),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(14, 6, 6, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,92 +457,95 @@ class BarraInferior extends StatelessWidget {
             Row(
               children: <Widget>[
                 Expanded(
-                  child: _Dato(
-                    etiqueta: 'A la parada',
-                    valor: restanteS == null ? '—' : duracionLegible(restanteS),
-                  ),
-                ),
-                Expanded(
-                  child: _Dato(
-                    etiqueta: 'Distancia',
-                    valor: restanteM == null
-                        ? '—'
-                        : distanciaLegible(restanteM),
-                  ),
-                ),
-                Expanded(
-                  child: _Dato(
-                    etiqueta: 'Llegada',
-                    valor: llegada == null ? '—' : horaCorta(llegada),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    paradasRestantes == 0
-                        ? 'Sin paradas pendientes'
-                        : '$paradasRestantes '
-                              '${paradasRestantes == 1 ? 'parada restante' : 'paradas restantes'}'
-                              ' · ${duracionLegible(segundosTotales)} en total',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _expandida = !_expandida),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            resumen,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text(
+                            linea,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                ?accion,
+                IconButton(
+                  tooltip: _expandida ? 'Ocultar paradas' : 'Ver paradas',
+                  constraints: const BoxConstraints.tightFor(
+                    width: 48,
+                    height: 48,
+                  ),
+                  onPressed: () => setState(() => _expandida = !_expandida),
+                  icon: Icon(
+                    _expandida
+                        ? Icons.keyboard_arrow_down_rounded
+                        : Icons.keyboard_arrow_up_rounded,
+                  ),
+                ),
+                ?widget.menu,
               ],
             ),
-            if (tramo?.incluyePeaje ?? false) ...<Widget>[
-              const SizedBox(height: 6),
+            if (widget.accion != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: Align(alignment: Alignment.center, child: widget.accion),
+              ),
+            if (tramo?.incluyePeaje ?? false)
               Row(
                 children: <Widget>[
-                  Icon(Icons.toll_rounded, color: eco.onPendienteContenedor),
+                  Icon(
+                    Icons.toll_rounded,
+                    size: 20,
+                    color: eco.onPendienteContenedor,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     'Incluye peaje',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: eco.onPendienteContenedor,
                     ),
                   ),
                 ],
               ),
-            ],
+            if (_expandida)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.only(top: 4, right: 8),
+                  children: <Widget>[
+                    for (final Parada p in widget.pendientes)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Text(
+                          '${p.orden}. ${p.nombre}',
+                          style: const TextStyle(fontSize: 16),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Dato extends StatelessWidget {
-  const _Dato({required this.etiqueta, required this.valor});
-
-  final String etiqueta;
-  final String valor;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          valor,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-        ),
-        Text(
-          etiqueta,
-          style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
-        ),
-      ],
     );
   }
 }

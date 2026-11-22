@@ -154,7 +154,8 @@ const List<double> _matrizModoOscuro = <double>[
   0,
 ];
 
-Widget _tileBuilderOscuro(
+/// Tratamiento de teselas oscuras compartido por todos los mapas en tema oscuro.
+Widget tileBuilderModoOscuro(
   BuildContext context,
   Widget tileWidget,
   TileImage tile,
@@ -478,7 +479,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                             'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                         userAgentPackageName: 'cl.terranova.ecoruta',
                         tileProvider: tileProvider,
-                        tileBuilder: esOscuro ? _tileBuilderOscuro : null,
+                        tileBuilder: esOscuro ? tileBuilderModoOscuro : null,
                         tileDisplay: tileProvider != null
                             ? const TileDisplay.instantaneous()
                             : const TileDisplay.fadeIn(),
