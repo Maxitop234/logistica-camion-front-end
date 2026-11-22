@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/responsive_shell_scaffold.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../desvios/application/desvios_notifiers.dart';
@@ -90,7 +91,9 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
             padding: const EdgeInsets.all(20),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
+                constraints: const BoxConstraints(
+                  maxWidth: AppTheme.anchoContenidoChofer,
+                ),
                 child: switch (_selectedIndex) {
                   0 => const MiRutaSection(),
                   1 => const RecoleccionSection(),

@@ -536,10 +536,11 @@ class _SiguienteParadaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
           'Siguiente parada',
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
@@ -549,6 +550,7 @@ class _SiguienteParadaCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Inicia la ruta para registrar recolecciones.',
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

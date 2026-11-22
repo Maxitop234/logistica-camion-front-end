@@ -24,9 +24,11 @@ class RecoleccionSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          'Registro de recolección',
-          style: textos.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        Center(
+          child: Text(
+            'Registro de recolección',
+            style: textos.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+          ),
         ),
         const SizedBox(height: 6),
         Text(

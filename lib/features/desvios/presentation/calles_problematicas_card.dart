@@ -20,10 +20,11 @@ class CallesProblematicasCard extends ConsumerWidget {
     final calles = ref.watch(callesProblematicasProvider);
     return EcoCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
             'Calles problemáticas',
+            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
@@ -36,6 +37,7 @@ class CallesProblematicasCard extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Wrap(
+            alignment: WrapAlignment.center,
             spacing: 10,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,

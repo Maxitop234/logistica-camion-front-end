@@ -5,6 +5,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_camion_icon.dart';
+import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_card_grid.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
@@ -117,17 +118,10 @@ class _CamionesScreenState extends ConsumerState<CamionesScreen> {
     final camiones = ref.watch(camionesProvider);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                'Camiones',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ),
+        EcoEncabezadoSeccion(
+          titulo: 'Camiones',
+          acciones: <Widget>[
             FilledButton.icon(
               onPressed: () => showCamionFormDialog(context),
               icon: const Icon(Icons.add),
@@ -144,7 +138,7 @@ class _CamionesScreenState extends ConsumerState<CamionesScreen> {
               onRetry: () => ref.invalidate(camionesProvider),
             ),
             data: (List<Camion> lista) => lista.isEmpty
-                ? const Center(child: Text('No hay camiones registrados.'))
+                ? const EcoEstadoVacio(mensaje: 'No hay camiones registrados.')
                 : EcoCardGrid<Camion>(
                     items: lista,
                     itemBuilder: (BuildContext context, Camion camion) =>

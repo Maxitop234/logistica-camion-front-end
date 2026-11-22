@@ -21,7 +21,6 @@ class DesviosChoferSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final desvios = ref.watch(desviosChoferProvider);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         const EcoHeroBanner(
           icon: Icons.u_turn_right_rounded,
@@ -43,11 +42,9 @@ class DesviosChoferSection extends ConsumerWidget {
             onRetry: () => ref.invalidate(desviosChoferProvider),
           ),
           data: (List<DesvioRuta> lista) => lista.isEmpty
-              ? const EcoCard(
-                  child: Text(
-                    'No tienes desvíos por revisar. ¡Buen trabajo!',
-                    style: TextStyle(fontSize: 18),
-                  ),
+              ? const EcoEstadoVacio(
+                  mensaje: 'No tienes desvíos por revisar. ¡Buen trabajo!',
+                  icono: Icons.check_circle_outline_rounded,
                 )
               : Column(
                   children: <Widget>[

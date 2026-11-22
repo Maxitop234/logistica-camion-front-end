@@ -92,6 +92,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 10,
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,

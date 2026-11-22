@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/responsive_shell_scaffold.dart';
 import '../../auth/application/auth_notifier.dart';
@@ -108,7 +109,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1440),
+                    constraints: const BoxConstraints(
+                      maxWidth: AppTheme.anchoContenidoGestion,
+                    ),
                     child: _selectedIndex == 3
                         ? const CamionesScreen()
                         : const ChoferesScreen(),
@@ -119,7 +122,9 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                 padding: const EdgeInsets.all(20),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1000),
+                    constraints: const BoxConstraints(
+                      maxWidth: AppTheme.anchoContenidoAdmin,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[

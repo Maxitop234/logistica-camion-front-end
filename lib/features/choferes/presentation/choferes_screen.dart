@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/eco_colors.dart';
+import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_card_grid.dart';
 import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/widgets/error_retry.dart';
@@ -119,17 +120,10 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
     final choferes = ref.watch(choferesProvider);
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                'Choferes',
-                style: Theme.of(context).textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-            ),
+        EcoEncabezadoSeccion(
+          titulo: 'Choferes',
+          acciones: <Widget>[
             FilledButton.icon(
               onPressed: () => showChoferFormDialog(context),
               icon: const Icon(Icons.person_add_alt_1),
@@ -146,7 +140,7 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
               onRetry: () => ref.invalidate(choferesProvider),
             ),
             data: (List<Chofer> lista) => lista.isEmpty
-                ? const Center(child: Text('No hay choferes registrados.'))
+                ? const EcoEstadoVacio(mensaje: 'No hay choferes registrados.')
                 : EcoCardGrid<Chofer>(
                     items: lista,
                     itemBuilder: (BuildContext context, Chofer chofer) =>

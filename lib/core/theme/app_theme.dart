@@ -87,6 +87,22 @@ class AppTheme {
     EcoColors.oscuro,
   );
 
+  /// Espaciado base (escala de 4 px) para separar bloques y controles.
+  static const double espacioXs = 4;
+  static const double espacioS = 8;
+  static const double espacioM = 16;
+  static const double espacioL = 24;
+
+  /// Ancho máximo de la columna de contenido: celular/tablet del chofer,
+  /// secciones del administrador y mantenedores con tarjetas en cuadrícula.
+  static const double anchoContenidoChofer = 900;
+  static const double anchoContenidoAdmin = 1000;
+  static const double anchoContenidoGestion = 1440;
+
+  /// Ancho máximo de un bloque de texto o de una columna de botones, para que
+  /// los párrafos largos sigan siendo legibles.
+  static const double anchoTexto = 640;
+
   /// Opacidad de las tarjetas (0.9): se ve levemente el fondo detrás.
   static const double opacidadTarjeta = 0.9;
 

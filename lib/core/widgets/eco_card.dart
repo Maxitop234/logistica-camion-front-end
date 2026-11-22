@@ -44,48 +44,50 @@ class EcoHeroBanner extends StatelessWidget {
       child: Card(
         // Color sólido y apenas translúcido, igual que las demás tarjetas.
         color: eco.hero.withValues(alpha: AppTheme.opacidadTarjeta),
-        child: Column(
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.all(AppTheme.espacioM + AppTheme.espacioXs),
+          child: Column(
+            children: <Widget>[
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppTheme.espacioM,
+                runSpacing: AppTheme.espacioS,
                 children: <Widget>[
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(AppTheme.espacioS),
                     decoration: BoxDecoration(
                       color: eco.onHero.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(icon, color: eco.onHero, size: 28),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          title,
-                          style: textos.titleLarge?.copyWith(
-                            color: eco.onHero,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          subtitle,
-                          style: textos.bodyMedium?.copyWith(
-                            color: eco.onHeroSuave,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: textos.titleLarge?.copyWith(
+                      color: eco.onHero,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: AppTheme.espacioS),
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: AppTheme.anchoTexto,
+                ),
+                child: Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: textos.bodyMedium?.copyWith(
+                    color: eco.onHeroSuave,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -152,6 +154,95 @@ class EcoStatusBadge extends StatelessWidget {
           color: ok ? eco.onExitoContenedor : eco.onPendienteContenedor,
           fontWeight: FontWeight.w800,
           fontSize: 14,
+        ),
+      ),
+    );
+  }
+}
+
+/// Encabezado de sección: título centrado, descripción opcional (a la
+/// izquierda dentro de un bloque de ancho legible) y acciones centradas.
+class EcoEncabezadoSeccion extends StatelessWidget {
+  const EcoEncabezadoSeccion({
+    super.key,
+    required this.titulo,
+    this.descripcion,
+    this.acciones = const <Widget>[],
+  });
+
+  final String titulo;
+  final String? descripcion;
+  final List<Widget> acciones;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: <Widget>[
+        Text(
+          titulo,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        if (descripcion != null) ...<Widget>[
+          const SizedBox(height: AppTheme.espacioS),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTheme.anchoTexto),
+            child: Text(
+              descripcion!,
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+        if (acciones.isNotEmpty) ...<Widget>[
+          const SizedBox(height: AppTheme.espacioM),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppTheme.espacioS + AppTheme.espacioXs,
+            runSpacing: AppTheme.espacioS + AppTheme.espacioXs,
+            children: acciones,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// Estado vacío: ícono y mensaje centrados, con una acción opcional.
+class EcoEstadoVacio extends StatelessWidget {
+  const EcoEstadoVacio({
+    super.key,
+    required this.mensaje,
+    this.icono = Icons.inbox_outlined,
+    this.accion,
+  });
+
+  final String mensaje;
+  final IconData icono;
+  final Widget? accion;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppTheme.espacioL),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(icono, size: 40, color: scheme.onSurfaceVariant),
+            const SizedBox(height: AppTheme.espacioS),
+            Text(
+              mensaje,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, color: scheme.onSurfaceVariant),
+            ),
+            if (accion != null) ...<Widget>[
+              const SizedBox(height: AppTheme.espacioM),
+              accion!,
+            ],
+          ],
         ),
       ),
     );

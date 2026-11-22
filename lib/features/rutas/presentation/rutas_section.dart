@@ -271,15 +271,17 @@ class ListadoRutas extends ConsumerWidget {
     final filtro = ref.watch(filtroRutasProvider);
     final rutas = ref.watch(rutasProvider);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
           'Rutas del ${_fechaVisible(filtro.fecha)}',
+          textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 10),
         Wrap(
+          alignment: WrapAlignment.center,
           spacing: 8,
           runSpacing: 8,
           children: <Widget>[
@@ -309,9 +311,9 @@ class ListadoRutas extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               if (r.datos.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Text('No hay rutas para esta fecha.'),
+                const EcoEstadoVacio(
+                  mensaje: 'No hay rutas para esta fecha.',
+                  icono: Icons.route_outlined,
                 )
               else
                 for (final RutaActiva ruta in r.datos)
