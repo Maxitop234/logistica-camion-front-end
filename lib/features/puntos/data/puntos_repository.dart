@@ -65,14 +65,6 @@ class PuntosRepository {
     return PuntoReciclaje.fromJson(json['data'] as Map<String, dynamic>);
   }
 
-  Future<TokenSensorGenerado> generarTokenSensor(int id) async {
-    final json = await _api.send(
-      'POST',
-      '/puntos/$id/sensor-token',
-    ) as Map<String, dynamic>;
-    return TokenSensorGenerado.fromJson(json['data'] as Map<String, dynamic>);
-  }
-
   Future<PuntoReciclaje> simularLecturaIot(
     int id,
     Map<String, Object?> datos,

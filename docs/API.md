@@ -33,7 +33,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 | Traza real de una ruta | `flota_repository.dart` | `GET /rutas/{id}/traza` | ✅ | Real; en rutas en curso se consulta cada ~12 s | — |
 | Licencias | — | `/choferes/{id}/licencia[/verificar]` | ⏳ BE-12 | Sin pantalla | FE-09 |
 | Puntos y sectores | `puntos_repository.dart`, `sectores_repository.dart` | `/puntos`, `GET /sectores?activo=1` | ✅ BE-03 | Real. El formulario elige el sector real (`sector_id`; sin elegir, la API asigna el más cercano y lo deja por revisar) y el nivel es opcional (vacío = sin medición; al editar solo se envía si cambió) | FE-05 (mostrar «sin medición», bandeja «Por revisar», gestión de sectores), FE-02 |
-| Kits de sensores | — | `/dispositivos[/…/lecturas]` | ⏳ BE-05, BE-06 | Sin pantalla; los "contenedores IoT" del mapa son simulados | FE-06 |
+| Sensores IoT | Sección «Sensores» del panel | `/dispositivos`, `/dispositivos/aprobar`, `/dispositivos/{id}/(desvincular\|mover\|desactivar\|reactivar\|rotar-token\|calibrar-vacio)`, `PATCH /dispositivos/{id}`; solo demo: `/dispositivos/simulador/completar` | ✅ BE-05, BE-06 | Lista con estado, sensores nuevos por vincular (código de la etiqueta), detalle con lectura en vivo (cada 5 s), calibración e historial. El token nunca se muestra | FE-06 |
 | Flota en vivo | `fleet_map_polling_notifier.dart` | `GET /gps/flota` | ⏳ BE-07 | **Simulado** (no llama a la API) | FE-02 |
 | GPS del chofer | `location_broadcaster_notifier.dart` | `POST /gps/ping` | ⏳ BE-07 | **Simulado** (no usa geolocator ni la API) | FE-03 |
 | Administración de GPS | — | `GET /gps/dispositivos` | ⏳ BE-08 | Sin pantalla | FE-07 |

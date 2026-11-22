@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logistica_camion_front_end/core/providers.dart';
 
 import '../../support/abrir_seccion.dart';
 
@@ -39,7 +41,7 @@ Map<String, Object?> _puntoJson({
 
 void main() {
   testWidgets(
-    'admin crea nuevo punto desde el mapa, simula lectura IoT y genera token',
+    'admin crea nuevo punto desde el mapa, simula lectura IoT (solo demo)',
     (tester) async {
       final puntos = <Map<String, Object?>>[_puntoJson()];
 
@@ -84,23 +86,10 @@ void main() {
             );
             return jsonResponse(<String, Object?>{'data': puntos[0]});
           }
-          if (metodo == 'POST' && ruta == '/puntos/1/sensor-token') {
-            return jsonResponse(<String, Object?>{
-              'data': <String, Object?>{
-                'token': 'eco_iot_token_secreto_123456',
-                'sensor_codigo': 'ESP32-ROBLES',
-                'endpoint_iot': '/api/v1/iot/lecturas',
-                'ejemplo_payload': <String, Object?>{
-                  'distancia_cm': 18.0,
-                  'bateria_voltaje': 3.91,
-                },
-                'punto': puntos[0],
-              },
-            });
-          }
           return jsonResponse(<String, Object?>{});
         },
         size: const Size(1280, 1400),
+        overrides: <Override>[modoDemoProvider.overrideWithValue(true)],
         prefs: const <String, Object>{'mapa_lista': 'contenedores'},
       );
 
@@ -130,7 +119,7 @@ void main() {
       expect(log.lines, contains('POST /puntos'));
       expect(find.text('Condominio Altavista'), findsOneWidget);
 
-      // 2. Abrir detalle de punto -> Simular lectura IoT -> Generar token.
+      // 2. Abrir detalle de punto -> Simular lectura IoT.
       await tester.tap(find.text('Condominio Los Robles'));
       await tester.pumpAndSettle();
       expect(find.text('Simular lectura IoT'), findsOneWidget);
@@ -143,14 +132,9 @@ void main() {
       expect(log.lines, contains('POST /puntos/1/simular-lectura'));
       expect(find.textContaining('88 %'), findsWidgets);
 
-      await tester.tap(find.text('Rotar token IoT'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Rotar token'));
-      await tester.pumpAndSettle();
-
-      expect(log.lines, contains('POST /puntos/1/sensor-token'));
-      expect(find.text('Token del sensor ESP32'), findsOneWidget);
-      expect(find.text('eco_iot_token_secreto_123456'), findsOneWidget);
+      // El token ya no se maneja a mano: lo retira el sensor al vincularse.
+      expect(find.text('Rotar token IoT'), findsNothing);
+      expect(find.text('Generar token IoT'), findsNothing);
     },
   );
 

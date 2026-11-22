@@ -174,35 +174,6 @@ class PuntoReciclaje {
       activo && !sinMedicion && estadoLlenado.listoParaRecolectar;
 }
 
-/// Respuesta de generación o rotación de token para un sensor físico ESP32.
-class TokenSensorGenerado {
-  const TokenSensorGenerado({
-    required this.token,
-    required this.sensorCodigo,
-    required this.endpointIot,
-    required this.ejemploPayload,
-    required this.punto,
-  });
-
-  factory TokenSensorGenerado.fromJson(Map<String, dynamic> json) =>
-      TokenSensorGenerado(
-        token: json['token'] as String,
-        sensorCodigo: (json['sensor_codigo'] as String?) ?? '',
-        endpointIot:
-            (json['endpoint_iot'] as String?) ?? '/api/v1/iot/lecturas',
-        ejemploPayload:
-            (json['ejemplo_payload'] as Map<String, dynamic>?) ??
-            const <String, dynamic>{},
-        punto: PuntoReciclaje.fromJson(json['punto'] as Map<String, dynamic>),
-      );
-
-  final String token;
-  final String sensorCodigo;
-  final String endpointIot;
-  final Map<String, dynamic> ejemploPayload;
-  final PuntoReciclaje punto;
-}
-
 /// Propuesta de nuevo punto de reciclaje enviada por un chofer.
 class SolicitudPunto {
   const SolicitudPunto({

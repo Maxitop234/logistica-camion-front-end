@@ -9,6 +9,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../features/driver/data/gps_location_source.dart';
+import 'config/app_config.dart';
+
+/// Si la app corre en modo demostración (`--dart-define=APP_DEMO_MODE=true`).
+/// Habilita los controles del simulador de sensores; los tests lo sobreescriben.
+final modoDemoProvider = Provider<bool>((Ref ref) => AppConfig.demoMode);
 
 /// Archivo PDF elegido desde el dispositivo del usuario.
 class PdfSeleccionado {

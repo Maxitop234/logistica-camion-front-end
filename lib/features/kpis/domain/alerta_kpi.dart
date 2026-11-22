@@ -32,7 +32,9 @@ enum TipoAlerta {
   paradaOmitida('parada_omitida', CategoriaAlerta.operacion),
   desborde('desborde', CategoriaAlerta.operacion),
   sensorSinReporte('sensor_sin_reporte', CategoriaAlerta.sensores),
-  bateriaBaja('bateria_baja', CategoriaAlerta.sensores);
+  bateriaBaja('bateria_baja', CategoriaAlerta.sensores),
+  lecturasInvalidas('lecturas_invalidas', CategoriaAlerta.sensores),
+  sensorPendiente('sensor_pendiente', CategoriaAlerta.sensores);
 
   const TipoAlerta(this.api, this.categoria);
 

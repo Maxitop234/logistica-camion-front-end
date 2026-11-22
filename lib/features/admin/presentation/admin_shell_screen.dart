@@ -10,6 +10,7 @@ import '../../choferes/presentation/choferes_screen.dart';
 import '../../flota/presentation/flota_en_vivo_section.dart';
 import '../../kpis/presentation/kpis_section.dart';
 import '../../licencia/presentation/notificaciones_licencia_dialog.dart';
+import '../../sensores/presentation/sensores_screen.dart';
 import '../../rutas/presentation/rutas_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 
@@ -64,6 +65,13 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       activeIcon: Icons.badge,
       subtitle: 'Mantenedor de choferes y sus cuentas de acceso.',
     ),
+    _AdminSectionMeta(
+      title: 'Sensores',
+      shortLabel: 'Sensores',
+      icon: Icons.sensors_outlined,
+      activeIcon: Icons.sensors,
+      subtitle: 'Sensores de llenado: estado, vinculación, calibración y diagnóstico.',
+    ),
   ];
 
   /// Primer índice de las secciones que son pantallas completas con lista propia.
@@ -112,9 +120,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     constraints: const BoxConstraints(
                       maxWidth: AppTheme.anchoContenidoGestion,
                     ),
-                    child: _selectedIndex == 3
-                        ? const CamionesScreen()
-                        : const ChoferesScreen(),
+                    child: switch (_selectedIndex) {
+                      3 => const CamionesScreen(),
+                      4 => const ChoferesScreen(),
+                      _ => const SensoresScreen(),
+                    },
                   ),
                 ),
               )

@@ -1,11 +1,8 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
-import '../../../core/config/app_config.dart';
+import '../../../core/providers.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_map.dart';
@@ -166,74 +163,6 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
           zoom: zoom,
         );
       }
-    } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-          _procesando = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _generarTokenSensor() async {
-    final confirmar = await showEcoDialog<bool>(
-      context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        actionsAlignment: MainAxisAlignment.center,
-        actionsOverflowAlignment: OverflowBarAlignment.center,
-        title: Text(
-          _punto.tieneSensor ? 'Rotar token del sensor' : 'Generar token IoT',
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Text(
-            _punto.tieneSensor
-                ? 'Se generará un nuevo token para ${_punto.nombre} y el token '
-                      'anterior dejará de funcionar de inmediato. El nuevo token '
-                      'se mostrará una sola vez.'
-                : 'Se generará un token exclusivo para autenticar el ESP32 de '
-                      '${_punto.nombre} en /api/v1/iot/lecturas. Se mostrará una '
-                      'sola vez.',
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(_punto.tieneSensor ? 'Rotar token' : 'Generar token'),
-          ),
-        ],
-      ),
-    );
-    if (confirmar != true || !mounted) {
-      return;
-    }
-
-    setState(() {
-      _procesando = true;
-      _error = null;
-    });
-    try {
-      final resultado = await ref
-          .read(puntosRepositoryProvider)
-          .generarTokenSensor(_punto.id);
-      ref.invalidate(puntosAdminProvider);
-      if (!mounted) {
-        return;
-      }
-      setState(() {
-        _punto = resultado.punto;
-        _procesando = false;
-      });
-      await showEcoDialog<void>(
-        context: context,
-        builder: (BuildContext ctx) =>
-            _TokenSensorGeneradoDialog(datos: resultado),
-      );
     } on ApiException catch (e) {
       if (mounted) {
         setState(() {
@@ -521,20 +450,15 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
                             icon: const Icon(Icons.tune_rounded),
                             label: const Text('Ajustar nivel'),
                           ),
-                          OutlinedButton.icon(
-                            onPressed: _procesando ? null : _simularLecturaIot,
-                            icon: const Icon(Icons.sensors_rounded),
-                            label: const Text('Simular lectura IoT'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: _procesando ? null : _generarTokenSensor,
-                            icon: const Icon(Icons.key_rounded),
-                            label: Text(
-                              _punto.tieneSensor
-                                  ? 'Rotar token IoT'
-                                  : 'Generar token IoT',
+                          // Solo existe en la demo (el backend responde 403 fuera de ella).
+                          if (ref.watch(modoDemoProvider))
+                            OutlinedButton.icon(
+                              onPressed: _procesando
+                                  ? null
+                                  : _simularLecturaIot,
+                              icon: const Icon(Icons.sensors_rounded),
+                              label: const Text('Simular lectura IoT'),
                             ),
-                          ),
                           OutlinedButton.icon(
                             onPressed: _procesando ? null : _alternarActivo,
                             icon: Icon(
@@ -916,116 +840,6 @@ class _SimularLecturaIotDialogState extends State<_SimularLecturaIotDialog> {
             Navigator.of(context).pop(body);
           },
           child: const Text('Enviar simulación'),
-        ),
-      ],
-    );
-  }
-}
-
-class _TokenSensorGeneradoDialog extends StatelessWidget {
-  const _TokenSensorGeneradoDialog({required this.datos});
-
-  final TokenSensorGenerado datos;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final eco = context.eco;
-    final endpointCompleto = '${AppConfig.apiBaseUrl}${datos.endpointIot}';
-    final ejemploJson = const JsonEncoder.withIndent('  ')
-        .convert(datos.ejemploPayload);
-
-    return AlertDialog(
-      actionsAlignment: MainAxisAlignment.center,
-      actionsOverflowAlignment: OverflowBarAlignment.center,
-      title: const Text('Token del sensor ESP32'),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 12,
-            children: <Widget>[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: eco.pendienteContenedor,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'Copia y guarda este token ahora: por seguridad no volverá a '
-                  'mostrarse en texto plano.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: eco.onPendienteContenedor,
-                  ),
-                ),
-              ),
-              Text(
-                'Sensor: ${datos.sensorCodigo}',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SelectableText(
-                  datos.token,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              OutlinedButton.icon(
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: datos.token));
-                  showEcoSnackBar(
-                    ScaffoldMessenger.of(context),
-                    'Token copiado al portapapeles.',
-                    zoom: EcoZoomScope.of(context),
-                  );
-                },
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copiar token'),
-              ),
-              const Text(
-                'Configuración para firmware ESP32',
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-              ),
-              Text(
-                'POST $endpointCompleto\nAuthorization: Bearer <TOKEN>',
-                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
-              ),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHighest,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: SelectableText(
-                  ejemploJson,
-                  style: const TextStyle(fontSize: 14),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      actions: <Widget>[
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Entendido'),
         ),
       ],
     );
