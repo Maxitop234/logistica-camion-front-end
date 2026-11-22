@@ -100,7 +100,7 @@ void main() {
     await tester.enterText(campos.at(1), '12.345.678-5');
     // campos.at(2) es Teléfono (opcional).
     await tester.enterText(campos.at(3), 'ana@ecoruta.test');
-    await tester.enterText(campos.at(4), 'password123');
+    await tester.enterText(campos.at(4), 'Zorro-Azul-4821');
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
@@ -109,9 +109,77 @@ void main() {
       'licencia_clase': 'A4',
       'telefono': null,
       'email': 'ana@ecoruta.test',
-      'password': 'password123',
+      'password': 'Zorro-Azul-4821',
+      'debe_cambiar_password': true,
       'rut': '12.345.678-5',
     });
+  });
+
+  testWidgets('genera una contraseña segura y permite no pedir el cambio', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(tester, 'Choferes', (metodo, _) {
+      if (metodo == 'POST') {
+        return jsonResponse(<String, Object?>{'data': _chofer()}, 201);
+      }
+      return jsonResponse(<String, Object?>{'data': <Object?>[]});
+    });
+
+    await tester.tap(find.text('Nuevo chofer'));
+    await tester.pumpAndSettle();
+    final campos = find.byType(TextFormField);
+    await tester.enterText(campos.at(0), 'Ana Rojas');
+    await tester.enterText(campos.at(1), '12.345.678-5');
+    await tester.enterText(campos.at(3), 'ana@ecoruta.test');
+    expect(find.text('Pedir que la cambie al primer ingreso'), findsOneWidget);
+    await tester.ensureVisible(find.text('Generar contraseña segura'));
+    await tester.tap(find.text('Generar contraseña segura'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.text('Pedir que la cambie al primer ingreso'),
+    );
+    await tester.tap(find.text('Pedir que la cambie al primer ingreso'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+
+    final cuerpo = log.bodies.single;
+    expect((cuerpo['password']! as String).length, 16);
+    expect(cuerpo['debe_cambiar_password'], false);
+  });
+
+  testWidgets('restablece la contraseña tras confirmar y la muestra una vez', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(tester, 'Choferes', (metodo, _) {
+      if (metodo == 'POST') {
+        return jsonResponse(<String, Object?>{
+          'password': 'Temporal1234abcd',
+          'debe_cambiar_password': true,
+        });
+      }
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[_chofer()],
+      });
+    });
+
+    await tester.tap(find.text('Editar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restablecer contraseña'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('se cerrarán sus sesiones abiertas'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Restablecer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Temporal1234abcd'), findsOneWidget);
+    expect(find.text('Copiar'), findsOneWidget);
+    expect(
+      log.lines.any((String l) => l.contains('restablecer-password')),
+      isTrue,
+    );
   });
 
   testWidgets('valida la contraseña mínima antes de llamar a la API', (
@@ -133,7 +201,7 @@ void main() {
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Mínimo 8 caracteres'), findsOneWidget);
+    expect(find.text('Mínimo 10 caracteres'), findsOneWidget);
     expect(log.lines.where((String l) => l.startsWith('POST')), isEmpty);
   });
 

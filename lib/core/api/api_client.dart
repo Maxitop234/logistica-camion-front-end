@@ -174,6 +174,6 @@ final apiClientProvider = Provider<ApiClient>(
   (Ref ref) => ApiClient(
     client: ref.watch(httpClientProvider),
     token: () => ref.read(authProvider)?.token,
-    onUnauthorized: () => ref.read(authProvider.notifier).logout(),
+    onUnauthorized: () => ref.read(authProvider.notifier).logout(vencida: true),
   ),
 );

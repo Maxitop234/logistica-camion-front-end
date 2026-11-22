@@ -13,6 +13,9 @@ const String _nombreKey = 'auth_nombre';
 const String _isActiveKey = 'auth_is_active';
 const String _avatarKey = 'auth_avatar';
 const String _userIdKey = 'auth_user_id';
+const String _debeCambiarKey = 'auth_debe_cambiar_password';
+const String _protegidaKey = 'auth_cuenta_protegida';
+const String _dosPasosKey = 'auth_dos_pasos';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (Ref ref) => AuthRepository(ref.watch(httpClientProvider)),
@@ -22,6 +25,20 @@ final authRepositoryProvider = Provider<AuthRepository>(
 final authProvider = NotifierProvider<AuthNotifier, AuthSession?>(
   AuthNotifier.new,
 );
+
+/// `true` si la última sesión terminó porque el token venció (el login lo
+/// muestra como aviso). Se limpia al iniciar sesión de nuevo.
+final sesionVencidaProvider = NotifierProvider<SesionVencidaNotifier, bool>(
+  SesionVencidaNotifier.new,
+);
+
+class SesionVencidaNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // ignore: use_setters_to_change_properties
+  void marcar({required bool vencida}) => state = vencida;
+}
 
 class AuthNotifier extends Notifier<AuthSession?> {
   @override
@@ -46,6 +63,9 @@ class AuthNotifier extends Notifier<AuthSession?> {
       isActive: prefs.getBool(_isActiveKey) ?? true,
       avatar: AvatarConfig.fromEncoded(prefs.getString(_avatarKey)),
       userId: userId,
+      debeCambiarPassword: prefs.getBool(_debeCambiarKey) ?? false,
+      cuentaProtegida: prefs.getBool(_protegidaKey) ?? false,
+      dosPasosActivo: prefs.getBool(_dosPasosKey) ?? false,
     );
   }
 
@@ -62,21 +82,52 @@ class AuthNotifier extends Notifier<AuthSession?> {
     state = state!.copyWith(userId: id);
   }
 
-  /// Inicia sesión y la guarda; lanza [AuthException] si falla.
-  Future<void> login({
+  /// Inicia sesión y la guarda; lanza [AuthException] si falla. Devuelve el
+  /// desafío si la cuenta exige el código de dos pasos (aún sin sesión).
+  Future<DesafioDosPasos?> login({
     required String email,
     required String password,
     required String deviceName,
   }) async {
-    final session = await ref
+    final resultado = await ref
         .read(authRepositoryProvider)
         .login(email: email, password: password, deviceName: deviceName);
+    switch (resultado) {
+      case LoginPideDosPasos(:final desafio):
+        return desafio;
+      case LoginConSesion(:final session):
+        await _guardarSesion(session);
+        return null;
+    }
+  }
+
+  /// Completa el login con el código de dos pasos.
+  Future<void> completarDosPasos(
+    DesafioDosPasos desafio, {
+    String? codigo,
+    String? codigoRecuperacion,
+  }) async {
+    final session = await ref
+        .read(authRepositoryProvider)
+        .completarDosPasos(
+          desafio: desafio,
+          codigo: codigo,
+          codigoRecuperacion: codigoRecuperacion,
+        );
+    await _guardarSesion(session);
+  }
+
+  Future<void> _guardarSesion(AuthSession session) async {
+    ref.read(sesionVencidaProvider.notifier).marcar(vencida: false);
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setString(_tokenKey, session.token);
     await prefs.setString(_roleKey, session.role.name);
     await prefs.setString(_emailKey, session.email);
     await prefs.setBool(_isActiveKey, session.isActive);
     await prefs.setString(_avatarKey, session.avatar.toEncoded());
+    await prefs.setBool(_debeCambiarKey, session.debeCambiarPassword);
+    await prefs.setBool(_protegidaKey, session.cuentaProtegida);
+    await prefs.setBool(_dosPasosKey, session.dosPasosActivo);
     if (session.userId != null) {
       await prefs.setInt(_userIdKey, session.userId!);
     }
@@ -97,6 +148,26 @@ class AuthNotifier extends Notifier<AuthSession?> {
     state = actual.copyWith(isActive: isActive);
   }
 
+  /// Tras cambiar la contraseña obligatoria, deja entrar a la app.
+  Future<void> passwordCambiada() async {
+    final actual = state;
+    if (actual == null) {
+      return;
+    }
+    await ref.read(sharedPreferencesProvider).setBool(_debeCambiarKey, false);
+    state = actual.copyWith(debeCambiarPassword: false);
+  }
+
+  /// Refleja si la verificación en dos pasos quedó activa o no.
+  Future<void> actualizarDosPasos({required bool activo}) async {
+    final actual = state;
+    if (actual == null) {
+      return;
+    }
+    await ref.read(sharedPreferencesProvider).setBool(_dosPasosKey, activo);
+    state = actual.copyWith(dosPasosActivo: activo);
+  }
+
   /// Actualiza el avatar de la sesión vigente y lo persiste localmente.
   Future<void> actualizarAvatar(AvatarConfig avatar) async {
     final actual = state;
@@ -109,8 +180,13 @@ class AuthNotifier extends Notifier<AuthSession?> {
   }
 
   /// Cierra la sesión local y revoca el token en el backend si hay red.
-  Future<void> logout() async {
+  /// Con [vencida] el login explica que la sesión venció.
+  Future<void> logout({bool vencida = false}) async {
     final session = state;
+    if (vencida && session == null) {
+      return;
+    }
+    ref.read(sesionVencidaProvider.notifier).marcar(vencida: vencida);
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.remove(_tokenKey);
     await prefs.remove(_roleKey);
@@ -119,6 +195,9 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.remove(_isActiveKey);
     await prefs.remove(_avatarKey);
     await prefs.remove(_userIdKey);
+    await prefs.remove(_debeCambiarKey);
+    await prefs.remove(_protegidaKey);
+    await prefs.remove(_dosPasosKey);
     state = null;
     // La ruta guardada es de quien cerró sesión: otro chofer en el mismo
     // teléfono no debe verla sin señal. La cola pendiente se conserva.

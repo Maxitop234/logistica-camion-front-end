@@ -11,6 +11,7 @@ class Chofer {
     required this.licenciaClase,
     required this.disponible,
     this.telefono,
+    this.debeCambiarPassword = false,
     this.camionId,
     this.camionPatente,
     this.motivoDesactivacion,
@@ -30,6 +31,7 @@ class Chofer {
       isActive: json['is_active'] as bool? ?? true,
       nombre: json['nombre'] as String,
       telefono: json['telefono'] as String?,
+      debeCambiarPassword: json['debe_cambiar_password'] as bool? ?? false,
       licenciaClase: json['licencia_clase'] as String,
       disponible: json['disponible'] as bool,
       camionId: camion?['id'] as int?,
@@ -52,6 +54,9 @@ class Chofer {
   final String? telefono;
   final String licenciaClase;
   final bool disponible;
+
+  /// Su contraseña es temporal: debe cambiarla al ingresar.
+  final bool debeCambiarPassword;
 
   /// Camión que tiene asignado (null si está libre).
   final int? camionId;

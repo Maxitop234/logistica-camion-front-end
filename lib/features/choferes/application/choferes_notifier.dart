@@ -40,6 +40,15 @@ class ChoferesNotifier extends AsyncNotifier<List<Chofer>> {
     ref.invalidateSelf();
   }
 
+  /// Restablece la contraseña del chofer y devuelve la temporal (única vez).
+  Future<String> restablecerPassword(int id) async {
+    final password = await ref
+        .read(choferesRepositoryProvider)
+        .restablecerPassword(id);
+    ref.invalidateSelf();
+    return password;
+  }
+
   /// Reactiva manualmente al chofer y refresca notificaciones pendientes.
   Future<void> reactivar(int id) async {
     await ref.read(choferesRepositoryProvider).reactivar(id);

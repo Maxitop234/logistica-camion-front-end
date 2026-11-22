@@ -28,6 +28,16 @@ class ChoferesRepository {
     body: <String, Object?>{'motivo': motivo},
   );
 
+  /// Restablece la contraseña: devuelve la temporal, que solo se muestra una
+  /// vez; el backend cierra las sesiones del chofer y exige cambiarla.
+  Future<String> restablecerPassword(int id) async {
+    final json = await _api.send(
+      'POST',
+      '/choferes/$id/restablecer-password',
+    ) as Map<String, dynamic>;
+    return json['password'] as String;
+  }
+
   /// Reactiva manualmente la cuenta del chofer (`is_active = true`).
   Future<void> reactivar(int id) =>
       _api.send('POST', '/choferes/$id/reactivar');

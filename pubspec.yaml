@@ -51,6 +51,7 @@ dependencies:
   path_provider: ^2.1.6
   path: ^1.9.1
   web: ^1.1.2
+  qr: ^4.0.1
 
 dev_dependencies:
   flutter_test:

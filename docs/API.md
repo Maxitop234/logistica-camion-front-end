@@ -24,6 +24,12 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 |---|---|---|---|---|---|
 | Login | `auth_repository.dart` | `POST /auth/login` | ✅ | Real | — |
 | Logout | `auth_repository.dart` | `POST /auth/logout` | ✅ | Real (ignora fallos de red) | — |
+| Opciones del login | `auth_repository.dart` | `GET /auth/opciones` | ✅ | Real (si falla, no se ofrece nada opcional) | — |
+| Código de dos pasos | `auth_repository.dart` | `POST /auth/dos-pasos/desafio` | ✅ | Real | — |
+| Recuperación por correo | `auth_repository.dart` | `POST /auth/recuperacion/solicitar` · `restablecer` | ✅ | Real (enlace `#/restablecer?token=…&email=…`) | — |
+| Contraseña y 2FA propios | `cuenta_repository.dart` | `POST /auth/password` · `/auth/dos-pasos/iniciar\|confirmar` · `DELETE /auth/dos-pasos` | ✅ | Real | — |
+| Restablecer contraseña de chofer | `choferes_repository.dart` | `POST /choferes/{id}/restablecer-password` | ✅ | Real (clave mostrada una vez) | — |
+| Administradores (solo modo real) | `administradores_repository.dart` | `/administradores…` | ✅ | Real | — |
 | Perfil | — | `GET /auth/me` | ✅ (`ruta_activa` null, BE-11) | No se usa todavía | FE-03 |
 | Camiones | `camiones_repository.dart` | `GET/POST/PUT/DELETE /camiones` | ✅ | Real; el `motivo` del DELETE se ignora (BE-02) | FE-09 (PBV) |
 | Choferes | `choferes_repository.dart` | `GET/POST/PUT/DELETE /choferes` | ✅ | Real | FE-09 |

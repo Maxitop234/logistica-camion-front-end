@@ -12,7 +12,9 @@ import 'core/zoom/eco_scale.dart';
 import 'features/admin/presentation/admin_shell_screen.dart';
 import 'features/auth/application/auth_notifier.dart';
 import 'features/auth/domain/auth_session.dart';
+import 'features/auth/presentation/cambiar_password_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
+import 'features/auth/presentation/recuperacion_screens.dart';
 import 'features/driver/presentation/driver_shell_screen.dart';
 import 'features/reactivacion/presentation/cuenta_desactivada_screen.dart';
 
@@ -81,6 +83,16 @@ class AuthGate extends ConsumerWidget {
         Navigator.of(context).popUntil((Route<void> r) => r.isFirst);
       }
     });
+    if (session != null && session.debeCambiarPassword) {
+      return const CambiarPasswordScreen();
+    }
+    final enlace = session == null ? enlaceDeRecuperacion(Uri.base) : null;
+    if (enlace != null) {
+      return RestablecerConEnlaceScreen(
+        token: enlace.token,
+        email: enlace.email,
+      );
+    }
     return switch (session?.role) {
       null => const LoginScreen(),
       UserRole.administrador => const AdminShellScreen(),

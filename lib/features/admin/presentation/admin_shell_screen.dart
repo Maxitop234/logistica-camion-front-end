@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/config/app_config.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/responsive_shell_scaffold.dart';
+import '../../administradores/presentation/administradores_screen.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../camiones/presentation/camiones_screen.dart';
 import '../../choferes/presentation/choferes_screen.dart';
@@ -28,7 +30,7 @@ class AdminShellScreen extends ConsumerStatefulWidget {
 class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
   int _selectedIndex = 0;
 
-  static const List<_AdminSectionMeta> _sections = <_AdminSectionMeta>[
+  static const List<_AdminSectionMeta> _baseSections = <_AdminSectionMeta>[
     _AdminSectionMeta(
       title: 'Mapa GPS de Flota en Vivo',
       shortLabel: 'Mapa',
@@ -72,6 +74,20 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       activeIcon: Icons.sensors,
       subtitle: 'Sensores de llenado: estado, vinculación, calibración y diagnóstico.',
     ),
+  ];
+
+  static const _AdminSectionMeta _administradores = _AdminSectionMeta(
+    title: 'Administradores',
+    shortLabel: 'Admins',
+    icon: Icons.admin_panel_settings_outlined,
+    activeIcon: Icons.admin_panel_settings,
+    subtitle: 'Cuentas de administrador: crear, restablecer contraseña, desactivar y 2FA.',
+  );
+
+  /// La gestión de administradores no existe en la demostración.
+  List<_AdminSectionMeta> get _sections => <_AdminSectionMeta>[
+    ..._baseSections,
+    if (!AppConfig.demoMode) _administradores,
   ];
 
   /// Primer índice de las secciones que son pantallas completas con lista propia.
@@ -123,7 +139,8 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                     child: switch (_selectedIndex) {
                       3 => const CamionesScreen(),
                       4 => const ChoferesScreen(),
-                      _ => const SensoresScreen(),
+                      5 => const SensoresScreen(),
+                      _ => const AdministradoresScreen(),
                     },
                   ),
                 ),
