@@ -5,15 +5,6 @@ import '../../rutas/domain/ruta_activa.dart';
 /// Etiqueta de la API para los puntos que aún no tienen sector.
 const String sinSectorEtiqueta = 'Sin sector';
 
-/// Lista cerrada de sectores válidos de Temuco y Padre Las Casas.
-const List<String> sectoresPuntoValidos = <String>[
-  'Centro',
-  'Poniente',
-  'Oriente',
-  'Norte',
-  'Padre Las Casas',
-];
-
 /// Tipos válidos de un punto de reciclaje en el sistema.
 enum TipoPunto {
   condominio('Condominio'),

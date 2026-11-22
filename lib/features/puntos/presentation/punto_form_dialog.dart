@@ -12,6 +12,7 @@ import '../application/puntos_notifiers.dart';
 import '../data/geocodificacion_repository.dart';
 import '../data/puntos_repository.dart';
 import '../domain/punto_reciclaje.dart';
+import '../domain/sector.dart';
 
 const GeoPunto _centroTemucoDefault = GeoPunto(-38.7359, -72.5904);
 
@@ -68,7 +69,14 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
   late final TextEditingController _sensorCodigo;
   late final TextEditingController _observacion;
   late TipoPunto _tipo;
-  String? _sector;
+
+  /// Sector real elegido (`sector_id`). Al crear, `null` deja que la API
+  /// asigne el del punto más cercano y lo marque para revisión.
+  int? _sectorId;
+
+  /// Nivel con que se abrió el formulario; si no cambia, no se reenvía (así
+  /// editar otros datos no registra un ajuste manual del nivel).
+  late final String _porcentajeInicial;
   late GeoPunto _posicion;
   late bool _nombreAutomatico;
 
@@ -91,16 +99,18 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
     _direccion = TextEditingController(text: p?.direccion);
     _lat = TextEditingController(text: _posicion.latitud.toStringAsFixed(6));
     _lng = TextEditingController(text: _posicion.longitud.toStringAsFixed(6));
-    _porcentaje = TextEditingController(
-      text: (p?.porcentajeLlenado ?? 0).toString(),
-    );
+    // Un punto nuevo o nunca medido abre con el nivel vacío ("sin medición").
+    _porcentajeInicial = p == null || p.sinMedicion
+        ? ''
+        : p.porcentajeLlenado.toString();
+    _porcentaje = TextEditingController(text: _porcentajeInicial);
     _altura = TextEditingController(
       text: (p?.alturaContenedorCm ?? 120).toStringAsFixed(0),
     );
     _sensorCodigo = TextEditingController(text: p?.sensorCodigo);
     _observacion = TextEditingController();
     _tipo = p?.tipoPunto ?? TipoPunto.calle;
-    _sector = p?.sector;
+    _sectorId = p?.sectorId;
     // Nuevo punto o propuesta del chofer: activado por defecto.
     // Edición de punto existente: respeta el valor guardado.
     _nombreAutomatico = _esEdicion ? (p?.nombreAutomatico ?? false) : true;
@@ -293,15 +303,19 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
       }
 
       final sensor = _sensorCodigo.text.trim();
+      final nivel = _porcentaje.text.trim();
+      // Sin nivel el punto queda "sin medición"; al editar solo se envía si cambió.
+      final enviarNivel =
+          nivel.isNotEmpty && (!_esEdicion || nivel != _porcentajeInicial);
       final datos = <String, Object?>{
         'nombre': _nombre.text.trim(),
         'nombre_automatico': _nombreAutomatico,
         'direccion': _direccion.text.trim(),
         'tipo_punto': _tipo.name,
-        'sector': _sector,
+        if (_sectorId != null) 'sector_id': _sectorId,
         'latitud': lat,
         'longitud': lng,
-        'porcentaje_llenado': int.parse(_porcentaje.text.trim()),
+        if (enviarNivel) 'porcentaje_llenado': int.parse(nivel),
         'altura_contenedor_cm': double.parse(
           _altura.text.trim().replaceAll(',', '.'),
         ),
@@ -335,6 +349,67 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         });
       }
     }
+  }
+
+  /// Selector con los sectores reales de la API (`GET /sectores?activo=1`).
+  Widget _campoSector(ColorScheme scheme) {
+    final sectorActualId = widget.punto?.sectorId;
+    final sectorActualNombre = widget.punto?.sector;
+
+    return ref
+        .watch(sectoresProvider)
+        .when(
+          data: (List<Sector> sectores) {
+            final opciones = <int?, String>{
+              // Al crear, sin sector la API asigna el más cercano y lo deja por
+              // revisar; al editar solo se ofrece si el punto aún no tiene uno.
+              if (!_esEdicion)
+                null: 'Automático (el más cercano, queda por revisar)'
+              else if (sectorActualId == null)
+                null: 'Sin sector',
+              for (final Sector s in sectores) s.id: s.etiqueta,
+              if (sectorActualId != null &&
+                  !sectores.any((Sector s) => s.id == sectorActualId))
+                sectorActualId: sectorActualNombre ?? 'Sector actual',
+            };
+            return EcoSelectField<int?>(
+              label: 'Sector',
+              value: _sectorId,
+              options: opciones,
+              onChanged: (int? id) => setState(() => _sectorId = id),
+            );
+          },
+          loading: () => Row(
+            children: <Widget>[
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Cargando sectores...',
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          error: (Object error, StackTrace stackTrace) => Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  _esEdicion
+                      ? 'No se pudieron cargar los sectores; el sector no cambiará.'
+                      : 'No se pudieron cargar los sectores; se asignará el más cercano.',
+                  style: TextStyle(fontSize: 14, color: scheme.error),
+                ),
+              ),
+              TextButton(
+                onPressed: () => ref.invalidate(sectoresProvider),
+                child: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        );
   }
 
   @override
@@ -526,16 +601,7 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
                   },
                   onChanged: (TipoPunto t) => setState(() => _tipo = t),
                 ),
-                if (!widget.esPropuestaChofer)
-                  EcoSelectField<String?>(
-                    label: 'Sector',
-                    value: _sector,
-                    options: <String?, String>{
-                      null: 'Automático (según ubicación)',
-                      for (final String s in sectoresPuntoValidos) s: s,
-                    },
-                    onChanged: (String? s) => setState(() => _sector = s),
-                  ),
+                if (!widget.esPropuestaChofer) _campoSector(scheme),
                 TextFormField(
                   controller: _direccion,
                   decoration: const InputDecoration(
@@ -565,7 +631,11 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
                             labelText: 'Nivel (%)',
                           ),
                           validator: (String? v) {
-                            final n = int.tryParse((v ?? '').trim());
+                            final texto = (v ?? '').trim();
+                            if (texto.isEmpty) {
+                              return null;
+                            }
+                            final n = int.tryParse(texto);
                             return (n == null || n < 0 || n > 100)
                                 ? 'Entre 0 y 100'
                                 : null;
@@ -593,6 +663,14 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
                         ),
                       ),
                     ],
+                  ),
+                  Text(
+                    'Deja el nivel vacío si el punto aún no se ha medido: '
+                    'quedará como «sin medición».',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   TextFormField(
                     controller: _sensorCodigo,
