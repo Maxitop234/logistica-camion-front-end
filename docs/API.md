@@ -44,6 +44,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 | Ruta del chofer | `ruta_chofer_repository.dart` | `GET /chofer/ruta-activa` | ⏳ BE-11 | Real; con 404 muestra "sin ruta" | — |
 | Iniciar / finalizar | `ruta_chofer_repository.dart` | `POST /rutas/{id}/iniciar\|finalizar` | ⏳ BE-11 | Real | — |
 | Sincronizar outbox | `ruta_chofer_repository.dart` | `POST /rutas/{id}/sincronizar-lote` | ⏳ BE-11 | Real; falta `nivel_observado` | FE-03 |
+| Cancelar ruta | `rutas_repository.dart` | `POST /rutas/{id}/cancelar` `{motivo}` | ✅ | Solo administrador; `409` si ya está completada o cancelada. El chofer ve el aviso por `cancelada` en `GET /chofer/ruta-activa` | — |
 | Tablero KPI | `kpis_repository.dart` | `GET /kpis/dashboard` | ⏳ BE-13 | Con 404 **usa `kpiDashboardEjemplo`**; formato anterior (métricas) | FE-04, FE-10 |
 | Metas KPI | — | `GET/PUT /kpis/metas` | ⏳ BE-13 | Sin pantalla | FE-10 |
 | Alertas | `alertas_repository.dart` | `GET /kpis/alertas` | ⏳ BE-14 | Revisar si también cae a datos de ejemplo | FE-04, FE-10 |
@@ -55,3 +56,10 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 - Un 404 de un endpoint **no** se trata como "no implementado → usar datos de ejemplo". Se muestra un error con reintento ([ADR-0006](ADR/0006-sin-datos-simulados-en-la-app.md)).
 - Las fechas llegan en UTC (ISO 8601) y se muestran en hora local de Chile.
 - Los mensajes de error de la API ya vienen en español y se muestran tal cual.
+
+
+## Cola offline del chofer
+
+- Cada recolección guarda el `user_id` de quien la marcó y solo se envía con su token; la cola de otra cuenta queda retenida hasta que esa cuenta vuelva a iniciar sesión. Al cerrar sesión con pendientes se avisa.
+- Reintentos solo ante red, tiempo agotado, 408, 429 y 5xx, con espera creciente (30 s, ×2, tope 10 min; los 5xx se rinden tras 8 intentos). `401` conserva todo y vuelve al login. `403`, `404`, `409` y `422` pasan a "fallidas": se muestran con su motivo y el chofer decide reintentarlas o descartarlas.
+- «Hoy» y los filtros de fecha usan la hora de Santiago (`lib/core/format/zona_horaria.dart`), no la del dispositivo.
