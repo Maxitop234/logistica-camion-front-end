@@ -641,7 +641,7 @@ class _MapaRutaCard extends ConsumerWidget {
     final codificada = ruta.encodedPolyline;
     if (codificada != null && codificada.isNotEmpty) {
       try {
-        final puntos = decodePolyline(codificada);
+        final puntos = lineaSegura(decodePolyline(codificada));
         if (puntos.length >= 2) {
           return puntos;
         }
@@ -649,7 +649,9 @@ class _MapaRutaCard extends ConsumerWidget {
         // Polilínea inválida: se usan las paradas en orden.
       }
     }
-    return <GeoPunto>[for (final Parada p in ruta.paradas) p.ubicacion];
+    return lineaSegura(<GeoPunto>[
+      for (final Parada p in ruta.paradas) p.ubicacion,
+    ]);
   }
 
   @override

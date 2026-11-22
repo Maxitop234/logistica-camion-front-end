@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/app_config.dart';
 import '../../../core/providers.dart';
+import '../../navegacion/domain/geo.dart';
 import '../../rutas/domain/ruta_activa.dart';
 
 const String _modoKey = 'demo_ubicacion_modo';
@@ -53,8 +54,9 @@ class UbicacionPruebaNotifier extends Notifier<UbicacionPruebaState> {
         : ModoUbicacionPrueba.gpsReal;
     final lat = prefs.getDouble(_latKey);
     final lng = prefs.getDouble(_lngKey);
-    final punto = (lat != null && lng != null)
-        ? GeoPunto(lat, lng)
+    final guardado = (lat != null && lng != null) ? GeoPunto(lat, lng) : null;
+    final punto = guardado != null && coordenadaValida(guardado)
+        ? guardado
         : puntoPruebaTemucoDefault;
     return UbicacionPruebaState(modo: modo, punto: punto);
   }

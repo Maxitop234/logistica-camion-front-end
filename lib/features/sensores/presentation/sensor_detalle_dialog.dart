@@ -657,7 +657,9 @@ class _EditarCalibracionDialogState extends State<_EditarCalibracionDialog> {
 
   String? _rango(String? v, double min, double max, String campo) {
     final n = double.tryParse((v ?? '').trim().replaceAll(',', '.'));
-    if (n == null || n < min || n > max) {
+    // `double.tryParse` acepta "NaN" e "Infinity", que no cumplen ningún
+    // `<`/`>` y luego harían fallar `.round()`.
+    if (n == null || !n.isFinite || n < min || n > max) {
       return '$campo entre ${min.toStringAsFixed(0)} y ${max.toStringAsFixed(0)}.';
     }
     return null;

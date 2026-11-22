@@ -52,7 +52,7 @@ class SimuladorUbicacionNotifier extends Notifier<SimuladorState> {
 
   /// Pone el camión en [punto] (fijar posición o forzar un desvío).
   Future<void> colocar(GeoPunto punto) async {
-    if (!AppConfig.demoMode) {
+    if (!AppConfig.demoMode || !coordenadaValida(punto)) {
       return;
     }
     final prueba = ref.read(ubicacionPruebaProvider);
@@ -124,8 +124,21 @@ class SimuladorUbicacionNotifier extends Notifier<SimuladorState> {
     }
     final metros =
         velocidadBaseKmh / 3.6 * state.velocidad * dt.inMilliseconds / 1000;
-    final destino = (nav.progresoM + metros).clamp(0.0, tramo.largoGeometriaM);
+    final largo = tramo.largoGeometriaM;
+    // Paso > 0 y finito: con un progreso o un largo inválido el camión no se
+    // mueve (en vez de quedar en NaN o saltar).
+    if (metros <= 0 ||
+        !metros.isFinite ||
+        !largo.isFinite ||
+        !nav.progresoM.isFinite ||
+        tramo.geometria.isEmpty) {
+      return;
+    }
+    final destino = (nav.progresoM + metros).clamp(0.0, largo);
     final punto = puntoEn(tramo.geometria, tramo.acum, destino);
+    if (!coordenadaValida(punto)) {
+      return;
+    }
     ref.read(ubicacionPruebaProvider.notifier).moverPunto(punto);
     await ref
         .read(locationBroadcasterProvider.notifier)

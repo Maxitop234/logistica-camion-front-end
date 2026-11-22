@@ -1,6 +1,6 @@
 import '../../rutas/domain/ruta_activa.dart';
 import 'geo.dart' as geo_;
-import 'geo.dart' show acumulado;
+import 'geo.dart' show acumulado, lineaSegura;
 
 /// Maniobra de un tramo (un `step` de OSRM): ocurre en [ubicacion] y la vía
 /// que sigue se llama [nombreCalle] durante [distanciaM] metros.
@@ -128,13 +128,14 @@ class TramoNavegacion {
     if (coords is! List || coords.length < 2) {
       return null;
     }
-    final geometria = <GeoPunto>[
+    final geometria = lineaSegura(<GeoPunto>[
       for (final Object? c in coords)
-        GeoPunto(
-          ((c! as List<dynamic>)[1] as num).toDouble(),
-          ((c as List<dynamic>)[0] as num).toDouble(),
-        ),
-    ];
+        if (c is List && c.length >= 2 && c[0] is num && c[1] is num)
+          GeoPunto((c[1] as num).toDouble(), (c[0] as num).toDouble()),
+    ]);
+    if (geometria.length < 2) {
+      return null;
+    }
     final legs = ruta['legs'];
     final leg = legs is List && legs.isNotEmpty
         ? legs.first as Map<String, dynamic>
@@ -190,9 +191,12 @@ class TramoNavegacion {
     GeoPunto? calle;
     var acceso = 0.0;
     final wl = waypointDestino?['location'];
-    if (wl is List && wl.length >= 2) {
-      calle = GeoPunto((wl[1] as num).toDouble(), (wl[0] as num).toDouble());
-      acceso = geo_.distanciaM(calle, destino);
+    if (wl is List && wl.length >= 2 && wl[0] is num && wl[1] is num) {
+      final c = GeoPunto((wl[1] as num).toDouble(), (wl[0] as num).toDouble());
+      if (geo_.coordenadaValida(c)) {
+        calle = c;
+        acceso = geo_.distanciaM(c, destino);
+      }
     }
     return TramoNavegacion(
       geometria: geometria,

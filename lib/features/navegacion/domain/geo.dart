@@ -6,6 +6,45 @@ const double _radioTierraM = 6371000;
 
 double _rad(double g) => g * math.pi / 180;
 
+/// Vértices máximos de una línea que se dibuja o se recorre por cuadro.
+const int maxVerticesLinea = 5000;
+
+/// Marcadores máximos que se dibujan en un mapa.
+const int maxMarcadoresMapa = 1500;
+
+/// Si [p] es una coordenada usable: finita, latitud en ±90° y longitud en
+/// ±180°. Una coordenada inválida no se dibuja ni entra en cálculos.
+bool coordenadaValida(GeoPunto p) =>
+    p.latitud.isFinite &&
+    p.longitud.isFinite &&
+    p.latitud.abs() <= 90 &&
+    p.longitud.abs() <= 180;
+
+/// [puntos] sin las coordenadas inválidas (la misma lista si todas sirven).
+List<GeoPunto> soloValidas(List<GeoPunto> puntos) =>
+    puntos.every(coordenadaValida)
+    ? puntos
+    : <GeoPunto>[
+        for (final GeoPunto p in puntos)
+          if (coordenadaValida(p)) p,
+      ];
+
+/// [lista] reducida a como máximo [maximo] elementos repartidos de forma
+/// pareja, conservando el primero y el último (la misma lista si ya cabe).
+List<T> limitarCantidad<T>(List<T> lista, int maximo) {
+  if (lista.length <= maximo || maximo < 2) {
+    return lista.length <= maximo ? lista : lista.sublist(0, maximo);
+  }
+  final paso = (lista.length - 1) / (maximo - 1);
+  return <T>[for (var i = 0; i < maximo; i++) lista[(i * paso).floor()]]
+    ..[maximo - 1] = lista.last;
+}
+
+/// [linea] lista para dibujar o recorrer: solo coordenadas válidas y con a lo
+/// sumo [maxVerticesLinea] vértices.
+List<GeoPunto> lineaSegura(List<GeoPunto> linea) =>
+    limitarCantidad(soloValidas(linea), maxVerticesLinea);
+
 /// Distancia entre dos coordenadas, en metros (Haversine).
 double distanciaM(GeoPunto a, GeoPunto b) {
   final dLat = _rad(b.latitud - a.latitud);
@@ -175,21 +214,25 @@ List<GeoPunto> tramoActivoPlanificado(
   GeoPunto? posicion,
   GeoPunto? anterior,
 }) {
-  if (planificada.length < 2) {
+  final linea = lineaSegura(planificada);
+  if (linea.length < 2 || !coordenadaValida(destino)) {
     return const <GeoPunto>[];
   }
-  final acum = acumulado(planificada);
-  final fin = proyectar(planificada, acum, destino).progresoM;
+  GeoPunto? valida(GeoPunto? p) => p != null && coordenadaValida(p) ? p : null;
+  final pos = valida(posicion);
+  final ant = valida(anterior);
+  final acum = acumulado(linea);
+  final fin = proyectar(linea, acum, destino).progresoM;
   double inicioDe(GeoPunto? p) =>
-      p == null ? 0 : proyectar(planificada, acum, p).progresoM;
-  var inicio = inicioDe(posicion ?? anterior);
+      p == null ? 0 : proyectar(linea, acum, p).progresoM;
+  var inicio = inicioDe(pos ?? ant);
   if (inicio >= fin) {
-    inicio = inicioDe(anterior);
+    inicio = inicioDe(ant);
   }
-  if (inicio >= fin) {
+  if (!fin.isFinite || !inicio.isFinite || inicio >= fin) {
     return const <GeoPunto>[];
   }
-  final desde = desdeProgreso(planificada, acum, inicio);
+  final desde = desdeProgreso(linea, acum, inicio);
   final acumDesde = acumulado(desde);
   final largo = fin - inicio;
   final r = <GeoPunto>[

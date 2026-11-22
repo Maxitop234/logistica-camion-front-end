@@ -116,6 +116,9 @@ String etiquetaCortaManiobra(PasoNavegacion paso) {
 
 /// Distancia legible para el chofer: "350 m", "1,2 km".
 String distanciaLegible(double metros) {
+  if (!metros.isFinite) {
+    return '—';
+  }
   if (metros < 50) {
     return '${metros.round()} m';
   }
@@ -127,6 +130,9 @@ String distanciaLegible(double metros) {
 
 /// Duración legible: "8 min", "1 h 05 min".
 String duracionLegible(double segundos) {
+  if (!segundos.isFinite) {
+    return '—';
+  }
   final min = (segundos / 60).ceil().clamp(0, 100000);
   if (min < 60) {
     return '${min < 1 ? 1 : min} min';

@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import '../../navegacion/domain/geo.dart';
 import '../../rutas/domain/ruta_activa.dart';
 
@@ -12,18 +10,20 @@ List<List<GeoPunto>> tramosNoSeguidos(
   double umbralM = 40,
   double pasoM = 15,
 }) {
-  if (planificada.length < 2) {
+  final plan = lineaSegura(planificada);
+  final traza = lineaSegura(real);
+  if (plan.length < 2 || !(pasoM > 0) || !pasoM.isFinite) {
     return const <List<GeoPunto>>[];
   }
-  if (real.length < 2) {
-    return <List<GeoPunto>>[planificada];
+  if (traza.length < 2) {
+    return <List<GeoPunto>>[plan];
   }
-  final acumReal = acumulado(real);
-  final muestras = _densificar(planificada, pasoM);
+  final acumReal = acumulado(traza);
+  final muestras = _densificar(plan, pasoM);
   final resultado = <List<GeoPunto>>[];
   var actual = <GeoPunto>[];
   for (final GeoPunto p in muestras) {
-    final seguido = proyectar(real, acumReal, p).distanciaM <= umbralM;
+    final seguido = proyectar(traza, acumReal, p).distanciaM <= umbralM;
     if (seguido) {
       if (actual.length >= 2) {
         resultado.add(actual);
@@ -39,12 +39,22 @@ List<List<GeoPunto>> tramosNoSeguidos(
   return resultado;
 }
 
+/// Muestras máximas al densificar una línea (acota el costo de comparar).
+const int maxMuestrasDensificar = 20000;
+
 List<GeoPunto> _densificar(List<GeoPunto> linea, double pasoM) {
   final r = <GeoPunto>[linea.first];
   for (var i = 1; i < linea.length; i++) {
     final a = linea[i - 1];
     final b = linea[i];
-    final n = math.max(1, (distanciaM(a, b) / pasoM).ceil());
+    final d = distanciaM(a, b);
+    final restantes = maxMuestrasDensificar - r.length;
+    if (restantes <= 0) {
+      break;
+    }
+    final n = d.isFinite
+        ? (d / pasoM).ceilToDouble().clamp(1.0, restantes.toDouble()).toInt()
+        : 1;
     for (var k = 1; k <= n; k++) {
       final t = k / n;
       r.add(

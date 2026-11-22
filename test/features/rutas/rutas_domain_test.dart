@@ -2,49 +2,36 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/estado_llenado.dart';
-import 'package:logistica_camion_front_end/features/rutas/domain/polyline.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/ruta_activa.dart';
 
 import '../../support/ruta_fixture.dart';
 
 void main() {
-  test('decodifica la polilínea de ejemplo de Google', () {
-    final puntos = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
-    expect(puntos, hasLength(3));
-    expect(puntos[0].latitud, closeTo(38.5, 1e-9));
-    expect(puntos[0].longitud, closeTo(-120.2, 1e-9));
-    expect(puntos[1].latitud, closeTo(40.7, 1e-9));
-    expect(puntos[1].longitud, closeTo(-120.95, 1e-9));
-    expect(puntos[2].latitud, closeTo(43.252, 1e-9));
-    expect(puntos[2].longitud, closeTo(-126.453, 1e-9));
-  });
-
-  test('decodifica una polilínea de Temuco (coordenadas negativas)', () {
-    // Tramo de una ruta real de la demo. Todos los puntos deben quedar en
-    // Temuco; con `~` en dart2js salían latitudes de decenas de miles de grados.
-    final puntos = decodePolyline(
-      '~krkFbc`zLQFUHSL_@R_@Ti@\\g@`@IFGFIHKJILILMRKVITIXI\\M^Oh@GHGFK?IBKDGH'
-      'GHGRAR@RDRHNGVITITGLEHMV',
-    );
-    expect(puntos.length, greaterThan(20));
-    expect(puntos.first.latitud, closeTo(-38.7656, 1e-3));
-    expect(puntos.first.longitud, closeTo(-72.5869, 1e-3));
-    for (final p in puntos) {
-      expect(p.latitud, inInclusiveRange(-38.8, -38.7));
-      expect(p.longitud, inInclusiveRange(-72.7, -72.5));
-    }
-  });
-
-  test('polyline.dart no usa `~` (distinto en web)', () {
-    final fuente = File('lib/features/rutas/domain/polyline.dart')
-        .readAsStringSync()
-        .split('\n')
-        .where((l) => !l.trimLeft().startsWith('//'));
-    expect(fuente.any((l) => RegExp(r'~[(a-z]').hasMatch(l)), isFalse);
-  });
-
-  test('una polilínea incompleta lanza FormatException', () {
-    expect(() => decodePolyline('_p~iF~'), throwsFormatException);
+  test('el código del chofer no usa `~` ni `>>>` (distintos en web)', () {
+    // En dart2js `~` y `>>>` operan sobre enteros sin signo de 32 bits: la
+    // polilínea de Temuco salía con latitudes de miles de grados. Las pruebas
+    // de la polilínea en sí están en `polyline_test.dart` (corren en web).
+    // `dart format` deja espacios alrededor del operador `>>>`; sin ellos
+    // es el cierre de un genérico (`List<Map<A, B>>>`).
+    final prohibido = RegExp(r'~[(a-zA-Z_]|\s>>>=?\s');
+    final carpetas = <String>[
+      'lib/features/rutas',
+      'lib/features/navegacion',
+      'lib/features/driver',
+      'lib/features/desvios',
+      'lib/core/widgets',
+    ];
+    final hallazgos = <String>[
+      for (final c in carpetas)
+        for (final f in Directory(
+          c,
+        ).listSync(recursive: true).whereType<File>())
+          if (f.path.endsWith('.dart'))
+            for (final (i, l) in f.readAsLinesSync().indexed)
+              if (!l.trimLeft().startsWith('//') && prohibido.hasMatch(l))
+                '${f.path}:${i + 1}',
+    ];
+    expect(hallazgos, isEmpty);
   });
 
   test('clasifica el porcentaje de llenado en los estados del dominio', () {

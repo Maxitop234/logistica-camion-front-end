@@ -86,8 +86,9 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
       for (final Parada p in ruta.paradas)
         LatLng(p.ubicacion.latitud, p.ubicacion.longitud),
       if (pos != null) LatLng(pos.latitud, pos.longitud),
-    ];
-    if (puntos.length < 2) {
+    ].where((LatLng p) => coordenadaValida(GeoPunto(p.latitude, p.longitude)));
+    final validos = puntos.toList();
+    if (validos.length < 2) {
       return;
     }
     setState(() => _siguiendo = false);
@@ -95,7 +96,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
       ..rotate(0)
       ..fitCamera(
         CameraFit.coordinates(
-          coordinates: puntos,
+          coordinates: validos,
           padding: const EdgeInsets.fromLTRB(32, 180, 72, 160),
         ),
       );
@@ -107,7 +108,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
       return const <GeoPunto>[];
     }
     try {
-      return decodePolyline(codificada);
+      return lineaSegura(decodePolyline(codificada));
     } on FormatException {
       return const <GeoPunto>[];
     }
@@ -280,11 +281,22 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
               ),
               MarkerLayer(
                 markers: <Marker>[
-                  for (final Parada p in ruta.paradas)
-                    marcadorParadaNavegacion(context, p, p.id == siguiente?.id),
-                  if (tramo != null && tramo.tieneAccesoAPie)
+                  for (final Parada p in limitarCantidad(
+                    ruta.paradas,
+                    maxMarcadoresMapa,
+                  ))
+                    if (coordenadaValida(p.ubicacion))
+                      marcadorParadaNavegacion(
+                        context,
+                        p,
+                        p.id == siguiente?.id,
+                      ),
+                  if (tramo != null &&
+                      tramo.tieneAccesoAPie &&
+                      coordenadaValida(tramo.destinoCalle!))
                     marcadorAccesoAPie(tramo.destinoCalle!),
-                  if (nav.posicion case final GeoPunto pos?)
+                  if (nav.posicion case final GeoPunto pos?
+                      when coordenadaValida(pos))
                     marcadorCamionNavegacion(
                       pos,
                       nav.rumbo,

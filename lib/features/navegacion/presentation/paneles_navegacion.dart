@@ -422,7 +422,7 @@ class _BarraInferiorState extends State<BarraInferior> {
     final tramo = nav.tramo;
     final restanteS = tramo?.restanteS(nav.progresoM);
     final restanteM = tramo?.restanteM(nav.progresoM);
-    final llegada = restanteS == null
+    final llegada = restanteS == null || !restanteS.isFinite
         ? null
         : widget.ahora.add(Duration(seconds: restanteS.round()));
     final resumen = [

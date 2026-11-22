@@ -6,6 +6,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../features/navegacion/domain/geo.dart';
 import '../../features/rutas/domain/estado_llenado.dart';
 import '../../features/rutas/domain/ruta_activa.dart';
 import '../config/mapa_config.dart';
@@ -205,6 +206,28 @@ class _EcoMapState extends ConsumerState<EcoMap> {
     super.dispose();
   }
 
+  // Datos listos para dibujar: sin coordenadas inválidas (no finitas o fuera
+  // de rango) y con un tope de vértices y marcadores, para que un dato malo
+  // nunca cuelgue el mapa.
+  List<GeoPunto> get _trazado => lineaSegura(widget.trazado);
+
+  List<GeoPunto> get _trazadoReal => lineaSegura(widget.trazadoReal);
+
+  List<List<GeoPunto>> get _tenues => <List<GeoPunto>>[
+    for (final List<GeoPunto> t in limitarCantidad(widget.trazadosTenues, 200))
+      lineaSegura(t),
+  ];
+
+  List<MapaMarcador> get _marcadores => limitarCantidad(<MapaMarcador>[
+    for (final MapaMarcador m in widget.marcadores)
+      if (coordenadaValida(m.posicion)) m,
+  ], maxMarcadoresMapa);
+
+  List<Marker> get _marcadoresRuta => limitarCantidad(<Marker>[
+    for (final Marker m in widget.marcadoresRuta)
+      if (coordenadaValida(GeoPunto(m.point.latitude, m.point.longitude))) m,
+  ], maxMarcadoresMapa);
+
   bool _trazadoCambio(List<GeoPunto> a, List<GeoPunto> b) {
     if (a.length != b.length) {
       return true;
@@ -219,10 +242,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   }
 
   List<LatLng> _puntosTotales() => <LatLng>[
-    for (final MapaMarcador m in widget.marcadores)
+    for (final MapaMarcador m in _marcadores)
       LatLng(m.posicion.latitud, m.posicion.longitud),
-    for (final GeoPunto p in widget.trazado) LatLng(p.latitud, p.longitud),
-    for (final GeoPunto p in widget.trazadoReal) LatLng(p.latitud, p.longitud),
+    for (final GeoPunto p in _trazado) LatLng(p.latitud, p.longitud),
+    for (final GeoPunto p in _trazadoReal) LatLng(p.latitud, p.longitud),
   ];
 
   CameraFit? _cameraFitPara(List<LatLng> puntos) {
@@ -341,10 +364,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   List<_FlechaRuta> _calcularFlechas() {
     if (!widget.mostrarFlechas ||
         widget.capaRuta != null ||
-        widget.trazado.length < 2) {
+        _trazado.length < 2) {
       return const <_FlechaRuta>[];
     }
-    final pts = widget.trazado;
+    final pts = _trazado;
     var largoTotal = 0.0;
     for (var i = 0; i < pts.length - 1; i++) {
       largoTotal += _distanciaGrados(pts[i], pts[i + 1]);
@@ -454,14 +477,12 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                     children: <Widget>[
                       const CapaTeselas(),
                       ?widget.capaRuta,
-                      if ((widget.capaRuta == null &&
-                              widget.trazado.length >= 2) ||
-                          widget.trazadoReal.length >= 2 ||
-                          widget.trazadosTenues.isNotEmpty)
+                      if ((widget.capaRuta == null && _trazado.length >= 2) ||
+                          _trazadoReal.length >= 2 ||
+                          _tenues.isNotEmpty)
                         PolylineLayer(
                           polylines: <Polyline>[
-                            for (final List<GeoPunto> t
-                                in widget.trazadosTenues)
+                            for (final List<GeoPunto> t in _tenues)
                               Polyline(
                                 points: <LatLng>[
                                   for (final GeoPunto p in t)
@@ -470,11 +491,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                                 strokeWidth: 5,
                                 color: scheme.error.withValues(alpha: 0.4),
                               ),
-                            if (widget.capaRuta == null &&
-                                widget.trazado.length >= 2)
+                            if (widget.capaRuta == null && _trazado.length >= 2)
                               Polyline(
                                 points: <LatLng>[
-                                  for (final GeoPunto p in widget.trazado)
+                                  for (final GeoPunto p in _trazado)
                                     LatLng(p.latitud, p.longitud),
                                 ],
                                 strokeWidth: 4.5,
@@ -482,10 +502,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                                 borderStrokeWidth: 2.5,
                                 borderColor: eco.hero,
                               ),
-                            if (widget.trazadoReal.length >= 2)
+                            if (_trazadoReal.length >= 2)
                               Polyline(
                                 points: <LatLng>[
-                                  for (final GeoPunto p in widget.trazadoReal)
+                                  for (final GeoPunto p in _trazadoReal)
                                     LatLng(p.latitud, p.longitud),
                                 ],
                                 strokeWidth: 4.5,
@@ -534,9 +554,9 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                         ),
                       MarkerLayer(
                         markers: <Marker>[
-                          for (final MapaMarcador m in widget.marcadores)
+                          for (final MapaMarcador m in _marcadores)
                             _marcador(m),
-                          ...widget.marcadoresRuta,
+                          ..._marcadoresRuta,
                         ],
                       ),
                     ],

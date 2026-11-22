@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/providers.dart';
+import '../../navegacion/domain/geo.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../data/gps_location_source.dart';
 import '../data/gps_repository.dart';
@@ -302,7 +303,9 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
     int rutaId,
     Duration cadencia,
   ) {
-    if (!ref.mounted || _rutaActivaId != rutaId) {
+    if (!ref.mounted ||
+        _rutaActivaId != rutaId ||
+        !coordenadaValida(GeoPunto(lectura.latitud, lectura.longitud))) {
       return;
     }
     final ahora = DateTime.now();
@@ -323,6 +326,10 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
     LecturaGps lectura, {
     required int rutaId,
   }) async {
+    if (!coordenadaValida(GeoPunto(lectura.latitud, lectura.longitud))) {
+      // Una lectura no finita o fuera de rango no se envía ni se dibuja.
+      return;
+    }
     _ultimaCapturaEncolada = DateTime.now();
 
     if (_cola.length >= _maxColaPings) {
