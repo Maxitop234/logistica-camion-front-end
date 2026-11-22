@@ -17,6 +17,7 @@ import '../domain/kpi_dashboard.dart';
 import 'alertas_panel.dart';
 import 'kpi_card.dart';
 import 'parametros_kpi_dialog.dart';
+import '../../../core/format/zona_horaria.dart';
 
 /// Sección "KPI" del administrador: Alertas plegables arriba, controles de
 /// período/exportación/parámetros, franja de resumen de semáforo, pestañas por
@@ -64,7 +65,7 @@ class _ControlesKpiState extends ConsumerState<_ControlesKpi> {
 
   Future<void> _elegir({required bool inicio}) async {
     final f = ref.read(filtroKpiProvider);
-    final hoy = DateTime.now();
+    final hoy = hoyNegocio();
     final elegida = await showEcoDatePicker(
       context: context,
       initialDate: inicio ? f.fechaInicio : f.fechaFin,

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/rutas_repository.dart';
 import '../domain/ruta_activa.dart';
+import '../../../core/format/zona_horaria.dart';
 
 /// Filtros del listado de rutas (y fecha usada al generar).
 class FiltroRutas {
@@ -18,8 +19,7 @@ final filtroRutasProvider = NotifierProvider<FiltroRutasNotifier, FiltroRutas>(
 class FiltroRutasNotifier extends Notifier<FiltroRutas> {
   @override
   FiltroRutas build() {
-    final hoy = DateTime.now();
-    return FiltroRutas(fecha: DateTime(hoy.year, hoy.month, hoy.day));
+    return FiltroRutas(fecha: hoyNegocio());
   }
 
   void fecha(DateTime fecha) =>

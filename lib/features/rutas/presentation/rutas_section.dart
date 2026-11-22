@@ -22,6 +22,7 @@ import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
 import 'ruta_detalle.dart';
 import 'selector_chofer_camion.dart';
+import '../../../core/format/zona_horaria.dart';
 
 /// Sección "Rutas" del administrador: generador de rutas dinámicas y
 /// despacho/supervisión de las rutas del día.
@@ -63,7 +64,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
 
   Future<void> _elegirFecha() async {
     final actual = ref.read(filtroRutasProvider).fecha;
-    final hoy = DateTime.now();
+    final hoy = hoyNegocio();
     final elegida = await showEcoDatePicker(
       context: context,
       initialDate: actual,

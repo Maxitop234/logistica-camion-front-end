@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:logistica_camion_front_end/core/format/zona_horaria.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/planta.dart';
 
 import '../../support/admin_harness.dart';
@@ -100,7 +101,7 @@ void main() {
       size: _alto,
     );
 
-    final hoy = fechaApi(DateTime.now());
+    final hoy = fechaApi(hoyNegocio());
     expect(log.lines, contains('GET /rutas?fecha_programada=$hoy'));
     expect(find.text('Ruta #7'), findsOneWidget);
     expect(find.text('KJTR-21 · Pedro Soto'), findsOneWidget);
@@ -165,7 +166,7 @@ void main() {
       final cuerpo = log.bodies.single;
       expect(cuerpo['camion_id'], 1);
       expect(cuerpo['chofer_id'], 5);
-      expect(cuerpo['fecha_programada'], fechaApi(DateTime.now()));
+      expect(cuerpo['fecha_programada'], fechaApi(hoyNegocio()));
       // El origen lo decide el backend (último GPS válido o planta).
       expect(cuerpo.containsKey('origen'), isFalse);
       // Solo aviso de éxito: sin mapa ni paradas bajo el formulario.

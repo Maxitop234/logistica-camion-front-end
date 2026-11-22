@@ -5,6 +5,7 @@ import '../../rutas/data/rutas_repository.dart';
 import '../data/kpis_repository.dart';
 import '../domain/kpi_dashboard.dart';
 import 'alertas_notifier.dart';
+import '../../../core/format/zona_horaria.dart';
 
 final filtroKpiProvider = NotifierProvider<FiltroKpiNotifier, FiltroKpi>(
   FiltroKpiNotifier.new,
@@ -14,8 +15,7 @@ final filtroKpiProvider = NotifierProvider<FiltroKpiNotifier, FiltroKpi>(
 class FiltroKpiNotifier extends Notifier<FiltroKpi> {
   @override
   FiltroKpi build() {
-    final hoy = DateTime.now();
-    final fin = DateTime(hoy.year, hoy.month, hoy.day);
+    final fin = hoyNegocio();
     return FiltroKpi(
       fechaInicio: fin.subtract(const Duration(days: 29)),
       fechaFin: fin,
