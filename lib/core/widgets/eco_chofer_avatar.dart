@@ -154,10 +154,7 @@ class EcoChoferAvatarPainter extends CustomPainter {
     canvas.drawCircle(const Offset(69.5, 48), 4.6, Paint()..color = piel);
 
     // 5. Rostro ovalado.
-    canvas.drawOval(
-      const Rect.fromLTRB(31, 25, 69, 68),
-      Paint()..color = piel,
-    );
+    canvas.drawOval(const Rect.fromLTRB(31, 25, 69, 68), Paint()..color = piel);
 
     // 6. Rasgos faciales: cejas, ojos, nariz y sonrisa.
     final cejaPaint = Paint()

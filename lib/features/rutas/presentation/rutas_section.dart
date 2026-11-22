@@ -3,18 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
+import '../../../core/theme/eco_colors.dart';
 import '../../camiones/application/camiones_notifier.dart';
 import '../../camiones/domain/camion.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../../choferes/domain/chofer.dart';
+import '../application/ruta_resaltada_notifier.dart';
 import '../application/rutas_notifier.dart';
 import '../data/rutas_repository.dart';
+import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
 import 'ruta_detalle.dart';
+import 'selector_chofer_camion.dart';
 
 /// Sección "Rutas" del administrador: generador de rutas dinámicas y
 /// despacho/supervisión de las rutas del día.
@@ -36,7 +41,7 @@ class RutasSection extends StatelessWidget {
 
 String _fechaVisible(DateTime f) => fechaCorta(fechaApi(f));
 
-/// Formulario para generar la ruta de un camión y su chofer.
+/// Formulario para generar la ruta de un chofer y su camión.
 class GeneradorRutaCard extends ConsumerStatefulWidget {
   const GeneradorRutaCard({super.key});
 
@@ -45,11 +50,12 @@ class GeneradorRutaCard extends ConsumerStatefulWidget {
 }
 
 class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
-  int? _camionId;
-  int? _choferId;
+  ModoSeleccion _modo = ModoSeleccion.chofer;
+  int? _principalId;
+  int? _secundarioId;
   bool _generando = false;
   String? _error;
-  ConOrigen<RutaActiva>? _resultado;
+  RutaActiva? _generada;
 
   Future<void> _elegirFecha() async {
     final actual = ref.read(filtroRutasProvider).fecha;
@@ -62,16 +68,21 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
     );
     if (elegida != null) {
       ref.read(filtroRutasProvider.notifier).fecha(elegida);
-      setState(() => _resultado = null);
+      setState(() => _generada = null);
     }
   }
 
-  Future<void> _generar(List<Camion> camiones, List<Chofer> choferes) async {
-    final camion = camiones.firstWhere((Camion c) => c.id == _camionId);
-    final chofer = choferes.firstWhere((Chofer c) => c.id == _choferId);
+  Future<void> _generar(
+    ParejaAsignacion pareja,
+    List<Camion> camiones,
+    List<Chofer> choferes,
+  ) async {
+    final camion = camiones.firstWhere((Camion c) => c.id == pareja.camionId);
+    final chofer = choferes.firstWhere((Chofer c) => c.id == pareja.choferId);
     setState(() {
       _generando = true;
       _error = null;
+      _generada = null;
     });
     try {
       final r = await ref
@@ -82,10 +93,13 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             choferId: chofer.id,
             choferNombre: chofer.nombre,
           );
+      ref.read(rutaResaltadaProvider.notifier).resaltar(r.datos.id);
       if (mounted) {
         setState(() {
-          _resultado = r;
+          _generada = r.datos;
           _generando = false;
+          _principalId = null;
+          _secundarioId = null;
         });
       }
     } on ApiException catch (e) {
@@ -104,21 +118,15 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
     final fecha = ref.watch(filtroRutasProvider).fecha;
     final camionesAsync = ref.watch(camionesProvider);
     final choferesAsync = ref.watch(choferesProvider);
-
-    final camiones = <Camion>[
-      for (final Camion c in camionesAsync.value ?? const <Camion>[])
-        if (c.estadoOperativo == 'disponible') c,
-    ];
-    final choferes = <Chofer>[
-      for (final Chofer c in choferesAsync.value ?? const <Chofer>[])
-        if (c.isActive && c.disponible) c,
-    ];
-    final camionId = camiones.any((Camion c) => c.id == _camionId)
-        ? _camionId
-        : null;
-    final choferId = choferes.any((Chofer c) => c.id == _choferId)
-        ? _choferId
-        : null;
+    final camiones = camionesAsync.value ?? const <Camion>[];
+    final choferes = choferesAsync.value ?? const <Chofer>[];
+    final pareja = ParejaAsignacion.calcular(
+      camiones: camiones,
+      choferes: choferes,
+      modo: _modo,
+      principalId: _principalId,
+      secundarioId: _secundarioId,
+    );
     final errorCarga = camionesAsync.error ?? choferesAsync.error;
 
     return EcoCard(
@@ -132,9 +140,10 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Sale y vuelve a la $plantaTerranovaNombre. Solo se incluyen '
-            'puntos con llenado Alto y Lleno; el orden y recorrido por calles '
-            'se optimizan con OpenStreetMap (OSRM).',
+            'Sale desde la última posición GPS del chofer o, si no hay, desde '
+            'la $plantaTerranovaNombre. Solo se incluyen puntos con llenado '
+            'Alto y Lleno; el orden y recorrido por calles se optimizan con '
+            'OpenStreetMap (OSRM).',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
@@ -156,43 +165,32 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
               padding: EdgeInsets.all(12),
               child: CircularProgressIndicator(),
             )
-          else ...<Widget>[
-            EcoSelectField<int?>(
-              label: 'Camión disponible',
-              value: camionId,
-              options: <int?, String>{
-                null: camiones.isEmpty
-                    ? 'No hay camiones disponibles'
-                    : 'Selecciona un camión',
-                for (final Camion c in camiones)
-                  c.id: '${c.patente} · ${c.marca} ${c.modelo}',
-              },
-              onChanged: (int? v) => setState(() {
-                _camionId = v;
-                // Propone al chofer asignado al camión, si está disponible.
-                final propio = camiones
-                    .where((Camion c) => c.id == v)
-                    .firstOrNull
-                    ?.choferId;
-                if (propio != null &&
-                    choferes.any((Chofer c) => c.id == propio)) {
-                  _choferId = propio;
+          else
+            SelectorChoferCamion(
+              modo: _modo,
+              pareja: pareja,
+              onModo: (ModoSeleccion m) => setState(() {
+                _modo = m;
+                _principalId = null;
+                _secundarioId = null;
+              }),
+              onChofer: (int? v) => setState(() {
+                if (_modo == ModoSeleccion.chofer) {
+                  _principalId = v;
+                  _secundarioId = null;
+                } else {
+                  _secundarioId = v;
+                }
+              }),
+              onCamion: (int? v) => setState(() {
+                if (_modo == ModoSeleccion.camion) {
+                  _principalId = v;
+                  _secundarioId = null;
+                } else {
+                  _secundarioId = v;
                 }
               }),
             ),
-            const SizedBox(height: 12),
-            EcoSelectField<int?>(
-              label: 'Chofer',
-              value: choferId,
-              options: <int?, String>{
-                null: choferes.isEmpty
-                    ? 'No hay choferes disponibles'
-                    : 'Selecciona un chofer',
-                for (final Chofer c in choferes) c.id: c.nombre,
-              },
-              onChanged: (int? v) => setState(() => _choferId = v),
-            ),
-          ],
           const SizedBox(height: 16),
           if (_generando)
             const Padding(
@@ -201,9 +199,9 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             )
           else
             FilledButton.icon(
-              onPressed: camionId == null || choferId == null
-                  ? null
-                  : () => _generar(camiones, choferes),
+              onPressed: pareja.completa
+                  ? () => _generar(pareja, camiones, choferes)
+                  : null,
               icon: const Icon(Icons.alt_route_rounded),
               label: const Text('Generar ruta'),
             ),
@@ -211,28 +209,50 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: scheme.error)),
           ],
-          if (_resultado case final ConOrigen<RutaActiva> r?) ...<Widget>[
-            const SizedBox(height: 20),
-            const Divider(),
-            const SizedBox(height: 12),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Ruta #${r.datos.id} generada',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Cerrar vista previa',
-                  icon: const Icon(Icons.close_rounded),
-                  onPressed: () => setState(() => _resultado = null),
-                ),
-              ],
-            ),
-            RutaDetalle(ruta: r.datos),
+          if (_generada case final RutaActiva r?) ...<Widget>[
+            const SizedBox(height: 16),
+            _AvisoRutaGenerada(ruta: r),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso de éxito (sin mapa): la ruta nueva aparece resaltada en el listado.
+class _AvisoRutaGenerada extends StatelessWidget {
+  const _AvisoRutaGenerada({required this.ruta});
+
+  final RutaActiva ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.eco;
+    final distancia = ruta.distanciaKm == null
+        ? ''
+        : ' · ${ruta.distanciaKm!.toStringAsFixed(1)} km';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: eco.exitoContenedor,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.check_circle_rounded, color: eco.onExitoContenedor),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Ruta #${ruta.id} generada con ${ruta.totalParadas} paradas'
+              '$distancia. Está en la lista de abajo; usa "Ver detalle" '
+              'para ver el mapa.',
+              style: TextStyle(
+                color: eco.onExitoContenedor,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -304,10 +324,18 @@ class ListadoRutas extends ConsumerWidget {
   }
 }
 
-class _RutaResumenCard extends StatelessWidget {
+class _RutaResumenCard extends ConsumerStatefulWidget {
   const _RutaResumenCard({required this.ruta});
 
   final RutaActiva ruta;
+
+  @override
+  ConsumerState<_RutaResumenCard> createState() => _RutaResumenCardState();
+}
+
+class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
+  RutaActiva get ruta => widget.ruta;
+  bool _desplazado = false;
 
   void _verDetalle(BuildContext context) {
     showEcoDialog<void>(
@@ -355,58 +383,81 @@ class _RutaResumenCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final total = ruta.totalParadas;
-    return EcoCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: <Widget>[
-              Text(
-                'Ruta #${ruta.id}',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 16,
+    final resaltada = ref.watch(rutaResaltadaProvider) == ruta.id;
+    if (resaltada && !_desplazado) {
+      _desplazado = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          Scrollable.ensureVisible(
+            context,
+            duration: const Duration(milliseconds: 400),
+            alignment: 0.1,
+          );
+        }
+      });
+    }
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 400),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
+        border: Border.all(
+          width: 3,
+          color: resaltada ? scheme.primary : Colors.transparent,
+        ),
+      ),
+      child: EcoCard(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                Text(
+                  'Ruta #${ruta.id}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                EcoStatusBadge(
+                  label: ruta.estado.etiqueta,
+                  ok:
+                      ruta.estado == EstadoRuta.completada ||
+                      ruta.estado == EstadoRuta.enCurso,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${ruta.camionPatente ?? 'Sin camión'} · '
+              '${ruta.choferNombre ?? 'Sin chofer'}',
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
+            if (ruta.paradas.isNotEmpty && total > 0) ...<Widget>[
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: ruta.recolectadas / total,
+                  minHeight: 8,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  semanticsLabel: 'Avance de la ruta ${ruta.id}',
                 ),
               ),
-              EcoStatusBadge(
-                label: ruta.estado.etiqueta,
-                ok:
-                    ruta.estado == EstadoRuta.completada ||
-                    ruta.estado == EstadoRuta.enCurso,
-              ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${ruta.camionPatente ?? 'Sin camión'} · '
-            '${ruta.choferNombre ?? 'Sin chofer'}',
-            style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
-          ),
-          if (ruta.paradas.isNotEmpty && total > 0) ...<Widget>[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: ruta.recolectadas / total,
-                minHeight: 8,
-                backgroundColor: scheme.surfaceContainerHighest,
-                semanticsLabel: 'Avance de la ruta ${ruta.id}',
-              ),
+            ResumenRutaChips(ruta: ruta),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _verDetalle(context),
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Ver detalle'),
             ),
           ],
-          const SizedBox(height: 10),
-          ResumenRutaChips(ruta: ruta),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
-            onPressed: () => _verDetalle(context),
-            icon: const Icon(Icons.map_outlined),
-            label: const Text('Ver detalle'),
-          ),
-        ],
+        ),
       ),
     );
   }

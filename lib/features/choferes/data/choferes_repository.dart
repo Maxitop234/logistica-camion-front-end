@@ -29,7 +29,8 @@ class ChoferesRepository {
   );
 
   /// Reactiva manualmente la cuenta del chofer (`is_active = true`).
-  Future<void> reactivar(int id) => _api.send('POST', '/choferes/$id/reactivar');
+  Future<void> reactivar(int id) =>
+      _api.send('POST', '/choferes/$id/reactivar');
 }
 
 final choferesRepositoryProvider = Provider<ChoferesRepository>(

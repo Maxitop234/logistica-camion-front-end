@@ -106,14 +106,11 @@ class _EcoPdfViewerState extends ConsumerState<EcoPdfViewer> {
                       controller: _controller,
                       params: PdfViewerParams(
                         backgroundColor: scheme.surfaceContainerHighest,
-                        loadingBannerBuilder:
-                            (
-                              BuildContext ctx,
-                              int bytesDownloaded,
-                              int? totalBytes,
-                            ) => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
+                        loadingBannerBuilder: (
+                          BuildContext ctx,
+                          int bytesDownloaded,
+                          int? totalBytes,
+                        ) => const Center(child: CircularProgressIndicator()),
                         errorBannerBuilder:
                             (
                               BuildContext ctx,

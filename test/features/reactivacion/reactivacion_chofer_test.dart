@@ -113,7 +113,9 @@ void main() {
           return jsonResponse(<String, Object?>{
             'data': <String, Object?>{
               'is_active': activa,
-              'motivo_desactivacion': activa ? null : 'Suspensión disciplinaria',
+              'motivo_desactivacion': activa
+                  ? null
+                  : 'Suspensión disciplinaria',
               'puede_solicitar_reactivacion': false,
               'solicitud_reactivacion': activa
                   ? null
@@ -156,7 +158,9 @@ void main() {
 
       // El administrador reactiva al chofer y este pulsa "Actualizar estado".
       activa = true;
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Actualizar estado'));
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, 'Actualizar estado'),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Tu cuenta fue desactivada'), findsNothing);
@@ -246,7 +250,10 @@ void main() {
       await tester.tap(find.byTooltip('Notificaciones (3 pendientes)'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Motivo de desactivación: Licencia médica'), findsOneWidget);
+      expect(
+        find.text('Motivo de desactivación: Licencia médica'),
+        findsOneWidget,
+      );
       expect(find.text('Motivo del chofer: Alta médica lista'), findsOneWidget);
 
       // Aceptar primera reactivación.
@@ -260,9 +267,7 @@ void main() {
       // Rechazar segunda reactivación exige motivo obligatorio.
       await tester.tap(find.widgetWithText(OutlinedButton, 'Rechazar').first);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Rechazar solicitud'),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Rechazar solicitud'));
       await tester.pumpAndSettle();
       expect(find.text('Indica el motivo del rechazo'), findsOneWidget);
 
@@ -270,9 +275,7 @@ void main() {
         find.byType(TextFormField),
         'Tu permiso termina el lunes',
       );
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Rechazar solicitud'),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Rechazar solicitud'));
       await tester.pumpAndSettle();
 
       expect(

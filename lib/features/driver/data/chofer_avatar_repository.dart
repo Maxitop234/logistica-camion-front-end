@@ -10,9 +10,11 @@ class ChoferAvatarRepository {
   final ApiClient _api;
 
   Future<AvatarConfig> actualizar(AvatarConfig config) async {
-    final json =
-        await _api.send('PUT', '/chofer/avatar', body: config.toJson())
-            as Map<String, dynamic>;
+    final json = await _api.send(
+      'PUT',
+      '/chofer/avatar',
+      body: config.toJson(),
+    ) as Map<String, dynamic>;
     return AvatarConfig.fromJson(json['data'] as Map<String, dynamic>?);
   }
 }

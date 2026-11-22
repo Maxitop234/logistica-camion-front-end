@@ -55,8 +55,9 @@ class RutasRepository {
     }
   }
 
-  /// Ejecuta el motor de optimización del backend (puntos `alto` y `lleno`,
-  /// orden óptimo con Google Maps, salida y regreso a la planta).
+  /// Ejecuta el motor de optimización del backend (puntos `alto` y `lleno`).
+  /// No envía origen: el backend parte de la última posición GPS válida del
+  /// chofer o, si no hay, de la planta.
   Future<ConOrigen<RutaActiva>> generar({
     required int camionId,
     required String camionPatente,
@@ -64,10 +65,6 @@ class RutasRepository {
     required String choferNombre,
     required DateTime fecha,
   }) async {
-    final planta = <String, Object?>{
-      'latitud': plantaTerranova.latitud,
-      'longitud': plantaTerranova.longitud,
-    };
     try {
       final json = await _api.send(
         'POST',
@@ -76,8 +73,6 @@ class RutasRepository {
           'camion_id': camionId,
           'chofer_id': choferId,
           'fecha_programada': fechaApi(fecha),
-          'origen': planta,
-          'destino': planta,
         },
       );
       return ConOrigen<RutaActiva>(

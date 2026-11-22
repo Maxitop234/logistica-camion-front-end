@@ -172,10 +172,7 @@ class EcoDatoFila extends StatelessWidget {
             children: <Widget>[
               Text(
                 '$etiqueta:',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
               ),
               Text(
                 valor,

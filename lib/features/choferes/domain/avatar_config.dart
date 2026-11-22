@@ -34,7 +34,11 @@ const List<AvatarOpcion> avatarColoresPelo = <AvatarOpcion>[
 /// Tonos de piel permitidos por el backend.
 const List<AvatarOpcion> avatarTonosPiel = <AvatarOpcion>[
   AvatarOpcion(id: 'claro', etiqueta: 'Claro', colorHex: 0xFFF5D5BE),
-  AvatarOpcion(id: 'medio_claro', etiqueta: 'Medio claro', colorHex: 0xFFE6B997),
+  AvatarOpcion(
+    id: 'medio_claro',
+    etiqueta: 'Medio claro',
+    colorHex: 0xFFE6B997,
+  ),
   AvatarOpcion(id: 'medio', etiqueta: 'Medio', colorHex: 0xFFCC936B),
   AvatarOpcion(id: 'moreno', etiqueta: 'Moreno', colorHex: 0xFFA46B47),
   AvatarOpcion(id: 'oscuro', etiqueta: 'Oscuro', colorHex: 0xFF6E452C),

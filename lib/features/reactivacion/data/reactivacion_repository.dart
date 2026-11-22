@@ -18,13 +18,11 @@ class ReactivacionRepository {
   Future<SolicitudReactivacionChofer> solicitarReactivacion(
     String motivo,
   ) async {
-    final json =
-        await _api.send(
-              'POST',
-              '/chofer/solicitud-reactivacion',
-              body: <String, Object?>{'motivo': motivo},
-            )
-            as Map<String, dynamic>;
+    final json = await _api.send(
+      'POST',
+      '/chofer/solicitud-reactivacion',
+      body: <String, Object?>{'motivo': motivo},
+    ) as Map<String, dynamic>;
     return SolicitudReactivacionChofer.fromJson(
       json['data'] as Map<String, dynamic>,
     );

@@ -22,8 +22,7 @@ class NotificacionesChoferRepository {
               e['titulo'] is String,
         )
         .map(
-          (Object? e) =>
-              NotificacionChofer.fromJson(e as Map<String, dynamic>),
+          (Object? e) => NotificacionChofer.fromJson(e as Map<String, dynamic>),
         )
         .toList();
     final meta = json['meta'] as Map<String, dynamic>?;

@@ -40,38 +40,39 @@ void main() {
     expect(iniciales(''), '?');
   });
 
-  testWidgets('en escritorio la cabecera muestra avatar vectorial, nombre y rol', (
-    tester,
-  ) async {
-    await _pumpChofer(tester);
+  testWidgets(
+    'en escritorio la cabecera muestra avatar vectorial, nombre y rol',
+    (tester) async {
+      await _pumpChofer(tester);
 
-    final cabecera = find.byType(AppBar);
-    expect(
-      find.descendant(of: cabecera, matching: find.text('Pedro Soto')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: cabecera, matching: find.text('Chofer')),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(of: cabecera, matching: find.byType(EcoChoferAvatar)),
-      findsOneWidget,
-    );
+      final cabecera = find.byType(AppBar);
+      expect(
+        find.descendant(of: cabecera, matching: find.text('Pedro Soto')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cabecera, matching: find.text('Chofer')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: cabecera, matching: find.byType(EcoChoferAvatar)),
+        findsOneWidget,
+      );
 
-    await tester.tap(
-      find.descendant(of: cabecera, matching: find.text('Pedro Soto')),
-    );
-    await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: cabecera, matching: find.text('Pedro Soto')),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Mi perfil'), findsOneWidget);
-    expect(find.text('Personalizar mi avatar'), findsOneWidget);
-    expect(find.text('pedro@ecoruta.test'), findsOneWidget);
-    expect(find.text('KJTR-21'), findsOneWidget);
-    await tester.tap(find.text('Cerrar'));
-    await tester.pumpAndSettle();
-    expect(find.text('Mi perfil'), findsNothing);
-  });
+      expect(find.text('Mi perfil'), findsOneWidget);
+      expect(find.text('Personalizar mi avatar'), findsOneWidget);
+      expect(find.text('pedro@ecoruta.test'), findsOneWidget);
+      expect(find.text('KJTR-21'), findsOneWidget);
+      await tester.tap(find.text('Cerrar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mi perfil'), findsNothing);
+    },
+  );
 
   testWidgets('en celular muestra el avatar y abre el perfil al tocarlo', (
     tester,
@@ -133,7 +134,10 @@ void main() {
 
       // Abre Mi perfil y luego Personalizar mi avatar.
       await tester.tap(
-        find.descendant(of: find.byType(AppBar), matching: find.text('Pedro Soto')),
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text('Pedro Soto'),
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Personalizar mi avatar'));
