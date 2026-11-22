@@ -2,7 +2,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../data/puntos_repository.dart';
+import '../data/sectores_repository.dart';
 import '../domain/punto_reciclaje.dart';
+import '../domain/sector.dart';
+
+/// Sectores de recolección activos (`GET /api/v1/sectores?activo=1`).
+final sectoresProvider =
+    AsyncNotifierProvider.autoDispose<SectoresNotifier, List<Sector>>(
+      SectoresNotifier.new,
+    );
+
+class SectoresNotifier extends AsyncNotifier<List<Sector>> {
+  @override
+  Future<List<Sector>> build() =>
+      ref.watch(sectoresRepositoryProvider).listarActivos();
+}
 
 /// Lista real de puntos de reciclaje del administrador (`GET /api/v1/puntos`).
 final puntosAdminProvider =

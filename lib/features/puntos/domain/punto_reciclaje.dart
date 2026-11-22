@@ -2,6 +2,9 @@ import '../../licencia/domain/licencia_chofer.dart';
 import '../../rutas/domain/estado_llenado.dart';
 import '../../rutas/domain/ruta_activa.dart';
 
+/// Etiqueta de la API para los puntos que aún no tienen sector.
+const String sinSectorEtiqueta = 'Sin sector';
+
 /// Lista cerrada de sectores válidos de Temuco y Padre Las Casas.
 const List<String> sectoresPuntoValidos = <String>[
   'Centro',
@@ -70,11 +73,15 @@ class PuntoReciclaje {
     this.nombreAutomatico = false,
     required this.direccion,
     required this.tipoPunto,
+    this.sectorId,
     this.sector,
-    this.sectorResuelto = 'Centro',
+    this.sectorResuelto = sinSectorEtiqueta,
+    this.requiereRevision = false,
     required this.posicion,
     required this.porcentajeLlenado,
     required this.estadoLlenado,
+    this.sinMedicion = false,
+    this.estadoVigente = false,
     required this.origenActualizacion,
     this.ultimaActualizacion,
     this.alturaContenedorCm = 120.0,
@@ -87,7 +94,8 @@ class PuntoReciclaje {
   });
 
   factory PuntoReciclaje.fromJson(Map<String, dynamic> json) {
-    final porcentaje = (json['porcentaje_llenado'] as num?)?.toInt() ?? 0;
+    final porcentajeRaw = (json['porcentaje_llenado'] as num?)?.toInt();
+    final porcentaje = porcentajeRaw ?? 0;
     final estadoRaw = json['estado_llenado'] as String?;
     final lecturasRaw = json['lecturas'] as List<dynamic>? ?? const <dynamic>[];
 
@@ -97,11 +105,13 @@ class PuntoReciclaje {
       nombreAutomatico: (json['nombre_automatico'] as bool?) ?? false,
       direccion: (json['direccion'] as String?) ?? '',
       tipoPunto: TipoPunto.fromApi(json['tipo_punto'] as String?),
+      sectorId: (json['sector_id'] as num?)?.toInt(),
       sector: json['sector'] as String?,
       sectorResuelto:
           (json['sector_resuelto'] as String?) ??
           (json['sector'] as String?) ??
-          'Centro',
+          sinSectorEtiqueta,
+      requiereRevision: (json['requiere_revision'] as bool?) ?? false,
       posicion: GeoPunto(
         (json['latitud'] as num).toDouble(),
         (json['longitud'] as num).toDouble(),
@@ -110,6 +120,11 @@ class PuntoReciclaje {
       estadoLlenado: estadoRaw == null
           ? EstadoLlenado.fromPorcentaje(porcentaje)
           : EstadoLlenado.fromApi(estadoRaw),
+      // ADR-0013: sin estado (ni porcentaje) el punto nunca fue medido.
+      sinMedicion: estadoRaw == null && porcentajeRaw == null,
+      estadoVigente:
+          (json['estado_vigente'] as bool?) ??
+          (estadoRaw != null || porcentajeRaw != null),
       origenActualizacion:
           (json['origen_actualizacion'] as String?) ?? 'manual',
       ultimaActualizacion: _parseFecha(json['ultima_actualizacion_estado']),
@@ -132,11 +147,28 @@ class PuntoReciclaje {
   final bool nombreAutomatico;
   final String direccion;
   final TipoPunto tipoPunto;
+
+  /// Sector real del punto (`sector_id`); `null` si aún no tiene uno.
+  final int? sectorId;
+
+  /// Nombre del sector, o `null` si no tiene.
   final String? sector;
   final String sectorResuelto;
+
+  /// Ubicación o sector por confirmar (bandeja "Por revisar" de FE-05).
+  final bool requiereRevision;
   final GeoPunto posicion;
+
+  /// Porcentaje de llenado; `0` cuando [sinMedicion] (no significa vacío).
   final int porcentajeLlenado;
   final EstadoLlenado estadoLlenado;
+
+  /// El punto nunca fue medido (`estado_llenado` y `porcentaje_llenado` en
+  /// `null`): se muestra como "sin medición", nunca como vacío (ADR-0013).
+  final bool sinMedicion;
+
+  /// El estado aún es vigente; si no, el punto cuenta como desconocido.
+  final bool estadoVigente;
   final String origenActualizacion;
   final DateTime? ultimaActualizacion;
   final double alturaContenedorCm;
@@ -147,7 +179,8 @@ class PuntoReciclaje {
   final bool activo;
   final List<LecturaPunto> lecturas;
 
-  bool get listoParaRecolectar => activo && estadoLlenado.listoParaRecolectar;
+  bool get listoParaRecolectar =>
+      activo && !sinMedicion && estadoLlenado.listoParaRecolectar;
 }
 
 /// Respuesta de generación o rotación de token para un sensor físico ESP32.
@@ -188,7 +221,7 @@ class SolicitudPunto {
     required this.direccion,
     required this.tipoPunto,
     this.sector,
-    this.sectorResuelto = 'Centro',
+    this.sectorResuelto = sinSectorEtiqueta,
     required this.posicion,
     required this.estado,
     this.observacion,
@@ -214,7 +247,7 @@ class SolicitudPunto {
       sectorResuelto:
           (json['sector_resuelto'] as String?) ??
           (json['sector'] as String?) ??
-          'Centro',
+          sinSectorEtiqueta,
       posicion: GeoPunto(
         (json['latitud'] as num).toDouble(),
         (json['longitud'] as num).toDouble(),
