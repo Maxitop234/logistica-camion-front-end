@@ -10,6 +10,9 @@ import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../../core/providers.dart';
+import '../../navegacion/domain/google_maps_url.dart';
+import '../../navegacion/presentation/navegacion_screen.dart';
 import '../../puntos/application/puntos_notifiers.dart';
 import '../../puntos/domain/punto_reciclaje.dart';
 import '../../puntos/presentation/punto_detalle_dialog.dart';
@@ -17,6 +20,7 @@ import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/estado_llenado.dart';
 import '../../rutas/domain/polyline.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../../navegacion/application/simulador_notifier.dart';
 import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
 import 'parada_widgets.dart';
@@ -217,6 +221,28 @@ class _ResumenRutaCard extends ConsumerWidget {
     }
   }
 
+  /// Alternativa secundaria: Google Maps con TODAS las paradas pendientes.
+  Future<void> _abrirGoogleMaps(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    final pendientes = <GeoPunto>[
+      for (final Parada p in ruta.paradas)
+        if (!p.recolectada) p.ubicacion,
+    ];
+    if (pendientes.isEmpty) {
+      return;
+    }
+    final ok = await ref.read(abrirEnlaceExternoProvider)(
+      googleMapsUriParadas(
+        pendientes,
+        origen: ref.read(locationBroadcasterProvider)?.posicion,
+      ),
+    );
+    if (!ok) {
+      showEcoSnackBar(messenger, 'No se pudo abrir Google Maps.', zoom: zoom);
+    }
+  }
+
   Future<void> _finalizar(BuildContext context, WidgetRef ref) async {
     final pendientes = ruta.paradas.length - ruta.recolectadas;
     final ok = await showEcoDialog<bool>(
@@ -318,10 +344,40 @@ class _ResumenRutaCard extends ConsumerWidget {
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Iniciar ruta'),
             ),
-            EstadoRuta.enCurso => OutlinedButton.icon(
-              onPressed: () => _finalizar(context, ref),
-              icon: const Icon(Icons.flag_rounded),
-              label: const Text('Finalizar ruta'),
+            EstadoRuta.enCurso => Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: <Widget>[
+                if (ruta.siguienteParada != null)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 56),
+                      textStyle: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        fullscreenDialog: true,
+                        builder: (BuildContext _) => const NavegacionScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.navigation_rounded),
+                    label: const Text('Iniciar navegación'),
+                  ),
+                if (ruta.siguienteParada != null)
+                  OutlinedButton.icon(
+                    onPressed: () => _abrirGoogleMaps(context, ref),
+                    icon: const Icon(Icons.map_outlined),
+                    label: const Text('Abrir en Google Maps'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed: () => _finalizar(context, ref),
+                  icon: const Icon(Icons.flag_rounded),
+                  label: const Text('Finalizar ruta'),
+                ),
+              ],
             ),
             EstadoRuta.completada => const EcoStatusBadge(
               label: 'Ruta completada',
@@ -705,13 +761,14 @@ class _TransmisionGpsCard extends ConsumerWidget {
                     icon: const Icon(Icons.refresh_rounded),
                     label: const Text('Reintentar GPS'),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: () => ref
-                        .read(locationBroadcasterProvider.notifier)
-                        .abrirAjustesGps(),
-                    icon: const Icon(Icons.settings_outlined),
-                    label: const Text('Abrir ajustes'),
-                  ),
+                  if (LocationBroadcasterNotifier.puedeAbrirAjustes)
+                    OutlinedButton.icon(
+                      onPressed: () => ref
+                          .read(locationBroadcasterProvider.notifier)
+                          .abrirAjustesGps(),
+                      icon: const Icon(Icons.settings_outlined),
+                      label: const Text('Abrir ajustes'),
+                    ),
                 ],
               ),
             ],
@@ -726,6 +783,14 @@ class _TransmisionGpsCard extends ConsumerWidget {
             ],
             if (AppConfig.demoMode) ...<Widget>[
               const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => ref
+                    .read(simuladorUbicacionProvider.notifier)
+                    .colocarEnPlanta(),
+                icon: const Icon(Icons.factory_rounded),
+                label: const Text('Ubicar el camión en la Planta (Demo)'),
+              ),
+              const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => ref
                     .read(locationBroadcasterProvider.notifier)

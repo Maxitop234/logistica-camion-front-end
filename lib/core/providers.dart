@@ -114,3 +114,10 @@ final abrirGpsExternoProvider = Provider<AbrirGpsExterno>(
     return launchUrl(uri, mode: LaunchMode.externalApplication);
   },
 );
+
+/// Abre un enlace de Google Maps (varias paradas) en la app externa. Los tests
+/// lo reemplazan para no lanzar nada.
+final abrirEnlaceExternoProvider = Provider<Future<bool> Function(Uri)>(
+  (Ref ref) =>
+      (Uri uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+);

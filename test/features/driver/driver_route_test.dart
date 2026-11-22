@@ -66,7 +66,10 @@ Future<void> _irA(WidgetTester tester, String seccion) async {
 }
 
 Future<void> _marcarPrimera(WidgetTester tester, {String obs = ''}) async {
-  await tester.tap(find.widgetWithText(FilledButton, 'Recolectado').first);
+  final recolectado = find.widgetWithText(FilledButton, 'Recolectado').first;
+  await tester.ensureVisible(recolectado);
+  await tester.pumpAndSettle();
+  await tester.tap(recolectado);
   await tester.pumpAndSettle();
   if (obs.isNotEmpty) {
     await tester.enterText(find.byType(TextField), obs);
@@ -217,6 +220,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Finalizar ruta'));
     await tester.tap(find.text('Finalizar ruta'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Finalizar'));
@@ -229,6 +233,7 @@ void main() {
     expect(backend.log.lines, isNot(contains('POST /rutas/7/finalizar')));
 
     backend.sinRed = false;
+    await tester.ensureVisible(find.text('Finalizar ruta'));
     await tester.tap(find.text('Finalizar ruta'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Finalizar'));

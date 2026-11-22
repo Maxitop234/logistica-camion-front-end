@@ -9,6 +9,13 @@ class AppConfig {
     defaultValue: 'http://localhost',
   );
 
+  /// Servidor OSRM para la navegación del chofer (el público es solo para
+  /// pruebas y demostración; en producción conviene uno propio).
+  static const String osrmBaseUrl = String.fromEnvironment(
+    'OSRM_BASE_URL',
+    defaultValue: 'https://router.project-osrm.org',
+  );
+
   /// Prefijo versionado de la API.
   static const String apiPrefix = '/api/v1';
 

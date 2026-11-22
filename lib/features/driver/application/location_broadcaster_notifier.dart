@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -110,7 +111,11 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
       ),
     );
     if (AppConfig.demoMode) {
-      ref.watch(ubicacionPruebaProvider);
+      // Solo el cambio de modo reinicia la transmisión; mover el punto simulado
+      // no debe hacerlo.
+      ref.watch(
+        ubicacionPruebaProvider.select((UbicacionPruebaState s) => s.modo),
+      );
     }
 
     _detenerRecursos();
@@ -400,6 +405,37 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
       limpiarError: true,
     );
     await _iniciarTransmision(rutaId);
+  }
+
+  /// Solo en celular tiene sentido abrir los ajustes del sistema; en
+  /// escritorio y web no hacen nada y el botón se oculta.
+  static bool get puedeAbrirAjustes =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Solo demo: envía [punto] como si fuera una lectura GPS real (el backend
+  /// la marca como simulada). No hace nada fuera del modo demostración ni si
+  /// la ruta no está en curso.
+  Future<void> emitirPosicionSimulada(
+    GeoPunto punto, {
+    double velocidadKmh = 0,
+  }) async {
+    final rutaId = _rutaActivaId;
+    if (!AppConfig.demoMode || rutaId == null || state == null) {
+      return;
+    }
+    await _encolarYEnviar(
+      LecturaGps(
+        latitud: punto.latitud,
+        longitud: punto.longitud,
+        velocidadKmh: velocidadKmh,
+        precisionM: 5,
+        capturadoEn: DateTime.now().toUtc(),
+        simulado: true,
+      ),
+      rutaId: rutaId,
+    );
   }
 
   /// Abre los ajustes de ubicación/app del sistema operativo.

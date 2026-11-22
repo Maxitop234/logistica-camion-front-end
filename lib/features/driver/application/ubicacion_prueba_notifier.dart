@@ -77,6 +77,15 @@ class UbicacionPruebaNotifier extends Notifier<UbicacionPruebaState> {
     }
   }
 
+  /// Actualiza el punto simulado sin cambiar de modo ni guardarlo (lo usa el
+  /// simulador de recorrido, que lo mueve cada segundo).
+  void moverPunto(GeoPunto punto) {
+    if (!AppConfig.demoMode) {
+      return;
+    }
+    state = state.copyWith(punto: punto);
+  }
+
   void fijarPunto(GeoPunto punto) {
     if (!AppConfig.demoMode) {
       return;
