@@ -20,7 +20,9 @@ List<GeoPunto> decodePolyline(String encoded) {
       resultado |= (b & 0x1f) << desplazamiento;
       desplazamiento += 5;
     } while (b >= 0x20);
-    return (resultado & 1) != 0 ? ~(resultado >> 1) : resultado >> 1;
+    // No usar `~`: en web (dart2js) devuelve un entero sin signo de 32 bits y
+    // las coordenadas negativas (todo Temuco) salen fuera de rango.
+    return (resultado & 1) != 0 ? -(resultado >> 1) - 1 : resultado >> 1;
   }
 
   while (indice < encoded.length) {
