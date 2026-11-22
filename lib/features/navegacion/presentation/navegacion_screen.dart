@@ -8,7 +8,8 @@ import 'package:latlong2/latlong.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/eco_colors.dart';
-import '../../../core/widgets/eco_map.dart' show tileBuilderModoOscuro;
+import '../../../core/config/mapa_config.dart';
+import '../../../core/widgets/capa_teselas.dart';
 import '../../driver/application/ruta_activa_notifier.dart';
 import '../../rutas/domain/polyline.dart';
 import '../../rutas/domain/ruta_activa.dart';
@@ -154,7 +155,6 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
-    final esOscuro = Theme.of(context).brightness == Brightness.dark;
     final nav = ref.watch(navegacionProvider);
     final ruta = ref.watch(rutaActivaProvider).value?.ruta;
     ref.listen<NavegacionState>(navegacionProvider, (
@@ -224,8 +224,9 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                     )
                   : LatLng(nav.posicion!.latitud, nav.posicion!.longitud),
               initialZoom: _zoomSeguimiento,
-              minZoom: 5,
+              minZoom: MapaConfig.zoomMinimo,
               maxZoom: 19,
+              cameraConstraint: MapaConfig.restriccion,
               backgroundColor: scheme.surfaceContainerHighest,
               onMapReady: () {
                 _mapaListo = true;
@@ -246,12 +247,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
               ),
             ),
             children: <Widget>[
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'cl.terranova.ecoruta',
-                tileProvider: ref.watch(mapTileProviderProvider),
-                tileBuilder: esOscuro ? tileBuilderModoOscuro : null,
-              ),
+              const CapaTeselas(),
               CapaRutaNavegacion(
                 planificada: _planificada(ruta),
                 activa: activa,

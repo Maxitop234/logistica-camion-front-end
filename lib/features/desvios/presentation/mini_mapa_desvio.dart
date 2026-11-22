@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
-import '../../../core/providers.dart';
+import '../../../core/config/mapa_config.dart';
+import '../../../core/widgets/capa_teselas.dart';
 import '../../rutas/domain/ruta_activa.dart';
 
 /// Mini mapa fijo que compara la calle planificada (tenue, punteada en la
 /// leyenda) con la que tomó el camión (línea sólida).
-class MiniMapaDesvio extends ConsumerWidget {
+class MiniMapaDesvio extends StatelessWidget {
   const MiniMapaDesvio({
     super.key,
     required this.planificada,
@@ -21,7 +21,7 @@ class MiniMapaDesvio extends ConsumerWidget {
   final double alto;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final todos = <LatLng>[
       for (final GeoPunto p in <GeoPunto>[...planificada, ...real])
@@ -50,16 +50,13 @@ class MiniMapaDesvio extends ConsumerWidget {
                 maxZoom: 18,
               ),
               backgroundColor: scheme.surfaceContainerHighest,
+              cameraConstraint: MapaConfig.restriccion,
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.none,
               ),
             ),
             children: <Widget>[
-              TileLayer(
-                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                userAgentPackageName: 'cl.terranova.ecoruta',
-                tileProvider: ref.watch(mapTileProviderProvider),
-              ),
+              const CapaTeselas(),
               PolylineLayer(
                 polylines: <Polyline>[
                   if (planificada.length >= 2)

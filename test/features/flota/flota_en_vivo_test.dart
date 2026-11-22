@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:logistica_camion_front_end/core/widgets/eco_chofer_avatar.dart';
+import 'package:logistica_camion_front_end/core/config/mapa_config.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -314,13 +315,13 @@ void main() {
         await tester.sendEventToBinding(raton.scroll(const Offset(0, 200)));
       }
       await tester.pump();
-      expect(zoomMapa(), 10.0);
+      expect(zoomMapa(), MapaConfig.zoomMinimo);
       expect(scrollPagina().pixels, scrollInicial);
 
       await tester.ensureVisible(find.byTooltip('Acercar mapa'));
       await tester.tap(find.byTooltip('Acercar mapa'));
       await tester.pump();
-      expect(zoomMapa(), 11.0);
+      expect(zoomMapa(), MapaConfig.zoomMinimo + 1);
       await tester.ensureVisible(find.byTooltip('Centrar mapa'));
       await tester.tap(find.byTooltip('Centrar mapa'));
       await tester.pump();

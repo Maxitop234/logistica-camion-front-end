@@ -8,7 +8,8 @@ import 'package:latlong2/latlong.dart';
 
 import '../../features/rutas/domain/estado_llenado.dart';
 import '../../features/rutas/domain/ruta_activa.dart';
-import '../providers.dart';
+import '../config/mapa_config.dart';
+import 'capa_teselas.dart';
 import '../theme/eco_colors.dart';
 
 /// Par de colores (fondo / texto) y color de borde para un estado de llenado.
@@ -124,47 +125,7 @@ class _FlechaRuta {
 const LatLng _centroTemuco = LatLng(-38.7359, -72.5904);
 const double _zoomInicial = 13.0;
 const double _zoomPuntoUnico = 14.5;
-const double _zoomMinimo = 10.0;
-const double _zoomMaximo = 18.0;
 const double _zoomMaximoEncuadre = 15.5;
-
-/// Matriz de filtro oscuro suave (inversión + rotación de tono 180° atenuada):
-/// oscurece las teselas claras de OSM conservando azules para agua y verdes
-/// para parques sin brillos fuertes sobre el tema oscuro.
-const List<double> _matrizModoOscuro = <double>[
-  0.505,
-  -1.258,
-  -0.127,
-  0,
-  236,
-  -0.375,
-  -0.378,
-  -0.127,
-  0,
-  236,
-  -0.375,
-  -1.258,
-  0.753,
-  0,
-  236,
-  0,
-  0,
-  0,
-  1,
-  0,
-];
-
-/// Tratamiento de teselas oscuras compartido por todos los mapas en tema oscuro.
-Widget tileBuilderModoOscuro(
-  BuildContext context,
-  Widget tileWidget,
-  TileImage tile,
-) {
-  return ColorFiltered(
-    colorFilter: const ColorFilter.matrix(_matrizModoOscuro),
-    child: tileWidget,
-  );
-}
 
 /// Mapa interactivo con teselas de OpenStreetMap: muestra polilíneas de ruta
 /// con flechas direccionales, marcadores, controles de zoom/encuadre/pantalla
@@ -296,7 +257,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
 
   void _cambiarZoom(double delta, {Offset? focoLocal}) {
     final camara = _controller.camera;
-    final nuevoZoom = (camara.zoom + delta).clamp(_zoomMinimo, _zoomMaximo);
+    final nuevoZoom = (camara.zoom + delta).clamp(
+      MapaConfig.zoomMinimo,
+      MapaConfig.zoomMaximo,
+    );
     if (nuevoZoom == camara.zoom) {
       return;
     }
@@ -439,8 +403,6 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
-    final esOscuro = Theme.of(context).brightness == Brightness.dark;
-    final tileProvider = ref.watch(mapTileProviderProvider);
     final puntos = _puntosTotales();
     final fitInicial = _cameraFitPara(puntos);
     final centroInicial = puntos.isEmpty ? _centroTemuco : puntos.first;
@@ -470,8 +432,9 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                       initialCenter: centroInicial,
                       initialZoom: zoomInicial,
                       initialCameraFit: fitInicial,
-                      minZoom: _zoomMinimo,
-                      maxZoom: _zoomMaximo,
+                      minZoom: MapaConfig.zoomMinimo,
+                      maxZoom: MapaConfig.zoomMaximo,
+                      cameraConstraint: MapaConfig.restriccion,
                       backgroundColor: scheme.surfaceContainerHighest,
                       onTap: widget.onMapTap == null
                           ? null
@@ -489,16 +452,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                       ),
                     ),
                     children: <Widget>[
-                      TileLayer(
-                        urlTemplate:
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'cl.terranova.ecoruta',
-                        tileProvider: tileProvider,
-                        tileBuilder: esOscuro ? tileBuilderModoOscuro : null,
-                        tileDisplay: tileProvider != null
-                            ? const TileDisplay.instantaneous()
-                            : const TileDisplay.fadeIn(),
-                      ),
+                      const CapaTeselas(),
                       ?widget.capaRuta,
                       if ((widget.capaRuta == null &&
                               widget.trazado.length >= 2) ||
@@ -618,7 +572,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                             vertical: 4,
                           ),
                           child: Text(
-                            '© OpenStreetMap contributors',
+                            MapaConfig.atribucion,
                             style: TextStyle(
                               fontSize: 14,
                               color: scheme.onSurface,
