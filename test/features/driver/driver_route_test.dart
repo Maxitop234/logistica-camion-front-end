@@ -21,6 +21,9 @@ class _Backend {
 
   String estado;
   bool sinRed = false;
+
+  /// Si no es null, el backend responde que el administrador canceló la ruta.
+  Map<String, Object?>? cancelada;
   final RequestLog log = RequestLog();
 
   http.Client get client => MockClient((http.Request r) async {
@@ -33,6 +36,12 @@ class _Backend {
       log.bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
     }
     if (ruta == '/chofer/ruta-activa') {
+      if (cancelada != null) {
+        return jsonResponse(<String, Object?>{
+          'data': null,
+          'cancelada': cancelada,
+        });
+      }
       return jsonResponse(rutaActivaJson(estado: estado));
     }
     if (ruta.endsWith('/iniciar')) {
@@ -330,6 +339,99 @@ void main() {
       await tester.tap(find.byTooltip('Salir de pantalla completa').first);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Pantalla completa'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'si el admin cancela la ruta el chofer ve el aviso y lo confirma',
+    (tester) async {
+      final backend = _Backend()
+        ..cancelada = <String, Object?>{
+          'id': 7,
+          'motivo': 'Camión con falla',
+          'cancelada_en': '2026-11-22T14:00:00Z',
+        };
+      await _pumpChofer(tester, backend);
+
+      expect(find.text('Tu ruta fue cancelada'), findsOneWidget);
+      expect(find.textContaining('Camión con falla'), findsOneWidget);
+
+      await tester.tap(find.text('Entendido'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tu ruta fue cancelada'), findsNothing);
+      expect(
+        find.text('No tienes rutas asignadas por el momento'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('un aviso de cancelación ya confirmado no vuelve a salir', (
+    tester,
+  ) async {
+    final backend = _Backend()
+      ..cancelada = <String, Object?>{'id': 7, 'motivo': 'Lluvia'};
+    await pumpApp(
+      tester,
+      client: backend.client,
+      prefs: <String, Object>{
+        'auth_token': '1|abc',
+        'auth_role': 'chofer',
+        'auth_email': 'chofer@ecoruta.test',
+        'ruta_cancelada_vista': 7,
+      },
+    );
+
+    expect(find.text('Tu ruta fue cancelada'), findsNothing);
+  });
+
+  testWidgets(
+    'la ruta se cancela mientras se navega: se cierra con un mensaje',
+    (tester) async {
+      var cancelada = false;
+      final client = MockClient((http.Request r) async {
+        final ruta = r.url.path.replaceFirst('/api/v1', '');
+        if (ruta == '/chofer/ruta-activa') {
+          if (cancelada) {
+            return jsonResponse(<String, Object?>{
+              'data': null,
+              'cancelada': <String, Object?>{
+                'id': 7,
+                'motivo': 'Lluvia fuerte',
+              },
+            });
+          }
+          return jsonResponse(rutaActivaJson(estado: 'en_curso'));
+        }
+        return jsonResponse(<String, Object?>{'message': 'ok'});
+      });
+      await pumpApp(
+        tester,
+        client: client,
+        size: const Size(1280, 900),
+        intervaloPollingRuta: const Duration(seconds: 15),
+        prefs: <String, Object>{
+          'auth_token': '1|abc',
+          'auth_role': 'chofer',
+          'auth_email': 'chofer@ecoruta.test',
+        },
+      );
+
+      await tester.ensureVisible(find.text('Iniciar navegación'));
+      await tester.tap(find.text('Iniciar navegación'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CapaRutaNavegacion), findsWidgets);
+
+      cancelada = true;
+      await tester.pump(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('canceló tu ruta: Lluvia fuerte'),
+        findsOneWidget,
+      );
+      expect(find.text('Tu ruta fue cancelada'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
 }

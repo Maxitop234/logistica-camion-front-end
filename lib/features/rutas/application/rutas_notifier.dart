@@ -45,6 +45,12 @@ class RutasNotifier extends AsyncNotifier<ConOrigen<List<RutaActiva>>> {
         .listar(fecha: filtro.fecha, estado: filtro.estado);
   }
 
+  /// Cancela la ruta con su motivo y recarga el listado.
+  Future<void> cancelar(int rutaId, String motivo) async {
+    await ref.read(rutasRepositoryProvider).cancelar(rutaId, motivo);
+    ref.invalidateSelf();
+  }
+
   /// Genera la ruta y recarga el listado. Lanza `ApiException` si el backend
   /// la rechaza (p. ej. no hay puntos listos o el camión no está disponible).
   Future<ConOrigen<RutaActiva>> generar({

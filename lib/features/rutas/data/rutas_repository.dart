@@ -55,6 +55,19 @@ class RutasRepository {
     }
   }
 
+  /// Cancela una ruta planificada o en curso (administrador). Lanza
+  /// `ApiException` (409 si ya está completada o cancelada).
+  Future<RutaActiva> cancelar(int rutaId, String motivo) async {
+    final json = await _api.send(
+      'POST',
+      '/rutas/$rutaId/cancelar',
+      body: <String, Object?>{'motivo': motivo},
+    );
+    return RutaActiva.fromJson(
+      (json as Map<String, dynamic>)['data'] as Map<String, dynamic>,
+    );
+  }
+
   /// Ejecuta el motor de optimización del backend (puntos `alto` y `lleno`).
   /// No envía origen: el backend parte de la última posición GPS válida del
   /// chofer o, si no hay, de la planta.

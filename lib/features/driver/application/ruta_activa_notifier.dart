@@ -12,13 +12,19 @@ import 'sync_outbox_service.dart';
 
 /// Jornada del chofer: la ruta del día (si hay) y de dónde vino.
 class JornadaChofer {
-  const JornadaChofer({this.ruta, this.desdeCache = false});
+  const JornadaChofer({this.ruta, this.desdeCache = false, this.cancelada});
 
   final RutaActiva? ruta;
+
+  /// Ruta que el administrador canceló y que el chofer aún no ha visto.
+  final RutaCancelada? cancelada;
 
   /// `true` si no hubo conexión y se muestra la copia guardada en el teléfono.
   final bool desdeCache;
 }
+
+/// Preferencia con el id de la última cancelación que el chofer ya vio.
+const String _claveCancelacionVista = 'ruta_cancelada_vista';
 
 final rutaActivaProvider =
     AsyncNotifierProvider<RutaActivaNotifier, JornadaChofer>(
@@ -59,9 +65,14 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
     });
 
     RutaActiva? ruta;
+    RutaCancelada? cancelada;
     var desdeCache = false;
     try {
-      ruta = await ref.read(rutaChoferRepositoryProvider).rutaActiva();
+      final respuesta = await ref
+          .read(rutaChoferRepositoryProvider)
+          .consultar();
+      ruta = respuesta.ruta;
+      cancelada = _noVista(respuesta.cancelada);
     } on ApiException catch (e) {
       if (e.statusCode != null) {
         rethrow;
@@ -78,28 +89,66 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
 
     if (ruta == null) {
       await _db.borrarRutas();
-      return const JornadaChofer();
+      return JornadaChofer(cancelada: cancelada);
     }
     ruta = await _aplicarPendientes(ruta);
     await _guardar(ruta);
     return JornadaChofer(ruta: ruta, desdeCache: desdeCache);
   }
 
-  /// Consulta silenciosamente si el administrador asignó o actualizó una ruta.
-  Future<void> _consultarActualizacion() async {
-    final actual = state.value?.ruta;
-    if (actual != null && actual.estado == EstadoRuta.enCurso) {
+  /// Devuelve [aviso] solo si el chofer aún no lo confirmó.
+  RutaCancelada? _noVista(RutaCancelada? aviso) {
+    if (aviso == null) {
+      return null;
+    }
+    final vista = ref
+        .read(sharedPreferencesProvider)
+        .getInt(_claveCancelacionVista);
+    return vista == aviso.id ? null : aviso;
+  }
+
+  /// El chofer vio el aviso de cancelación: no se vuelve a mostrar.
+  Future<void> confirmarCancelacion() async {
+    final aviso = state.value?.cancelada;
+    if (aviso == null) {
       return;
     }
+    await ref
+        .read(sharedPreferencesProvider)
+        .setInt(_claveCancelacionVista, aviso.id);
+    if (ref.mounted) {
+      state = const AsyncData<JornadaChofer>(JornadaChofer());
+    }
+  }
+
+  /// Consulta silenciosamente si el administrador asignó, actualizó o
+  /// canceló una ruta. Con la ruta en curso solo reacciona a su cancelación:
+  /// el avance local (optimista) no se pisa.
+  Future<void> _consultarActualizacion() async {
+    final actual = state.value?.ruta;
+    final enCurso = actual != null && actual.estado == EstadoRuta.enCurso;
     try {
-      final remota = await ref.read(rutaChoferRepositoryProvider).rutaActiva();
+      final respuesta = await ref
+          .read(rutaChoferRepositoryProvider)
+          .consultar();
       if (!ref.mounted) {
+        return;
+      }
+      final remota = respuesta.ruta;
+      final cancelada = _noVista(respuesta.cancelada);
+      if (enCurso) {
+        if (remota == null && cancelada != null && cancelada.id == actual.id) {
+          await _db.borrarRutas();
+          state = AsyncData<JornadaChofer>(JornadaChofer(cancelada: cancelada));
+        }
         return;
       }
       if (remota == null) {
         if (actual != null) {
           await _db.borrarRutas();
-          state = const AsyncData<JornadaChofer>(JornadaChofer());
+        }
+        if (actual != null || cancelada?.id != state.value?.cancelada?.id) {
+          state = AsyncData<JornadaChofer>(JornadaChofer(cancelada: cancelada));
         }
         return;
       }

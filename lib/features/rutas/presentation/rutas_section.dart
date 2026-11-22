@@ -6,6 +6,7 @@ import '../../../core/format/formatos.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../../core/widgets/motivo_dialog.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../camiones/application/camiones_notifier.dart';
@@ -384,6 +385,31 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
     );
   }
 
+  Future<void> _cancelar(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final motivo = await pedirMotivoDesactivacion(
+      context,
+      titulo: 'Cancelar la ruta #${ruta.id}',
+      mensaje:
+          'Las paradas ya recolectadas se conservan y las pendientes quedan '
+          'libres para otras rutas. El camión vuelve a estar disponible y el '
+          'chofer verá el aviso con el motivo.',
+      textoConfirmar: 'Cancelar ruta',
+      textoVacio: 'Indica el motivo de la cancelación',
+    );
+    if (motivo == null) {
+      return;
+    }
+    try {
+      await ref.read(rutasProvider.notifier).cancelar(ruta.id, motivo);
+      messenger.showSnackBar(
+        SnackBar(content: Text('Ruta #${ruta.id} cancelada.')),
+      );
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -455,11 +481,35 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
             ],
             const SizedBox(height: 10),
             ResumenRutaChips(ruta: ruta),
+            if (ruta.estado == EstadoRuta.cancelada &&
+                (ruta.motivoCancelacion ?? '').isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                'Motivo: ${ruta.motivoCancelacion}',
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+              ),
+            ],
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => _verDetalle(context),
-              icon: const Icon(Icons.map_outlined),
-              label: const Text('Ver detalle'),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: () => _verDetalle(context),
+                  icon: const Icon(Icons.map_outlined),
+                  label: const Text('Ver detalle'),
+                ),
+                if (ruta.estado == EstadoRuta.planificada ||
+                    ruta.estado == EstadoRuta.enCurso)
+                  OutlinedButton.icon(
+                    onPressed: () => _cancelar(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: scheme.error,
+                    ),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('Cancelar ruta'),
+                  ),
+              ],
             ),
           ],
         ),

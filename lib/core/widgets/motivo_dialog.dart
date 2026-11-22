@@ -11,19 +11,32 @@ Future<String?> pedirMotivoDesactivacion(
   BuildContext context, {
   required String titulo,
   required String mensaje,
+  String textoConfirmar = 'Desactivar',
+  String textoVacio = 'Indica el motivo de la desactivación',
 }) {
   return showEcoDialog<String>(
     context: context,
-    builder: (BuildContext ctx) =>
-        _MotivoDialog(titulo: titulo, mensaje: mensaje),
+    builder: (BuildContext ctx) => _MotivoDialog(
+      titulo: titulo,
+      mensaje: mensaje,
+      textoConfirmar: textoConfirmar,
+      textoVacio: textoVacio,
+    ),
   );
 }
 
 class _MotivoDialog extends StatefulWidget {
-  const _MotivoDialog({required this.titulo, required this.mensaje});
+  const _MotivoDialog({
+    required this.titulo,
+    required this.mensaje,
+    required this.textoConfirmar,
+    required this.textoVacio,
+  });
 
   final String titulo;
   final String mensaje;
+  final String textoConfirmar;
+  final String textoVacio;
 
   @override
   State<_MotivoDialog> createState() => _MotivoDialogState();
@@ -77,7 +90,7 @@ class _MotivoDialogState extends State<_MotivoDialog> {
                   validator: (String? v) {
                     final texto = v?.trim() ?? '';
                     if (texto.isEmpty) {
-                      return 'Indica el motivo de la desactivación';
+                      return widget.textoVacio;
                     }
                     if (texto.length < motivoMinimo) {
                       return 'Escribe al menos $motivoMinimo caracteres';
@@ -95,7 +108,7 @@ class _MotivoDialogState extends State<_MotivoDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancelar'),
         ),
-        FilledButton(onPressed: _confirmar, child: const Text('Desactivar')),
+        FilledButton(onPressed: _confirmar, child: Text(widget.textoConfirmar)),
       ],
     );
   }

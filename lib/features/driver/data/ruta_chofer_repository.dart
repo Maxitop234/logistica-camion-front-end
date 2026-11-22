@@ -11,18 +11,31 @@ class RutaChoferRepository {
   final ApiClient _api;
 
   /// Ruta asignada para hoy, o null si no hay (`404` o `data: null`).
-  Future<RutaActiva?> rutaActiva() async {
+  Future<RutaActiva?> rutaActiva() async => (await consultar()).ruta;
+
+  /// Ruta activa y, si no hay, el aviso de la última ruta cancelada por el
+  /// administrador (vigente 24 h).
+  Future<({RutaActiva? ruta, RutaCancelada? cancelada})> consultar() async {
     final Object? json;
     try {
       json = await _api.send('GET', '/chofer/ruta-activa');
     } on ApiException catch (e) {
       if (e.statusCode == 404) {
-        return null;
+        return (ruta: null, cancelada: null);
       }
       rethrow;
     }
-    final data = json is Map<String, dynamic> ? json['data'] : null;
-    return data is Map<String, dynamic> ? RutaActiva.fromJson(data) : null;
+    if (json is! Map<String, dynamic>) {
+      return (ruta: null, cancelada: null);
+    }
+    final data = json['data'];
+    final cancelada = json['cancelada'];
+    return (
+      ruta: data is Map<String, dynamic> ? RutaActiva.fromJson(data) : null,
+      cancelada: cancelada is Map<String, dynamic>
+          ? RutaCancelada.fromJson(cancelada)
+          : null,
+    );
   }
 
   Future<void> iniciar(int rutaId) =>

@@ -103,6 +103,60 @@ class MiRutaSection extends ConsumerWidget {
   }
 }
 
+/// Aviso de que el administrador canceló la ruta del chofer, con su motivo.
+class AvisoRutaCancelada extends ConsumerWidget {
+  const AvisoRutaCancelada({super.key, required this.aviso});
+
+  final RutaCancelada aviso;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final motivo = aviso.motivo;
+    return Card(
+      color: scheme.errorContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(Icons.cancel_rounded, color: scheme.onErrorContainer),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Tu ruta fue cancelada',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onErrorContainer,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              motivo == null || motivo.isEmpty
+                  ? 'El administrador canceló la ruta. Lo que ya recolectaste '
+                        'queda registrado.'
+                  : 'Motivo: $motivo\nLo que ya recolectaste queda registrado.',
+              style: TextStyle(fontSize: 16, color: scheme.onErrorContainer),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: () =>
+                  ref.read(rutaActivaProvider.notifier).confirmarCancelacion(),
+              child: const Text('Entendido'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Estado vacío: el chofer no tiene ruta asignada hoy.
 class SinRutaAsignada extends ConsumerWidget {
   const SinRutaAsignada({super.key});
@@ -113,8 +167,17 @@ class SinRutaAsignada extends ConsumerWidget {
       ref.watch(puntosChoferProvider).value ?? const <PuntoReciclaje>[],
     );
     final scheme = Theme.of(context).colorScheme;
+    final cancelada = ref.watch(
+      rutaActivaProvider.select(
+        (AsyncValue<JornadaChofer> j) => j.value?.cancelada,
+      ),
+    );
     return Column(
       children: <Widget>[
+        if (cancelada != null) ...<Widget>[
+          AvisoRutaCancelada(aviso: cancelada),
+          const SizedBox(height: 16),
+        ],
         const EcoHeroBanner(
           icon: Icons.event_available_rounded,
           title: 'No tienes rutas asignadas por el momento',

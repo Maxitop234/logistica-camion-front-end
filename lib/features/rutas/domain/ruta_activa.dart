@@ -180,6 +180,7 @@ class RutaActiva {
     this.totalPuntosEvaluados = 0,
     this.puntosExcluidos = 0,
     this.encodedPolyline,
+    this.motivoCancelacion,
   });
 
   factory RutaActiva.fromJson(Map<String, dynamic> json) {
@@ -207,6 +208,7 @@ class RutaActiva {
       totalPuntosEvaluados: (json['total_puntos_evaluados'] as int?) ?? 0,
       puntosExcluidos: (json['puntos_excluidos_count'] as int?) ?? 0,
       encodedPolyline: json['encoded_polyline'] as String?,
+      motivoCancelacion: json['motivo_cancelacion'] as String?,
     );
   }
 
@@ -226,6 +228,9 @@ class RutaActiva {
   final int totalPuntosEvaluados;
   final int puntosExcluidos;
   final String? encodedPolyline;
+
+  /// Motivo que dio el administrador al cancelar la ruta.
+  final String? motivoCancelacion;
 
   int get recolectadas => paradas.where((Parada p) => p.recolectada).length;
 
@@ -264,6 +269,7 @@ class RutaActiva {
       totalPuntosEvaluados: totalPuntosEvaluados,
       puntosExcluidos: puntosExcluidos,
       encodedPolyline: encodedPolyline,
+      motivoCancelacion: motivoCancelacion,
     );
   }
 
@@ -283,6 +289,23 @@ class RutaActiva {
     'total_puntos_evaluados': totalPuntosEvaluados,
     'puntos_excluidos_count': puntosExcluidos,
     'encoded_polyline': encodedPolyline,
+    'motivo_cancelacion': motivoCancelacion,
     'paradas': paradas.map((Parada p) => p.toJson()).toList(),
   };
+}
+
+/// Aviso de una ruta que el administrador canceló (`cancelada` en
+/// `GET /chofer/ruta-activa`, vigente 24 h).
+class RutaCancelada {
+  const RutaCancelada({required this.id, this.motivo, this.canceladaEn});
+
+  factory RutaCancelada.fromJson(Map<String, dynamic> json) => RutaCancelada(
+    id: json['id'] as int,
+    motivo: json['motivo'] as String?,
+    canceladaEn: _fecha(json['cancelada_en']),
+  );
+
+  final int id;
+  final String? motivo;
+  final DateTime? canceladaEn;
 }

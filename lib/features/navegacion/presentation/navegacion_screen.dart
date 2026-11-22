@@ -167,6 +167,27 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
         _seguir(ahora);
       }
     });
+    ref.listen<AsyncValue<JornadaChofer>>(rutaActivaProvider, (
+      AsyncValue<JornadaChofer>? antes,
+      AsyncValue<JornadaChofer> ahora,
+    ) {
+      final aviso = ahora.value?.cancelada;
+      if (aviso != null && antes?.value?.cancelada == null && mounted) {
+        // La ruta se canceló mientras se navegaba: se cierra con un mensaje.
+        final messenger = ScaffoldMessenger.of(context);
+        final motivo = aviso.motivo;
+        Navigator.of(context).pop();
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 10),
+            content: Text(
+              'El administrador canceló tu ruta'
+              '${motivo == null || motivo.isEmpty ? '' : ': $motivo'}.',
+            ),
+          ),
+        );
+      }
+    });
     if (AppConfig.demoMode) {
       // Mantiene vivo el simulador mientras la pantalla está abierta.
       ref.watch(simuladorUbicacionProvider);
