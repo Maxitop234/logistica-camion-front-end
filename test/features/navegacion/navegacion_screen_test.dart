@@ -109,6 +109,14 @@ void main() {
 
     expect(find.text('Gira a la derecha en Calle Bulnes'), findsOneWidget);
     expect(find.text('Llegada'), findsOneWidget);
+    // Atribución del proveedor de teselas, sin tapar la barra inferior.
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(
+      tester.getRect(find.text('© OpenStreetMap contributors')).bottom,
+      lessThanOrEqualTo(
+        tester.getRect(find.textContaining('2 paradas restantes')).top,
+      ),
+    );
     expect(find.byIcon(Icons.turn_right_rounded), findsOneWidget);
     expect(find.textContaining('2 paradas restantes'), findsOneWidget);
     // El marcador del acceso a pie queda al final del tramo: se ve al

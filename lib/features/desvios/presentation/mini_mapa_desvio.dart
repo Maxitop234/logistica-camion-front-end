@@ -75,6 +75,13 @@ class MiniMapaDesvio extends StatelessWidget {
                     ),
                 ],
               ),
+              const Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: EdgeInsets.all(4),
+                  child: AtribucionMapa(),
+                ),
+              ),
             ],
           ),
         ),

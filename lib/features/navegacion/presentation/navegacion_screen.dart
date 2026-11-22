@@ -330,6 +330,13 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                     ),
                   ),
                   const Spacer(),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: 6),
+                      child: AtribucionMapa(),
+                    ),
+                  ),
                   if (_aviso != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),

@@ -554,33 +554,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                       enPantallaCompleta: !widget.permitirPantallaCompleta,
                     ),
                   ),
-                  Positioned(
+                  const Positioned(
                     left: 10,
                     bottom: 10,
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: scheme.surface.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: scheme.outlineVariant.withValues(alpha: 0.6),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          child: Text(
-                            MapaConfig.atribucion,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: scheme.onSurface,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
+                    child: AtribucionMapa(),
                   ),
                   // Capa translúcida arriba en el Stack: entra primera en el
                   // hit-test para ganar el PointerScrollEvent antes que

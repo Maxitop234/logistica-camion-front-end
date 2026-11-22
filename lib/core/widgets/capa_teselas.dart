@@ -70,3 +70,33 @@ class CapaTeselas extends ConsumerWidget {
     );
   }
 }
+
+/// Atribución del proveedor de teselas ([MapaConfig.atribucion]) para todos los
+/// mapas. No captura toques; colócala en una esquina con `Positioned` o en el
+/// flujo de una columna.
+class AtribucionMapa extends StatelessWidget {
+  const AtribucionMapa({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surface.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: scheme.outlineVariant.withValues(alpha: 0.6),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Text(
+            MapaConfig.atribucion,
+            style: TextStyle(fontSize: 14, color: scheme.onSurface),
+          ),
+        ),
+      ),
+    );
+  }
+}
