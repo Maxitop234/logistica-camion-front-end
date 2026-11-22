@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
 import '../../choferes/domain/avatar_config.dart';
 import '../data/auth_repository.dart';
@@ -95,6 +96,9 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.remove(_isActiveKey);
     await prefs.remove(_avatarKey);
     state = null;
+    // La ruta guardada es de quien cerró sesión: otro chofer en el mismo
+    // teléfono no debe verla sin señal. La cola pendiente se conserva.
+    await ref.read(appDatabaseProvider).borrarRutas();
     if (session != null) {
       await ref.read(authRepositoryProvider).logout(session.token);
     }
