@@ -441,9 +441,13 @@ class _EnVivo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: <Widget>[
               Text(
-                pct == null ? '—' : '$pct %',
-                style: const TextStyle(
-                  fontSize: 40,
+                sensor.sinLecturas
+                    ? 'Sin lecturas aún'
+                    : pct == null
+                    ? '—'
+                    : '$pct %',
+                style: TextStyle(
+                  fontSize: sensor.sinLecturas ? 24 : 40,
                   fontWeight: FontWeight.w800,
                 ),
               ),

@@ -82,6 +82,17 @@ void main() {
     expect(sin.sinReportarTexto, 'Sin reportar aún');
   });
 
+  test('sin_lecturas y esperando_lectura se interpretan', () {
+    final d = Dispositivo.fromJson(<String, Object?>{
+      ...json(),
+      'estado_conexion': 'esperando_lectura',
+      'sin_lecturas': true,
+    });
+    expect(d.estadoConexion, EstadoConexion.esperandoLectura);
+    expect(d.sinLecturas, isTrue);
+    expect(Dispositivo.fromJson(json()).sinLecturas, isFalse);
+  });
+
   test('un estado de conexión desconocido cae en pendiente', () {
     expect(EstadoConexion.fromApi('raro'), EstadoConexion.pendiente);
   });

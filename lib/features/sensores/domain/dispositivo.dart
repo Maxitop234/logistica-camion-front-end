@@ -7,6 +7,7 @@ library;
 enum EstadoConexion {
   enLinea('en_linea', 'En línea'),
   sinReportar('sin_reportar', 'Sin reportar'),
+  esperandoLectura('esperando_lectura', 'Esperando lectura'),
   bateriaBaja('bateria_baja', 'Batería baja'),
   pendiente('pendiente', 'Pendiente'),
   desactivado('desactivado', 'Desactivado');
@@ -111,6 +112,7 @@ class Dispositivo {
     this.lecturasInvalidasSeguidas = 0,
     this.tokenPorRetirar = false,
     this.esSimulado = false,
+    this.sinLecturas = false,
     this.notas,
     this.lecturas = const <LecturaDeSensor>[],
   });
@@ -152,6 +154,7 @@ class Dispositivo {
           (json['lecturas_invalidas_seguidas'] as num?)?.toInt() ?? 0,
       tokenPorRetirar: json['token_por_retirar'] as bool? ?? false,
       esSimulado: json['es_simulado'] as bool? ?? false,
+      sinLecturas: json['sin_lecturas'] as bool? ?? false,
       notas: json['notas'] as String?,
       lecturas: lecturas is List<dynamic>
           ? lecturas
@@ -184,6 +187,9 @@ class Dispositivo {
   final int lecturasInvalidasSeguidas;
   final bool tokenPorRetirar;
   final bool esSimulado;
+
+  /// Aún no envió ninguna lectura propia: el llenado del punto no es suyo.
+  final bool sinLecturas;
   final String? notas;
   final List<LecturaDeSensor> lecturas;
 

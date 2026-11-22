@@ -17,6 +17,7 @@ Map<String, Object?> _sensor({
   double? distancia = 60.5,
   List<Object?>? lecturas,
   int invalidas = 0,
+  bool sinLecturas = false,
 }) => <String, Object?>{
   'id': id,
   'codigo_hardware': codigo,
@@ -47,6 +48,7 @@ Map<String, Object?> _sensor({
   'lecturas_invalidas_seguidas': invalidas,
   'token_por_retirar': false,
   'es_simulado': false,
+  'sin_lecturas': sinLecturas,
   'lecturas': ?lecturas,
 };
 
@@ -83,6 +85,30 @@ void main() {
     expect(find.text('Hace 12 min'), findsWidgets);
     // Fuera de la demo no hay botón del simulador.
     expect(find.text('Completar lecturas simuladas'), findsNothing);
+  });
+
+  testWidgets('un sensor sin lecturas propias muestra "Sin lecturas aún"', (
+    tester,
+  ) async {
+    await pumpAdminSection(
+      tester,
+      'Sensores',
+      (_, _) => jsonResponse(<String, Object?>{
+        'data': <Object?>[
+          _sensor(
+            conexion: 'esperando_lectura',
+            sinLecturas: true,
+            porcentaje: null,
+            distancia: null,
+          ),
+        ],
+      }),
+    );
+
+    expect(find.text('Esperando lectura'), findsOneWidget);
+    expect(find.text('Sin lecturas aún'), findsOneWidget);
+    expect(find.text('En línea'), findsNothing);
+    expect(find.textContaining('22 %'), findsNothing);
   });
 
   testWidgets('en demo el simulador se completa desde el botón', (

@@ -24,6 +24,11 @@ class EstadoSensorChip extends StatelessWidget {
         scheme.onErrorContainer,
         Icons.sensors_off_rounded,
       ),
+      EstadoConexion.esperandoLectura => (
+        eco.infoContenedor,
+        eco.onInfoContenedor,
+        Icons.hourglass_top_rounded,
+      ),
       EstadoConexion.bateriaBaja => (
         eco.pendienteContenedor,
         eco.onPendienteContenedor,

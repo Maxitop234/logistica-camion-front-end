@@ -243,7 +243,9 @@ class _SensorCard extends StatelessWidget {
               EcoDatoFila(
                 icon: Icons.water_drop_outlined,
                 etiqueta: 'Llenado',
-                valor: sensor.punto?.porcentajeLlenado == null
+                valor: sensor.sinLecturas
+                    ? 'Sin lecturas aún'
+                    : sensor.punto?.porcentajeLlenado == null
                     ? 'Sin lectura'
                     : '${sensor.punto!.porcentajeLlenado} %',
               ),
