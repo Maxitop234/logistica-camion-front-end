@@ -294,7 +294,7 @@ class GraficoLinea extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints c) {
-        const anchoPorItem = 84.0;
+        const anchoPorItem = 92.0;
         final ancho = math.max(c.maxWidth, items.length * anchoPorItem);
         final contenido = SizedBox(
           width: ancho,
@@ -327,6 +327,8 @@ class GraficoLinea extends StatelessWidget {
                           Text(
                             formato(i.valor),
                             textAlign: TextAlign.center,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -335,6 +337,8 @@ class GraficoLinea extends StatelessWidget {
                           Text(
                             i.etiqueta,
                             textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 14,
                               color: scheme.onSurfaceVariant,

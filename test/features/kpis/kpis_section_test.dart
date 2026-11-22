@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -484,7 +485,7 @@ void main() {
         find.text('Costo por punto dentro de meta económica.'),
         findsOneWidget,
       );
-      expect(find.text('-4.5 % vs ant.'), findsOneWidget);
+      expect(find.text('-4,5 % vs ant.'), findsOneWidget);
       expect(
         find.text('(Combustible + Arriendo total de flota) ÷ Puntos vaciados.'),
         findsOneWidget,
@@ -852,4 +853,91 @@ void main() {
     expect(find.text('Alertas y recomendaciones (3)'), findsOneWidget);
     expect(prefs.getStringList('kpi_alertas_revisadas'), isEmpty);
   });
+
+  for (final (String nombre, Size tam) in <(String, Size)>[
+    ('celular 360x780', const Size(360, 780)),
+    ('escritorio 1280x800', const Size(1280, 800)),
+  ]) {
+    testWidgets('los 11 KPI abiertos no se cortan ni se superponen en $nombre', (
+      tester,
+    ) async {
+      http.Response respuesta(String metodo, String ruta) {
+        if (!ruta.startsWith('/kpis/dashboard')) {
+          return _respuesta(metodo, ruta);
+        }
+        // KPI-09 con muchos puntos de % de acierto (unidad propia en la serie)
+        // y etiquetas largas en el resto de las series.
+        final json = _dashboardJson();
+        final kpis =
+            (json['data']! as Map<String, Object?>)['kpis']! as List<Object?>;
+        for (final Object? k in kpis) {
+          final m = k! as Map<String, Object?>;
+          if (m['id'] == 'KPI-09') {
+            m['vistas_disponibles'] = <String>['linea', 'tabla'];
+            m['series_linea'] = <Object?>[
+              for (var d = 1; d <= 14; d++)
+                <String, Object?>{
+                  'etiqueta': '${d.toString().padLeft(2, '0')}-11',
+                  'valor': d.isEven ? 87.5 : 100,
+                  'unidad': '%',
+                },
+            ];
+          } else if ((m['series_linea']! as List<Object?>).isNotEmpty) {
+            m['series_linea'] = <Object?>[
+              for (var d = 1; d <= 9; d++)
+                <String, Object?>{'etiqueta': 'sem $d', 'valor': 1234.5 * d},
+            ];
+          }
+        }
+        return jsonResponse(json);
+      }
+
+      await pumpAdminSection(tester, 'KPI', respuesta);
+      await tester.binding.setSurfaceSize(tam);
+      await tester.pumpAndSettle();
+
+      // Abre las 11 tarjetas.
+      var guardia = 0;
+      while (find.text('Ver detalle').evaluate().isNotEmpty && guardia++ < 20) {
+        final b = find.text('Ver detalle').first;
+        await tester.ensureVisible(b);
+        await tester.tap(b);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Ver detalle'), findsNothing);
+
+      // Recorre las tres vistas de cada tarjeta que las ofrece.
+      for (final String vista in <String>[
+        'Comparación',
+        'Detalle',
+        'Tendencia', // al final: deja visible el gráfico de líneas
+      ]) {
+        // Al pulsar una vista pasa a ser el botón activo (deja de ser
+        // OutlinedButton), así que se pulsa siempre el primero que queda.
+        final botones = find.widgetWithText(OutlinedButton, vista);
+        var vueltas = 0;
+        while (botones.evaluate().isNotEmpty && vueltas++ < 20) {
+          await tester.ensureVisible(botones.first);
+          await tester.tap(botones.first, warnIfMissed: false);
+          await tester.pumpAndSettle();
+        }
+      }
+      // KPI-09: unidad correcta en la tendencia (nunca "camiones" por punto).
+      expect(find.text('87,5 %'), findsWidgets);
+      expect(find.textContaining('87.5'), findsNothing);
+      expect(find.textContaining('87,5 camiones'), findsNothing);
+      // Ninguna etiqueta de los gráficos queda recortada por su límite de líneas.
+      for (final Element e
+          in find
+              .descendant(
+                of: find.byType(GraficoLinea),
+                matching: find.byType(RichText),
+              )
+              .evaluate()) {
+        final p = e.renderObject! as RenderParagraph;
+        expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

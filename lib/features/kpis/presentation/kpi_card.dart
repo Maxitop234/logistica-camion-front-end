@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_charts.dart';
+import '../domain/formato_kpi.dart';
 import '../domain/kpi_dashboard.dart';
 
 /// Colores (fondo / texto) e ícono consistentes de cada estado del semáforo,
@@ -356,14 +357,15 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
                 switch (vistaActual!) {
                   VistaKpi.linea => GraficoLinea(
                     items: k.seriesLinea,
-                    formato: (double v) => _formatearNumero(v, k.unidad),
+                    formato: (double v) =>
+                        formatearValorKpi(v, unidadDeSerie(k)),
                     referencia: k.metaNumerica,
                     referenciaEtiqueta: 'Meta: ${k.meta}',
                   ),
                   VistaKpi.barras => BarrasHorizontales(
                     items: k.comparacionBarras,
                     formato: (ItemKpi i) =>
-                        _formatearNumero(
+                        formatearValorKpi(
                           i.valor,
                           i.unidad.isNotEmpty ? i.unidad : k.unidad,
                         ) +
@@ -486,7 +488,7 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
                                 const SizedBox(height: 8),
                                 BarrasHorizontales(
                                   items: m.serie,
-                                  formato: (ItemKpi i) => _formatearNumero(
+                                  formato: (ItemKpi i) => formatearValorKpi(
                                     i.valor,
                                     i.unidad.isNotEmpty ? i.unidad : m.unidad,
                                   ),
@@ -506,19 +508,6 @@ class _KpiBusinessCardState extends State<KpiBusinessCard> {
         ],
       ),
     );
-  }
-
-  String _formatearNumero(double v, String unidad) {
-    final abs = v.abs();
-    final numero = (unidad == r'$' || unidad == r'$/punto' || abs >= 1000)
-        ? v.round().toString()
-        : (v == v.roundToDouble()
-              ? v.toStringAsFixed(0)
-              : v.toStringAsFixed(1));
-    if (unidad == r'$' || unidad == r'$/punto') {
-      return '\$$numero';
-    }
-    return unidad.isEmpty ? numero : '$numero $unidad';
   }
 
   /// Devuelve true cuando [serie] repite exactamente el mismo desglose
@@ -555,7 +544,6 @@ class _TendenciaChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
     final esSubida = tendenciaPct > 0;
-    final signo = esSubida ? '+' : '';
     final (Color fondo, Color texto) = switch (positiva) {
       true => (eco.exitoContenedor, eco.onExitoContenedor),
       false => (scheme.errorContainer, scheme.onErrorContainer),
@@ -581,7 +569,7 @@ class _TendenciaChip extends StatelessWidget {
           ),
           const SizedBox(width: 5),
           Text(
-            '$signo${tendenciaPct.toStringAsFixed(1)} % vs ant.',
+            '${variacionPct(tendenciaPct)} vs ant.',
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
