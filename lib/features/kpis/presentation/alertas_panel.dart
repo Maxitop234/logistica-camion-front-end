@@ -68,10 +68,8 @@ class _AlertasPanelState extends ConsumerState<AlertasPanel> {
             for (final AlertaKpi a in lista)
               if (!revisadas.contains(a.id)) a,
           ];
-    final tieneAlta =
-        pendientes?.any((AlertaKpi a) => a.severidad == Severidad.alta) ??
-        false;
-    final expandido = _expandidoUsuario ?? (tieneAlta || alertasAsync.hasError);
+    // Siempre empieza cerrada; el título ya cuenta las alertas pendientes.
+    final expandido = _expandidoUsuario ?? false;
     final titulo = pendientes == null
         ? 'Alertas y recomendaciones'
         : 'Alertas y recomendaciones (${pendientes.length})';

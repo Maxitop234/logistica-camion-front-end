@@ -748,7 +748,7 @@ void main() {
   });
 
   testWidgets(
-    'alertas inicia desplegado con prioridad alta, muestra conteo y es plegable',
+    'alertas inicia cerrado aunque haya prioridad alta, muestra conteo y es plegable',
     (tester) async {
       final log = await pumpAdminSection(
         tester,
@@ -762,6 +762,11 @@ void main() {
         hasLength(1),
       );
       expect(find.text('Alertas y recomendaciones (3)'), findsOneWidget);
+      expect(find.text('Salud de sensores'), findsNothing);
+
+      // Desplegar muestra el listado.
+      await tester.tap(find.byTooltip('Mostrar alertas'));
+      await tester.pumpAndSettle();
       expect(find.text('1 · Prioridad alta'), findsOneWidget);
       expect(find.text('1 · Prioridad media'), findsOneWidget);
       expect(find.text('1 · Informativa'), findsOneWidget);
@@ -814,6 +819,8 @@ void main() {
       (metodo, ruta) => _respuesta(metodo, ruta, conAlertas: true),
       size: _alto,
     );
+    await tester.tap(find.byTooltip('Mostrar alertas'));
+    await tester.pumpAndSettle();
 
     final boton = find.descendant(
       of: find
