@@ -758,20 +758,44 @@ class _ControlesMapa extends StatelessWidget {
 }
 
 /// Leyenda de los estados de llenado (más elementos extra al inicio).
+///
+/// Con [paraChofer] solo muestra Alto y Lleno, más Medio con la nota de que
+/// no entra en la ruta de hoy; el administrador conserva la leyenda completa.
 class LeyendaLlenado extends StatelessWidget {
-  const LeyendaLlenado({super.key, this.extras = const <Widget>[]});
+  const LeyendaLlenado({
+    super.key,
+    this.extras = const <Widget>[],
+    this.paraChofer = false,
+  });
 
   final List<Widget> extras;
+  final bool paraChofer;
 
   @override
   Widget build(BuildContext context) {
+    final estados = paraChofer
+        ? const <EstadoLlenado>[
+            EstadoLlenado.alto,
+            EstadoLlenado.lleno,
+            EstadoLlenado.medio,
+          ]
+        : EstadoLlenado.values;
     return Wrap(
+      alignment: paraChofer ? WrapAlignment.center : WrapAlignment.start,
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       runSpacing: 8,
       children: <Widget>[
         ...extras,
-        for (final EstadoLlenado e in EstadoLlenado.values)
-          EstadoLlenadoBadge(estado: e),
+        for (final EstadoLlenado e in estados) EstadoLlenadoBadge(estado: e),
+        if (paraChofer)
+          Text(
+            'Medio: no incluido en la ruta de hoy',
+            style: TextStyle(
+              fontSize: 14,
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }

@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/abrir_seccion.dart';
+
 import 'package:http/http.dart' as http;
 
 import '../../support/admin_harness.dart';
@@ -188,6 +191,11 @@ void main() {
       );
 
       // Botón «Proponer nuevo punto» visible en Mi ruta.
+      await abrirSeccion(
+        tester,
+        'Más acciones',
+        visible: 'Proponer nuevo punto',
+      );
       await tester.ensureVisible(find.text('Proponer nuevo punto'));
       await tester.tap(find.text('Proponer nuevo punto'));
       await tester.pumpAndSettle();

@@ -1,6 +1,9 @@
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'support/abrir_seccion.dart';
+
 import 'package:logistica_camion_front_end/core/config/app_config.dart';
 
 import 'support/admin_harness.dart';
@@ -968,6 +971,7 @@ void main() {
           ? jsonResponse(<String, Object?>{'data': null})
           : jsonResponse(<String, Object?>{'data': <Object?>[]}),
     );
+    await abrirSeccion(tester, 'Más acciones', visible: 'Proponer nuevo punto');
     await tester.ensureVisible(find.text('Proponer nuevo punto'));
     await tester.tap(find.text('Proponer nuevo punto'));
     await tester.pumpAndSettle();

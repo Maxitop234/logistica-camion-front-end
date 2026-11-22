@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/abrir_seccion.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/database/app_database.dart';
@@ -83,13 +86,26 @@ void main() {
     await _pumpChofer(tester, _Backend());
 
     expect(find.text('Ruta del 18-11-2026'), findsOneWidget);
-    expect(find.text('Avance: 0 de 3 paradas'), findsOneWidget);
+    expect(find.text('Parada 1 de 3'), findsOneWidget);
     expect(find.text('Siguiente parada'), findsOneWidget);
     expect(find.text('1. Condominio Los Pablos'), findsOneWidget);
+    // Las secciones secundarias vienen cerradas y la leyenda del chofer solo
+    // incluye Alto, Lleno y Medio (con su nota).
+    expect(find.text('puntos excluidos'), findsNothing);
+    expect(find.text('Todas las paradas'), findsOneWidget);
+    expect(find.text('Vacío'), findsNothing);
+    expect(find.text('Bajo'), findsNothing);
+    expect(find.text('Medio: no incluido en la ruta de hoy'), findsOneWidget);
+    await abrirSeccion(
+      tester,
+      'Detalles de la ruta',
+      visible: 'puntos excluidos',
+    );
     expect(find.text('9 de 12 puntos excluidos (75 %)'), findsOneWidget);
     expect(find.textContaining('Camión asignado: KJTR-21'), findsOneWidget);
     // Sin iniciar no se puede registrar ni hay transmisión GPS.
     expect(find.widgetWithText(FilledButton, 'Recolectado'), findsNothing);
+    await abrirSeccion(tester, 'GPS y dispositivo', visible: 'GPS detenido');
     expect(find.text('GPS detenido'), findsOneWidget);
   });
 
@@ -117,11 +133,14 @@ void main() {
     final backend = _Backend();
     await _pumpChofer(tester, backend);
 
+    await tester.ensureVisible(find.text('Iniciar ruta'));
     await tester.tap(find.text('Iniciar ruta'));
     await tester.pumpAndSettle();
 
     expect(backend.log.lines, contains('POST /rutas/7/iniciar'));
+    await abrirSeccion(tester, 'Más acciones', visible: 'Finalizar ruta');
     expect(find.text('Finalizar ruta'), findsOneWidget);
+    await abrirSeccion(tester, 'GPS y dispositivo', visible: 'GPS activo');
     expect(find.textContaining('GPS activo'), findsWidgets);
     expect(find.widgetWithText(FilledButton, 'Recolectado'), findsOneWidget);
   });
@@ -147,7 +166,7 @@ void main() {
       isTrue,
       reason: 'sync_uuid debe ser un UUID v4',
     );
-    expect(find.text('Avance: 1 de 3 paradas'), findsOneWidget);
+    expect(find.text('Parada 2 de 3'), findsOneWidget);
     // La siguiente parada pasa a ser la 2.
     expect(
       find.text('2. Contenedor Feria Pinto · Sector Centro de Temuco'),
@@ -205,7 +224,7 @@ void main() {
       find.text('Sin conexión: se muestra la ruta guardada en el teléfono.'),
       findsOneWidget,
     );
-    expect(find.text('Avance: 1 de 3 paradas'), findsOneWidget);
+    expect(find.text('Parada 2 de 3'), findsOneWidget);
     expect((await db.recoleccionesPendientes()).single.puntoId, 11);
   });
 
@@ -220,9 +239,8 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Finalizar ruta'));
-    await tester.tap(find.text('Finalizar ruta'));
-    await tester.pumpAndSettle();
+    await abrirSeccion(tester, 'Más acciones', visible: 'Finalizar ruta');
+    await pulsarBoton(tester, 'Finalizar ruta');
     await tester.tap(find.widgetWithText(FilledButton, 'Finalizar'));
     await tester.pumpAndSettle();
 
@@ -233,9 +251,8 @@ void main() {
     expect(backend.log.lines, isNot(contains('POST /rutas/7/finalizar')));
 
     backend.sinRed = false;
-    await tester.ensureVisible(find.text('Finalizar ruta'));
-    await tester.tap(find.text('Finalizar ruta'));
-    await tester.pumpAndSettle();
+    await abrirSeccion(tester, 'Más acciones', visible: 'Finalizar ruta');
+    await pulsarBoton(tester, 'Finalizar ruta');
     await tester.tap(find.widgetWithText(FilledButton, 'Finalizar'));
     await tester.pumpAndSettle();
 

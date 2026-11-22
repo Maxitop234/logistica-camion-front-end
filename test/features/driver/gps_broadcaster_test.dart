@@ -3,6 +3,9 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/abrir_seccion.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 
@@ -56,10 +59,16 @@ void main() {
       expect(pingsEnviados.single['ruta_id'], 7);
       expect(pingsEnviados.single['velocidad_kmh'], 28.8);
       expect(pingsEnviados.single['simulado'], isNull);
+      await abrirSeccion(tester, 'GPS y dispositivo', visible: 'GPS activo');
       expect(find.textContaining('GPS activo'), findsWidgets);
       expect(find.text('1 envíos'), findsNothing);
       expect(find.textContaining('1 envíos'), findsOneWidget);
       // En modo empresa (APP_DEMO_MODE=false) nunca existe botón simulador.
+      await abrirSeccion(
+        tester,
+        'GPS y dispositivo',
+        visible: 'Simular avance',
+      );
       expect(find.text('Simular avance GPS (Demo)'), findsNothing);
     },
   );
@@ -99,6 +108,11 @@ void main() {
         }),
       );
 
+      await abrirSeccion(
+        tester,
+        'GPS y dispositivo',
+        visible: 'Reintentar GPS',
+      );
       expect(find.text('Permiso de ubicación requerido'), findsOneWidget);
       expect(find.text('Reintentar GPS'), findsOneWidget);
       expect(find.text('Abrir ajustes'), findsOneWidget);
@@ -111,6 +125,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(envios, 1);
+      await abrirSeccion(tester, 'GPS y dispositivo', visible: 'GPS activo');
       expect(find.textContaining('GPS activo'), findsWidgets);
     },
   );
@@ -162,11 +177,17 @@ void main() {
       );
 
       // El primer ping falló por corte de señal y quedó en cola.
+      await abrirSeccion(
+        tester,
+        'GPS y dispositivo',
+        visible: 'Reintentar envío',
+      );
       expect(find.text('1 en cola'), findsOneWidget);
       expect(find.text('Reintentar envío GPS'), findsOneWidget);
 
       // Vuelve la señal y el chofer finaliza la ruta: la cola GPS se vacía ANTES de finalizar.
       sinSenalGps = false;
+      await abrirSeccion(tester, 'Más acciones', visible: 'Finalizar ruta');
       await tester.ensureVisible(find.text('Finalizar ruta'));
       await tester.tap(find.text('Finalizar ruta'));
       await tester.pumpAndSettle();
