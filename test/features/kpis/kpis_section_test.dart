@@ -410,7 +410,7 @@ void main() {
     (tester) async {
       final log = await pumpAdminSection(
         tester,
-        'KPI',
+        'Analítica',
         _respuesta,
         size: _alto,
       );
@@ -529,7 +529,7 @@ void main() {
   testWidgets(
     'recuadros de resumen y pestañas alineados en ancho y sin barras repetidas en Métricas usadas',
     (tester) async {
-      await pumpAdminSection(tester, 'KPI', _respuesta, size: _alto);
+      await pumpAdminSection(tester, 'Analítica', _respuesta, size: _alto);
 
       // Anchos alineados entre alertas, período, estado general y pestañas.
       final tarjetaAlertas = find
@@ -590,7 +590,7 @@ void main() {
   testWidgets(
     'pestañas por categoría, control Desplegar/Contraer todos y aviso de < 2 períodos',
     (tester) async {
-      await pumpAdminSection(tester, 'KPI', _respuesta, size: _alto);
+      await pumpAdminSection(tester, 'Analítica', _respuesta, size: _alto);
 
       // Filtrar por pestaña Nivel de servicio (KPI-04 con 1 período y KPI-05).
       await tester.tap(find.text('Nivel de servicio (2)'));
@@ -651,7 +651,7 @@ void main() {
     tester,
   ) async {
     var conReferencia = true;
-    final log = await pumpAdminSection(tester, 'KPI', (metodo, ruta) {
+    final log = await pumpAdminSection(tester, 'Analítica', (metodo, ruta) {
       if (ruta.startsWith('/kpis/parametros') && metodo == 'PUT') {
         conReferencia = false;
       }
@@ -687,7 +687,12 @@ void main() {
   });
 
   testWidgets('cambiar la agrupación vuelve a consultar', (tester) async {
-    final log = await pumpAdminSection(tester, 'KPI', _respuesta, size: _alto);
+    final log = await pumpAdminSection(
+      tester,
+      'Analítica',
+      _respuesta,
+      size: _alto,
+    );
     await tester.tap(
       find
           .ancestor(of: find.text('Por semana'), matching: find.byType(InkWell))
@@ -707,7 +712,7 @@ void main() {
     var exportCalls = 0;
     final log = await pumpAdminSection(
       tester,
-      'KPI',
+      'Analítica',
       (metodo, ruta) {
         if (ruta.startsWith('/kpis/exportar')) {
           exportCalls++;
@@ -753,7 +758,7 @@ void main() {
     (tester) async {
       final log = await pumpAdminSection(
         tester,
-        'KPI',
+        'Analítica',
         (metodo, ruta) => _respuesta(metodo, ruta, conAlertas: true),
         size: _alto,
       );
@@ -794,7 +799,7 @@ void main() {
     (tester) async {
       await pumpAdminSection(
         tester,
-        'KPI',
+        'Analítica',
         (metodo, ruta) =>
             _respuesta(metodo, ruta, conAlertas: true, incluirAlta: false),
         size: _alto,
@@ -816,7 +821,7 @@ void main() {
   ) async {
     await pumpAdminSection(
       tester,
-      'KPI',
+      'Analítica',
       (metodo, ruta) => _respuesta(metodo, ruta, conAlertas: true),
       size: _alto,
     );
@@ -892,7 +897,7 @@ void main() {
         return jsonResponse(json);
       }
 
-      await pumpAdminSection(tester, 'KPI', respuesta);
+      await pumpAdminSection(tester, 'Analítica', respuesta);
       await tester.binding.setSurfaceSize(tam);
       await tester.pumpAndSettle();
 

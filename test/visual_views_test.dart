@@ -607,7 +607,7 @@ void main() {
     for (final seccion in <String>[
       'Mapa',
       'Rutas',
-      'KPI',
+      'Analítica',
       'Camiones',
       'Choferes',
     ]) {
@@ -653,7 +653,7 @@ void main() {
     c,
   ) async {
     await pumpVisual(tester, c, role: 'administrador', handler: _datos);
-    await goToSection(tester, 'KPI');
+    await goToSection(tester, 'Analítica');
     expectNoClippedText(tester);
     expectComfortable(tester);
 

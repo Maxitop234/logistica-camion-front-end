@@ -18,7 +18,7 @@ import '../../settings/presentation/settings_screen.dart';
 
 /// Vista base (Shell) para el rol `administrador`.
 /// Incluye secciones para Mapa GPS de Flota en Vivo, Generador de Rutas
-/// Dinámicas, Paneles KPI y los mantenedores de camiones y choferes, con
+/// Dinámicas, Analítica y los mantenedores de camiones y choferes, con
 /// configuración y cierre de sesión en la cabecera.
 class AdminShellScreen extends ConsumerStatefulWidget {
   const AdminShellScreen({super.key});
@@ -46,8 +46,8 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       subtitle: 'Planificación y supervisión de recorridos diarios priorizando puntos con nivel de llenado alto y lleno.',
     ),
     _AdminSectionMeta(
-      title: 'Paneles KPI y Reportes',
-      shortLabel: 'KPI',
+      title: 'Analítica y Reportes',
+      shortLabel: 'Analítica',
       icon: Icons.insert_chart_outlined_rounded,
       activeIcon: Icons.insert_chart_rounded,
       subtitle:

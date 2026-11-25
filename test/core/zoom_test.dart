@@ -239,7 +239,7 @@ void main() {
       for (final rol in <(String, List<String>)>[
         (
           'administrador',
-          <String>['Mapa', 'Rutas', 'KPI', 'Camiones', 'Choferes'],
+          <String>['Mapa', 'Rutas', 'Analítica', 'Camiones', 'Choferes'],
         ),
         ('chofer', <String>['Mi ruta', 'Recolección']),
       ]) {
