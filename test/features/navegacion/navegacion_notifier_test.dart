@@ -148,6 +148,9 @@ void main() {
     // Recalcula desde la posición actual hasta la próxima parada pendiente.
     final url = osrm.pedidos.last.path;
     expect(url, contains('-72.597300,-38.699000;-72.590000,-38.700200'));
+    // Sale en el sentido en que avanza el camión (hacia el este), sin media vuelta.
+    expect(osrm.pedidos.last.queryParameters['bearings'], '90,45;');
+    expect(osrm.pedidos.last.queryParameters['continue_straight'], 'true');
     final nav = c.read(navegacionProvider);
     expect(nav.recalculos, 1);
     expect(nav.fueraDeRuta, isFalse);
@@ -172,8 +175,31 @@ void main() {
       await _esperar();
       expect(osrm.pedidos, hasLength(2));
       expect(osrm.pedidos.last.path, contains('-72.580000,-38.710000'));
+      // Sin rumbo conocido al partir; tras la parada sigue en el sentido de
+      // llegada (este) para rodear la manzana en vez de dar media vuelta.
+      expect(osrm.pedidos.first.queryParameters, isNot(contains('bearings')));
+      expect(osrm.pedidos.last.queryParameters['bearings'], '90,45;');
       expect(c.read(navegacionProvider).paradaId, 2);
       expect(c.read(navegacionProvider).llegadaPospuesta, isFalse);
+    },
+  );
+
+  test(
+    'si no hay calle con ese sentido junto al camión, pide sin rumbo',
+    () async {
+      await preparar();
+      await mover(const GeoPunto(-38.70, -72.60));
+      await mover(const GeoPunto(-38.7001, -72.5905));
+      osrm.rechazaRumbo = true;
+      await c.read(navegacionProvider.notifier).marcarRecolectadaYSeguir();
+      await _esperar();
+
+      expect(osrm.pedidos, hasLength(3));
+      expect(osrm.pedidos[1].queryParameters, contains('bearings'));
+      expect(osrm.pedidos[2].queryParameters, isNot(contains('bearings')));
+      expect(c.read(navegacionProvider).paradaId, 2);
+      expect(c.read(navegacionProvider).tramo, isNotNull);
+      expect(c.read(navegacionProvider).error, isNull);
     },
   );
 

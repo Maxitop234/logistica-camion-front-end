@@ -95,10 +95,22 @@ class OsrmFalso {
   final List<Uri> pedidos = <Uri>[];
   bool caido = false;
 
+  /// Simula que no hay calle con el sentido pedido cerca del origen.
+  bool rechazaRumbo = false;
+
   http.Client get cliente => MockClient((http.Request r) async {
     pedidos.add(r.url);
     if (caido) {
       return http.Response('error', 500);
+    }
+    if (rechazaRumbo && r.url.queryParameters.containsKey('bearings')) {
+      return http.Response(
+        jsonEncode(<String, Object?>{
+          'code': 'NoSegment',
+          'message': 'Could not find a matching segment for coordinate 0',
+        }),
+        400,
+      );
     }
     return http.Response(
       jsonEncode(osrmEjemplo(peaje: peaje, alternativa: alternativa)),

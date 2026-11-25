@@ -132,6 +132,10 @@ final navegacionProvider =
 /// Guía al chofer hasta la próxima parada pendiente: pide la ruta por calle,
 /// sigue su avance, detecta desvíos y la llegada.
 class NavegacionNotifier extends Notifier<NavegacionState> {
+  /// Último rumbo conocido del camión. Sobrevive al cambio de parada para que
+  /// la ruta a la siguiente salga en el mismo sentido (sin media vuelta).
+  double? _rumboConocido;
+
   @override
   NavegacionState build() {
     ref.listen<GeoPunto?>(
@@ -192,6 +196,10 @@ class NavegacionNotifier extends Notifier<NavegacionState> {
     final aParada = distanciaM(p, destino.ubicacion);
     final tramo = state.tramo;
     if (tramo == null || state.paradaId != destino.id) {
+      final previa = state.posicion;
+      if (previa != null && distanciaM(previa, p) > 3) {
+        _rumboConocido = rumboGrados(previa, p);
+      }
       state = state.copyWith(
         posicion: p,
         paradaId: destino.id,
@@ -206,15 +214,17 @@ class NavegacionNotifier extends Notifier<NavegacionState> {
     final proy = proyectar(tramo.geometria, tramo.acum, p);
     final fuera = proy.distanciaM > umbralDesvioM && aParada > radioLlegadaM;
     final lecturas = fuera ? state.lecturasFuera + 1 : 0;
-    var rumbo = state.rumbo;
+    double? calculado;
     if (!fuera && proy.indice < tramo.geometria.length - 1) {
-      rumbo = rumboGrados(
+      calculado = rumboGrados(
         tramo.geometria[proy.indice],
         tramo.geometria[proy.indice + 1],
       );
     } else if (state.posicion != null && distanciaM(state.posicion!, p) > 3) {
-      rumbo = rumboGrados(state.posicion!, p);
+      calculado = rumboGrados(state.posicion!, p);
     }
+    _rumboConocido = calculado ?? _rumboConocido;
+    final rumbo = calculado ?? state.rumbo;
     state = state.copyWith(
       posicion: p,
       progresoM: fuera ? state.progresoM : proy.progresoM,
@@ -255,7 +265,7 @@ class NavegacionNotifier extends Notifier<NavegacionState> {
     try {
       final tramos = await ref
           .read(osrmRepositoryProvider)
-          .rutaHacia(origen, destino.ubicacion);
+          .rutaHacia(origen, destino.ubicacion, rumboSalida: _rumboConocido);
       if (!ref.mounted || _destino?.id != destino.id) {
         return;
       }
