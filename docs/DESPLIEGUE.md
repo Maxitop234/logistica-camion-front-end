@@ -14,7 +14,7 @@ Toda la configuración de mapas vive en `lib/core/config/mapa_config.dart` (lím
 | `MAP_TILES_URL_DARK` | vacío | Teselas del tema oscuro; vacío = las mismas con filtro oscuro |
 | `MAP_ATTRIBUTION` | `© OpenStreetMap contributors` | Atribución visible en el mapa |
 | `MAP_USER_AGENT_PACKAGE` | `cl.terranova.ecoruta` | Identificador de la app ante el servidor de teselas |
-| `MAP_BOUNDS` | `-38.84,-72.70,-38.67,-72.47` | Área navegable `sur,oeste,norte,este` (Temuco, Padre Las Casas, planta y accesos) |
+| `MAP_BOUNDS` | `-38.84,-72.85,-38.67,-72.47` | Área navegable `sur,oeste,norte,este` (Temuco, Padre Las Casas, Labranza, planta y accesos) |
 | `MAP_MIN_ZOOM` | `11` | Zoom mínimo (no permite alejarse a ver todo el país) |
 
 **Producción:** los servidores públicos de OpenStreetMap son solo para pruebas y demostración, con uso limitado y sin garantías ([política de uso de teselas de la OSM Foundation](https://operations.osmfoundation.org/policies/tiles/)). La empresa debe contratar un proveedor de teselas con su propia cuenta (o alojar las suyas), y pasar su URL, su atribución y su identificador con los `--dart-define` anteriores. Las claves de API del proveedor no deben quedar en el repositorio.

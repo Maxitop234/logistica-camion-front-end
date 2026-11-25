@@ -46,22 +46,20 @@ void main() {
       },
     );
 
-    test(
-      'los límites por defecto cubren Temuco, Padre Las Casas y la planta',
-      () {
-        final b = MapaConfig.limites;
-        for (final p in <LatLng>[
-          const LatLng(-38.7359, -72.5904), // centro de Temuco
-          const LatLng(-38.7745, -72.6080), // Padre Las Casas
-          const LatLng(-38.7655, -72.5865), // planta
-        ]) {
-          expect(b.contains(p), isTrue, reason: '$p');
-        }
-        // El país entero queda fuera.
-        expect(b.contains(const LatLng(-33.45, -70.66)), isFalse);
-        expect(MapaConfig.zoomMinimo, greaterThanOrEqualTo(10));
-      },
-    );
+    test('los límites por defecto cubren Temuco, Padre Las Casas, Labranza y la planta', () {
+      final b = MapaConfig.limites;
+      for (final p in <LatLng>[
+        const LatLng(-38.7359, -72.5904), // centro de Temuco
+        const LatLng(-38.7745, -72.6080), // Padre Las Casas
+        const LatLng(-38.7655, -72.5865), // planta
+        const LatLng(-38.7650, -72.8064), // punto más al oeste de Labranza
+      ]) {
+        expect(b.contains(p), isTrue, reason: '$p');
+      }
+      // El país entero queda fuera.
+      expect(b.contains(const LatLng(-33.45, -70.66)), isFalse);
+      expect(MapaConfig.zoomMinimo, greaterThanOrEqualTo(10));
+    });
   });
 
   testWidgets('EcoMap restringe la cámara al área configurada', (tester) async {

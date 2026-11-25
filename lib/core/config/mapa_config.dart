@@ -32,11 +32,13 @@ class MapaConfig {
     defaultValue: 'cl.terranova.ecoruta',
   );
 
-  /// Área navegable `sur,oeste,norte,este` en grados. Por defecto Temuco y
-  /// Padre Las Casas con margen para la Planta Terranova y los accesos.
+  /// Área navegable `sur,oeste,norte,este` en grados. Por defecto Temuco,
+  /// Padre Las Casas y Labranza, con margen para la Planta Terranova y los
+  /// accesos. El límite oeste coincide con la zona de operación del back-end
+  /// (`ZONA_LONGITUD_MIN`).
   static const String _limitesTexto = String.fromEnvironment(
     'MAP_BOUNDS',
-    defaultValue: '-38.84,-72.70,-38.67,-72.47',
+    defaultValue: '-38.84,-72.85,-38.67,-72.47',
   );
 
   /// Zoom mínimo: impide alejarse a ver todo el país.
@@ -51,7 +53,7 @@ class MapaConfig {
   static double get zoomMinimo => zoomMinimoConfigurado.toDouble();
 
   static final LatLngBounds _limitesPorDefecto = LatLngBounds(
-    const LatLng(-38.84, -72.70),
+    const LatLng(-38.84, -72.85),
     const LatLng(-38.67, -72.47),
   );
 
