@@ -64,6 +64,10 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 - Los mensajes de error de la API ya vienen en español y se muestran tal cual.
 
 
+## Inicio de la ruta
+
+- «Iniciar ruta» envía `{latitud, longitud}` del chofer a `POST /rutas/{id}/iniciar` (el punto de prueba en demostración o una lectura del GPS, con hasta 8 s de espera). El servidor decide ahí el orden de visita: la parada más cercana primero y luego por cercanía. La app reemplaza la ruta guardada por la que devuelve la respuesta (orden, tramos, horas estimadas y trazado). Sin permiso o sin lectura se inicia sin posición y el servidor ordena desde la última posición conocida o la planta.
+
 ## Cola offline del chofer
 
 - Cada recolección guarda el `user_id` de quien la marcó y solo se envía con su token; la cola de otra cuenta queda retenida hasta que esa cuenta vuelva a iniciar sesión. Al cerrar sesión con pendientes se avisa.

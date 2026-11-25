@@ -756,23 +756,56 @@ class _MapaRutaCard extends ConsumerWidget {
 }
 
 /// Única acción principal de la ruta: iniciarla o abrir la navegación.
-class _AccionPrincipalRuta extends ConsumerWidget {
+class _AccionPrincipalRuta extends ConsumerStatefulWidget {
   const _AccionPrincipalRuta({required this.ruta});
 
   final RutaActiva ruta;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AccionPrincipalRuta> createState() =>
+      _AccionPrincipalRutaState();
+}
+
+class _AccionPrincipalRutaState extends ConsumerState<_AccionPrincipalRuta> {
+  /// Al iniciar se lee el GPS y el servidor ordena las paradas: puede tardar
+  /// unos segundos, y un segundo toque no debe repetir el inicio.
+  bool _iniciando = false;
+
+  Future<void> _iniciar() async {
+    if (_iniciando) {
+      return;
+    }
+    setState(() => _iniciando = true);
+    try {
+      await _ejecutar(
+        context,
+        ref.read(rutaActivaProvider.notifier).iniciar,
+        'Ruta iniciada. ¡Buen viaje!',
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _iniciando = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ruta = widget.ruta;
     return switch (ruta.estado) {
       EstadoRuta.planificada => FilledButton.icon(
         style: _estiloAccionPrincipal,
-        onPressed: () => _ejecutar(
-          context,
-          ref.read(rutaActivaProvider.notifier).iniciar,
-          'Ruta iniciada. ¡Buen viaje!',
-        ),
-        icon: const Icon(Icons.play_arrow_rounded),
-        label: const Text('Iniciar ruta'),
+        onPressed: _iniciar,
+        icon: _iniciando
+            ? SizedBox.square(
+                dimension: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 3,
+                  color: Theme.of(context).colorScheme.onPrimary,
+                ),
+              )
+            : const Icon(Icons.play_arrow_rounded),
+        label: Text(_iniciando ? 'Ordenando paradas…' : 'Iniciar ruta'),
       ),
       EstadoRuta.enCurso =>
         ruta.siguienteParada == null

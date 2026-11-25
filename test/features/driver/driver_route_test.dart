@@ -8,6 +8,7 @@ import '../../support/abrir_seccion.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/database/app_database.dart';
+import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 import 'package:logistica_camion_front_end/features/navegacion/presentation/capa_ruta_navegacion.dart';
 
 import '../../support/admin_harness.dart';
@@ -27,6 +28,12 @@ class _Backend {
 
   /// Si no es null, el backend responde que el administrador canceló la ruta.
   Map<String, Object?>? cancelada;
+
+  /// Ruta con que responde `iniciar` (null = sin cuerpo útil).
+  Map<String, Object?>? respuestaIniciar;
+
+  /// Cuerpo que la app envió a `iniciar` (null si no envió posición).
+  Map<String, dynamic>? cuerpoIniciar;
   final RequestLog log = RequestLog();
 
   http.Client get client => MockClient((http.Request r) async {
@@ -59,6 +66,12 @@ class _Backend {
     }
     if (ruta.endsWith('/iniciar')) {
       estado = 'en_curso';
+      cuerpoIniciar = r.body.isEmpty
+          ? null
+          : jsonDecode(r.body) as Map<String, dynamic>;
+      if (respuestaIniciar != null) {
+        return jsonResponse(respuestaIniciar);
+      }
     }
     return jsonResponse(<String, Object?>{'message': 'ok'});
   });
@@ -68,17 +81,32 @@ Future<void> _pumpChofer(
   WidgetTester tester,
   _Backend backend, {
   AppDatabase? database,
+  GpsLocationSource? gps,
 }) {
   return pumpApp(
     tester,
     client: backend.client,
     database: database,
+    gpsLocationSource: gps,
     prefs: <String, Object>{
       'auth_token': '1|abc',
       'auth_role': 'chofer',
       'auth_email': 'chofer@ecoruta.test',
     },
   );
+}
+
+/// La ruta como la devuelve `iniciar` con el chofer junto a la Universidad de
+/// La Frontera: el servidor la pone primera y deja Los Pablos al final.
+Map<String, Object?> _rutaOrdenadaDesdeLaUfro() {
+  final json = rutaActivaJson(estado: 'en_curso');
+  final data = json['data']! as Map<String, Object?>;
+  const nuevoOrden = <int, int>{13: 1, 12: 2, 11: 3};
+  for (final Object? parada in data['paradas']! as List<Object?>) {
+    final p = parada! as Map<String, Object?>;
+    p['orden_parada'] = nuevoOrden[(p['punto']! as Map<String, Object?>)['id']];
+  }
+  return json;
 }
 
 Future<void> _irA(WidgetTester tester, String seccion) async {
@@ -161,12 +189,46 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend.log.lines, contains('POST /rutas/7/iniciar'));
+    // Sin lectura de GPS no envía posición: el servidor usa la última conocida.
+    expect(backend.cuerpoIniciar, isNull);
     await abrirSeccion(tester, 'Más acciones', visible: 'Finalizar ruta');
     expect(find.text('Finalizar ruta'), findsOneWidget);
     await abrirSeccion(tester, 'GPS y dispositivo', visible: 'GPS activo');
     expect(find.textContaining('GPS activo'), findsWidgets);
     expect(find.widgetWithText(FilledButton, 'Recolectado'), findsOneWidget);
   });
+
+  testWidgets(
+    'al iniciar envía la posición del chofer y sigue el orden que decide el servidor',
+    (tester) async {
+      final backend = _Backend()..respuestaIniciar = _rutaOrdenadaDesdeLaUfro();
+      await _pumpChofer(
+        tester,
+        backend,
+        gps: FakeGpsLocationSource(
+          lecturaInicial: LecturaGps(
+            latitud: -38.7475,
+            longitud: -72.6165,
+            velocidadKmh: 0,
+            precisionM: 8,
+            capturadoEn: DateTime.utc(2026, 11, 18, 12),
+          ),
+        ),
+      );
+      expect(find.text('1. Condominio Los Pablos'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Iniciar ruta'));
+      await tester.tap(find.text('Iniciar ruta'));
+      await tester.pumpAndSettle();
+
+      expect(backend.cuerpoIniciar, <String, Object?>{
+        'latitud': -38.7475,
+        'longitud': -72.6165,
+      });
+      expect(find.text('1. Universidad de La Frontera'), findsOneWidget);
+      expect(find.text('1. Condominio Los Pablos'), findsNothing);
+    },
+  );
 
   testWidgets('registrar una recolección la envía en un lote idempotente', (
     tester,

@@ -7,9 +7,12 @@ import '../../../core/api/api_client.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../navegacion/domain/geo.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../data/gps_location_source.dart';
 import '../data/ruta_chofer_repository.dart';
 import 'sync_outbox_service.dart';
+import 'ubicacion_prueba_notifier.dart';
 
 /// Jornada del chofer: la ruta del día (si hay) y de dónde vino.
 class JornadaChofer {
@@ -26,6 +29,10 @@ class JornadaChofer {
 
 /// Preferencia con el id de la última cancelación que el chofer ya vio.
 const String _claveCancelacionVista = 'ruta_cancelada_vista';
+
+/// Lo máximo que se espera al GPS al iniciar la ruta; después se inicia igual
+/// y el servidor ordena desde la última posición conocida.
+const Duration esperaGpsAlIniciar = Duration(seconds: 8);
 
 final rutaActivaProvider =
     AsyncNotifierProvider<RutaActivaNotifier, JornadaChofer>(
@@ -276,15 +283,55 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
   }
 
   /// Inicia la ruta (`en_curso`); requiere conexión. Lanza `ApiException`.
+  ///
+  /// Envía la posición actual del chofer para que el servidor ordene las
+  /// paradas desde ahí (la más cercana primero) y adopta ese orden.
   Future<void> iniciar() async {
     final ruta = state.value?.ruta;
     if (ruta == null) {
       return;
     }
-    await ref.read(rutaChoferRepositoryProvider).iniciar(ruta.id);
-    final actualizada = ruta.copyWith(estado: EstadoRuta.enCurso);
+    final posicion = await _posicionParaOrdenar();
+    final iniciada = await ref
+        .read(rutaChoferRepositoryProvider)
+        .iniciar(ruta.id, posicion: posicion);
+    final actualizada = iniciada == null
+        ? ruta.copyWith(estado: EstadoRuta.enCurso)
+        : await _aplicarPendientes(iniciada);
+    if (!ref.mounted) {
+      return;
+    }
     await _guardar(actualizada);
     _emitir(actualizada);
+  }
+
+  /// Posición del chofer al iniciar: la misma que luego transmite el GPS (el
+  /// punto de prueba en demostración o una lectura del dispositivo). Sin
+  /// permiso, sin señal o si tarda más de [esperaGpsAlIniciar], null: el
+  /// servidor usa la última posición conocida o la planta.
+  Future<GeoPunto?> _posicionParaOrdenar() async {
+    final prueba = ref.read(ubicacionPruebaProvider);
+    if (prueba.usaPuntoMapa) {
+      return prueba.punto;
+    }
+    final fuente = ref.read(gpsLocationSourceProvider);
+    try {
+      final permiso = await fuente.verificarYSolicitarPermiso();
+      if (permiso != EstadoPermisoGps.permitido) {
+        return null;
+      }
+      final lectura = await fuente.obtenerActual().timeout(
+        esperaGpsAlIniciar,
+        onTimeout: () => null,
+      );
+      if (lectura == null) {
+        return null;
+      }
+      final punto = GeoPunto(lectura.latitud, lectura.longitud);
+      return coordenadaValida(punto) ? punto : null;
+    } on Object {
+      return null;
+    }
   }
 
   /// Sincroniza la cola y finaliza la ruta (`completada`). Lanza

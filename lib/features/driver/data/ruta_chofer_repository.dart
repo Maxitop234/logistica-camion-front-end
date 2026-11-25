@@ -38,8 +38,24 @@ class RutaChoferRepository {
     );
   }
 
-  Future<void> iniciar(int rutaId) =>
-      _api.send('POST', '/rutas/$rutaId/iniciar');
+  /// Inicia la ruta. El servidor decide aquí el orden de visita: primero la
+  /// parada más cercana a [posicion] (o, sin ella, a la última posición GPS
+  /// conocida del chofer o a la planta) y luego por cercanía. Devuelve la ruta
+  /// con ese orden, o null si la respuesta no la trae.
+  Future<RutaActiva?> iniciar(int rutaId, {GeoPunto? posicion}) async {
+    final json = await _api.send(
+      'POST',
+      '/rutas/$rutaId/iniciar',
+      body: posicion == null
+          ? null
+          : <String, Object?>{
+              'latitud': posicion.latitud,
+              'longitud': posicion.longitud,
+            },
+    );
+    final data = json is Map<String, dynamic> ? json['data'] : null;
+    return data is Map<String, dynamic> ? RutaActiva.fromJson(data) : null;
+  }
 
   Future<void> finalizar(int rutaId) =>
       _api.send('POST', '/rutas/$rutaId/finalizar');
