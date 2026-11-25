@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/config/app_config.dart';
-import 'package:logistica_camion_front_end/core/widgets/demo_mode_banner.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_map.dart';
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/ruta_activa.dart';
@@ -15,56 +14,51 @@ import '../../support/pump_app.dart';
 import '../../support/ruta_fixture.dart';
 
 void main() {
-  testWidgets(
-    'la franja de demostración aparece en login, admin y chofer solo cuando APP_DEMO_MODE=true',
-    (tester) async {
-      // 1. Pantalla de login.
-      await pumpApp(
-        tester,
-        client: clientReturning((_) => jsonResponse(<String, Object?>{})),
-      );
-      expect(
-        find.text(DemoModeBanner.texto),
-        AppConfig.demoMode ? findsOneWidget : findsNothing,
-      );
+  testWidgets('ninguna vista muestra una franja de ambiente de demostración', (
+    tester,
+  ) async {
+    final franja = find.textContaining('Ambiente de demostración');
 
-      // 2. Portal administrador.
-      await pumpApp(
-        tester,
-        client: clientReturning(
-          (_) => jsonResponse(<String, Object?>{'data': <Object?>[]}),
-        ),
-        prefs: const <String, Object>{
-          'auth_token': '1|abc',
-          'auth_role': 'administrador',
-          'auth_email': 'admin@demo.ecoruta.cl',
-          'auth_nombre': 'Administración EcoRuta',
-        },
-      );
-      expect(
-        find.text(DemoModeBanner.texto),
-        AppConfig.demoMode ? findsOneWidget : findsNothing,
-      );
+    // 1. Pantalla de login.
+    await pumpApp(
+      tester,
+      client: clientReturning((_) => jsonResponse(<String, Object?>{})),
+    );
+    expect(find.text('Ingresar'), findsOneWidget);
+    expect(franja, findsNothing);
 
-      // 3. Portal chofer.
-      await pumpApp(
-        tester,
-        client: clientReturning(
-          (_) => jsonResponse(<String, Object?>{'data': null}),
-        ),
-        prefs: const <String, Object>{
-          'auth_token': '1|abc',
-          'auth_role': 'chofer',
-          'auth_email': 'nelson.ponce@demo.ecoruta.cl',
-          'auth_nombre': 'Nelson Ponce',
-        },
-      );
-      expect(
-        find.text(DemoModeBanner.texto),
-        AppConfig.demoMode ? findsOneWidget : findsNothing,
-      );
-    },
-  );
+    // 2. Portal administrador.
+    await pumpApp(
+      tester,
+      client: clientReturning(
+        (_) => jsonResponse(<String, Object?>{'data': <Object?>[]}),
+      ),
+      prefs: const <String, Object>{
+        'auth_token': '1|abc',
+        'auth_role': 'administrador',
+        'auth_email': 'admin@demo.ecoruta.cl',
+        'auth_nombre': 'Administración EcoRuta',
+      },
+    );
+    expect(find.byTooltip('Configuración'), findsWidgets);
+    expect(franja, findsNothing);
+
+    // 3. Portal chofer.
+    await pumpApp(
+      tester,
+      client: clientReturning(
+        (_) => jsonResponse(<String, Object?>{'data': null}),
+      ),
+      prefs: const <String, Object>{
+        'auth_token': '1|abc',
+        'auth_role': 'chofer',
+        'auth_email': 'nelson.ponce@demo.ecoruta.cl',
+        'auth_nombre': 'Nelson Ponce',
+      },
+    );
+    expect(find.byTooltip('Configuración'), findsWidgets);
+    expect(franja, findsNothing);
+  });
 
   testWidgets(
     'Ubicación de prueba en Configuración del chofer respeta estrictamente APP_DEMO_MODE',
@@ -92,8 +86,7 @@ void main() {
         return;
       }
 
-      // En modo demostración se muestra la franja y la sección para chofer.
-      expect(find.text(DemoModeBanner.texto), findsOneWidget);
+      // En modo demostración se muestra la sección para chofer.
       expect(find.text('Ubicación de prueba'), findsOneWidget);
       expect(find.text('Usar GPS real'), findsOneWidget);
       expect(find.text('Elegir punto en el mapa'), findsOneWidget);
