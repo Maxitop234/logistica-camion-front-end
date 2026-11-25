@@ -16,7 +16,6 @@ import '../../choferes/domain/chofer.dart';
 import '../../desvios/presentation/calles_problematicas_card.dart';
 import '../application/ruta_resaltada_notifier.dart';
 import '../application/rutas_notifier.dart';
-import '../data/rutas_repository.dart';
 import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
@@ -155,7 +154,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           OutlinedButton.icon(
             onPressed: _elegirFecha,
             icon: const Icon(Icons.event_rounded),
-            label: Text('Fecha: ${_fechaVisible(fecha)}'),
+            label: Text('Fecha de la ruta nueva: ${_fechaVisible(fecha)}'),
           ),
           const SizedBox(height: 12),
           if (errorCarga != null)
@@ -264,7 +263,9 @@ class _AvisoRutaGenerada extends StatelessWidget {
   }
 }
 
-/// Rutas de la fecha elegida, con filtro por estado.
+/// Todas las rutas, sin importar la fecha: primero las en curso y
+/// planificadas (completas, con sus acciones) y después las completadas y
+/// canceladas más recientes en una línea, con "Ver más". Filtro por estado.
 class ListadoRutas extends ConsumerWidget {
   const ListadoRutas({super.key});
 
@@ -272,11 +273,13 @@ class ListadoRutas extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final filtro = ref.watch(filtroRutasProvider);
     final rutas = ref.watch(rutasProvider);
+    final titulo = Theme.of(context).textTheme.titleMedium
+        ?.copyWith(fontWeight: FontWeight.w800);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Text(
-          'Rutas del ${_fechaVisible(filtro.fecha)}',
+          'Rutas',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge
               ?.copyWith(fontWeight: FontWeight.w800),
@@ -301,6 +304,7 @@ class ListadoRutas extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         rutas.when(
+          skipLoadingOnReload: true,
           loading: () => const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),
@@ -309,26 +313,129 @@ class ListadoRutas extends ConsumerWidget {
             message: e is ApiException ? e.message : 'No se pudo cargar.',
             onRetry: () => ref.invalidate(rutasProvider),
           ),
-          data: (ConOrigen<List<RutaActiva>> r) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          data: (ListadoRutasDatos r) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              if (r.datos.isEmpty)
+              if (r.vacio)
                 const EcoEstadoVacio(
-                  mensaje: 'No hay rutas para esta fecha.',
+                  mensaje: 'No hay rutas.',
                   icono: Icons.route_outlined,
-                )
-              else
-                for (final RutaActiva ruta in r.datos)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _RutaResumenCard(ruta: ruta),
+                ),
+              for (final RutaActiva ruta in r.activas)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _RutaResumenCard(ruta: ruta),
+                ),
+              if (r.cerradas.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 8),
+                Text('Completadas y canceladas', style: titulo),
+                const SizedBox(height: 6),
+                EcoCard(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    children: <Widget>[
+                      for (final RutaActiva ruta in r.cerradas)
+                        _RutaCerradaFila(ruta: ruta),
+                    ],
                   ),
+                ),
+              ],
+              if (r.hayMasCerradas)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Center(
+                    child: TextButton.icon(
+                      onPressed: () =>
+                          ref.read(filtroRutasProvider.notifier).verMas(),
+                      icon: const Icon(Icons.expand_more_rounded),
+                      label: const Text('Ver más'),
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ],
     );
   }
+}
+
+/// Una ruta completada o cancelada en una línea; al tocarla abre el detalle.
+class _RutaCerradaFila extends StatelessWidget {
+  const _RutaCerradaFila({required this.ruta});
+
+  final RutaActiva ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final motivo = ruta.estado == EstadoRuta.cancelada
+        ? ruta.motivoCancelacion
+        : null;
+    return ListTile(
+      dense: true,
+      minVerticalPadding: 10,
+      leading: Icon(
+        ruta.estado == EstadoRuta.cancelada
+            ? Icons.cancel_outlined
+            : Icons.check_circle_outline_rounded,
+        color: scheme.onSurfaceVariant,
+      ),
+      title: Text(
+        '#${ruta.id} · ${ruta.estado.etiqueta} · '
+        '${ruta.choferNombre ?? 'Sin chofer'} · '
+        '${ruta.camionPatente ?? 'Sin camión'} · '
+        '${fechaCorta(ruta.fechaProgramada)}',
+        style: const TextStyle(fontSize: 14),
+      ),
+      subtitle: (motivo ?? '').isEmpty ? null : Text('Motivo: $motivo'),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () => mostrarDetalleRuta(context, ruta),
+    );
+  }
+}
+
+/// Abre el detalle de [ruta] (mapa y paradas) en un diálogo.
+void mostrarDetalleRuta(BuildContext context, RutaActiva ruta) {
+  showEcoDialog<void>(
+    context: context,
+    builder: (BuildContext ctx) => Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 8, 0),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'Ruta #${ruta.id} · ${ruta.estado.etiqueta}',
+                      style: Theme.of(ctx).textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: () => Navigator.of(ctx).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: RutaDetalle(ruta: ruta),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _RutaResumenCard extends ConsumerStatefulWidget {
@@ -344,47 +451,7 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
   RutaActiva get ruta => widget.ruta;
   bool _desplazado = false;
 
-  void _verDetalle(BuildContext context) {
-    showEcoDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 8, 0),
-                child: Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        'Ruta #${ruta.id} · ${ruta.estado.etiqueta}',
-                        style: Theme.of(ctx).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Cerrar',
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.of(ctx).pop(),
-                    ),
-                  ],
-                ),
-              ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                  child: RutaDetalle(ruta: ruta),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  void _verDetalle(BuildContext context) => mostrarDetalleRuta(context, ruta);
 
   Future<void> _cancelar(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
@@ -459,6 +526,13 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
                   ok:
                       ruta.estado == EstadoRuta.completada ||
                       ruta.estado == EstadoRuta.enCurso,
+                ),
+                Text(
+                  fechaCorta(ruta.fechaProgramada),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

@@ -1,15 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../camiones/application/camiones_notifier.dart';
+import '../../choferes/application/choferes_notifier.dart';
 import '../data/rutas_repository.dart';
 import '../domain/ruta_activa.dart';
 import '../../../core/format/zona_horaria.dart';
 
-/// Filtros del listado de rutas (y fecha usada al generar).
+/// Filtros del listado de rutas y fecha usada al generar. La fecha no
+/// filtra el listado: el administrador ve siempre todas las rutas.
 class FiltroRutas {
-  const FiltroRutas({required this.fecha, this.estado});
+  const FiltroRutas({
+    required this.fecha,
+    this.estado,
+    this.limiteCerradas = limiteCerradasInicial,
+  });
+
+  /// Rutas completadas o canceladas que se muestran antes de "Ver más".
+  static const int limiteCerradasInicial = 10;
 
   final DateTime fecha;
   final EstadoRuta? estado;
+  final int limiteCerradas;
 }
 
 final filtroRutasProvider = NotifierProvider<FiltroRutasNotifier, FiltroRutas>(
@@ -22,33 +33,102 @@ class FiltroRutasNotifier extends Notifier<FiltroRutas> {
     return FiltroRutas(fecha: hoyNegocio());
   }
 
-  void fecha(DateTime fecha) =>
-      state = FiltroRutas(fecha: fecha, estado: state.estado);
+  void fecha(DateTime fecha) => state = FiltroRutas(
+    fecha: fecha,
+    estado: state.estado,
+    limiteCerradas: state.limiteCerradas,
+  );
 
   void estado(EstadoRuta? estado) =>
       state = FiltroRutas(fecha: state.fecha, estado: estado);
+
+  /// Muestra más rutas completadas o canceladas.
+  void verMas() => state = FiltroRutas(
+    fecha: state.fecha,
+    estado: state.estado,
+    limiteCerradas: state.limiteCerradas + FiltroRutas.limiteCerradasInicial,
+  );
 }
 
-final rutasProvider =
-    AsyncNotifierProvider.autoDispose<
-      RutasNotifier,
-      ConOrigen<List<RutaActiva>>
-    >(RutasNotifier.new);
+/// Rutas activas (en curso y planificadas, todas) y las cerradas más
+/// recientes (completadas y canceladas, hasta el límite del filtro).
+class ListadoRutasDatos {
+  const ListadoRutasDatos({
+    required this.activas,
+    required this.cerradas,
+    required this.hayMasCerradas,
+    this.esEjemplo = false,
+  });
 
-/// Listado de rutas del día elegido y generación de rutas nuevas.
-class RutasNotifier extends AsyncNotifier<ConOrigen<List<RutaActiva>>> {
+  final List<RutaActiva> activas;
+  final List<RutaActiva> cerradas;
+  final bool hayMasCerradas;
+  final bool esEjemplo;
+
+  bool get vacio => activas.isEmpty && cerradas.isEmpty;
+}
+
+const List<EstadoRuta> _estadosActivos = <EstadoRuta>[
+  EstadoRuta.enCurso,
+  EstadoRuta.planificada,
+];
+const List<EstadoRuta> _estadosCerrados = <EstadoRuta>[
+  EstadoRuta.completada,
+  EstadoRuta.cancelada,
+];
+
+final rutasProvider =
+    AsyncNotifierProvider.autoDispose<RutasNotifier, ListadoRutasDatos>(
+      RutasNotifier.new,
+    );
+
+/// Listado de rutas del administrador y generación de rutas nuevas.
+class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
   @override
-  Future<ConOrigen<List<RutaActiva>>> build() {
-    final filtro = ref.watch(filtroRutasProvider);
-    return ref
-        .watch(rutasRepositoryProvider)
-        .listar(fecha: filtro.fecha, estado: filtro.estado);
+  Future<ListadoRutasDatos> build() async {
+    final (EstadoRuta? estado, int limite) = ref.watch(
+      filtroRutasProvider.select(
+        (FiltroRutas f) => (f.estado, f.limiteCerradas),
+      ),
+    );
+    final repo = ref.watch(rutasRepositoryProvider);
+    final activos = <EstadoRuta>[
+      for (final EstadoRuta e in _estadosActivos)
+        if (estado == null || estado == e) e,
+    ];
+    final cerrados = <EstadoRuta>[
+      for (final EstadoRuta e in _estadosCerrados)
+        if (estado == null || estado == e) e,
+    ];
+    final activas = activos.isEmpty
+        ? null
+        : await repo.listar(estados: activos);
+    // Se pide una de más para saber si hay que ofrecer "Ver más".
+    final cerradas = cerrados.isEmpty
+        ? null
+        : await repo.listar(estados: cerrados, limite: limite + 1);
+    final listaActivas = activas?.datos ?? const <RutaActiva>[];
+    final listaCerradas = <RutaActiva>[
+      for (final RutaActiva r in cerradas?.datos ?? const <RutaActiva>[])
+        if (cerrados.contains(r.estado)) r,
+    ];
+    return ListadoRutasDatos(
+      // Primero las en curso y luego las planificadas.
+      activas: <RutaActiva>[
+        for (final EstadoRuta e in activos)
+          ...listaActivas.where((RutaActiva r) => r.estado == e),
+      ],
+      cerradas: listaCerradas.take(limite).toList(),
+      hayMasCerradas: listaCerradas.length > limite,
+      esEjemplo:
+          (activas?.esEjemplo ?? false) || (cerradas?.esEjemplo ?? false),
+    );
   }
 
   /// Cancela la ruta con su motivo y recarga el listado.
   Future<void> cancelar(int rutaId, String motivo) async {
     await ref.read(rutasRepositoryProvider).cancelar(rutaId, motivo);
-    ref.invalidateSelf();
+    _recargar();
   }
 
   /// Genera la ruta y recarga el listado. Lanza `ApiException` si el backend
@@ -68,7 +148,15 @@ class RutasNotifier extends AsyncNotifier<ConOrigen<List<RutaActiva>>> {
           choferNombre: choferNombre,
           fecha: ref.read(filtroRutasProvider).fecha,
         );
-    ref.invalidateSelf();
+    _recargar();
     return ruta;
+  }
+
+  /// Recarga el listado y los choferes y camiones, cuya ruta activa cambió.
+  void _recargar() {
+    ref
+      ..invalidateSelf()
+      ..invalidate(choferesProvider)
+      ..invalidate(camionesProvider);
   }
 }

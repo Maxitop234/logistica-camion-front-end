@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/format/zona_horaria.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
 import 'rutas_ejemplo.dart';
@@ -24,16 +25,20 @@ class RutasRepository {
   final ApiClient _api;
   final RutasEjemplo _ejemplo;
 
-  /// Rutas de una fecha, opcionalmente filtradas por estado. Cada ruta trae
-  /// sus paradas ordenadas.
+  /// Rutas en los [estados] dados (todos si está vacío), de cualquier fecha
+  /// salvo que se indique [fecha], de la más reciente a la más antigua y
+  /// hasta [limite]. Cada ruta trae sus paradas ordenadas.
   Future<ConOrigen<List<RutaActiva>>> listar({
-    required DateTime fecha,
-    EstadoRuta? estado,
+    DateTime? fecha,
+    List<EstadoRuta> estados = const <EstadoRuta>[],
+    int? limite,
   }) async {
     final query = Uri(
       queryParameters: <String, String>{
-        'fecha_programada': fechaApi(fecha),
-        if (estado != null) 'estado': estado.api,
+        if (fecha != null) 'fecha_programada': fechaApi(fecha),
+        if (estados.isNotEmpty)
+          'estado': estados.map((EstadoRuta e) => e.api).join(','),
+        if (limite != null) 'limite': '$limite',
       },
     ).query;
     try {
@@ -49,7 +54,12 @@ class RutasRepository {
         rethrow;
       }
       return ConOrigen<List<RutaActiva>>(
-        _ejemplo.listar(fecha, estado),
+        _ejemplo
+            .listar(fecha ?? hoyNegocio(), null)
+            .where(
+              (RutaActiva r) => estados.isEmpty || estados.contains(r.estado),
+            )
+            .toList(),
         esEjemplo: true,
       );
     }

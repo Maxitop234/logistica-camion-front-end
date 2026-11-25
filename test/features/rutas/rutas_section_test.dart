@@ -85,7 +85,7 @@ Future<void> _elegir(WidgetTester tester, String campo, String opcion) async {
 }
 
 void main() {
-  testWidgets('lista las rutas del día desde el backend', (tester) async {
+  testWidgets('lista las rutas activas de cualquier fecha', (tester) async {
     final log = await pumpAdminSection(
       tester,
       'Rutas',
@@ -101,8 +101,7 @@ void main() {
       size: _alto,
     );
 
-    final hoy = fechaApi(hoyNegocio());
-    expect(log.lines, contains('GET /rutas?fecha_programada=$hoy'));
+    expect(log.lines, contains('GET /rutas?estado=en_curso%2Cplanificada'));
     expect(find.text('Ruta #7'), findsOneWidget);
     expect(find.text('KJTR-21 · Pedro Soto'), findsOneWidget);
 
@@ -124,8 +123,8 @@ void main() {
     await tester.tap(find.text('Completada'));
     await tester.pumpAndSettle();
 
-    expect(log.lines.last, endsWith('&estado=completada'));
-    expect(find.text('No hay rutas para esta fecha.'), findsOneWidget);
+    expect(log.lines.last, endsWith('?estado=completada&limite=11'));
+    expect(find.text('No hay rutas.'), findsOneWidget);
   });
 
   testWidgets(

@@ -69,7 +69,7 @@ void main() {
       return http.Response('{"data":[]}', 200);
     }, size: _alto);
 
-    expect(find.text('Ruta #7'), findsOneWidget);
+    expect(find.textContaining('#7 · Completada'), findsOneWidget);
     expect(find.text('Cancelar ruta'), findsNothing);
   });
 }
