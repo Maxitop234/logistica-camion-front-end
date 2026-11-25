@@ -146,9 +146,14 @@ class EcoMap extends ConsumerStatefulWidget {
     this.expandirAlto = false,
     this.onSalirPantallaCompleta,
     this.onMapTap,
+    this.claveEncuadre,
   });
 
   final List<MapaMarcador> marcadores;
+
+  /// Al cambiar este valor el mapa vuelve a encuadrar todos los marcadores
+  /// (p. ej. al elegir otro sector en el mapa de flota).
+  final Object? claveEncuadre;
 
   /// Recorrido planificado (polilínea) que se dibuja bajo los marcadores.
   final List<GeoPunto> trazado;
@@ -190,6 +195,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
     final primerCargaMarcadores =
         oldWidget.marcadores.isEmpty && widget.marcadores.isNotEmpty;
     if (primerCargaMarcadores ||
+        oldWidget.claveEncuadre != widget.claveEncuadre ||
         _trazadoCambio(oldWidget.trazado, widget.trazado) ||
         _trazadoCambio(oldWidget.trazadoReal, widget.trazadoReal)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

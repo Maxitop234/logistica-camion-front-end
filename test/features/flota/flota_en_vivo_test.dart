@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:logistica_camion_front_end/core/widgets/eco_chofer_avatar.dart';
 import 'package:logistica_camion_front_end/core/config/mapa_config.dart';
+import 'package:logistica_camion_front_end/core/format/zona_horaria.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_map.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -337,6 +338,70 @@ void main() {
       await tester.sendEventToBinding(raton.scroll(const Offset(0, 200)));
       await tester.pump();
       expect(scrollPagina().pixels, greaterThan(scrollAntesFuera));
+    },
+  );
+  testWidgets(
+    'el mapa muestra por defecto los sectores de hoy y permite elegir otro',
+    (tester) async {
+      final hoy = hoyNegocio().weekday;
+      final otroDia = hoy % 7 + 1;
+      await _abrirMapa(
+        tester,
+        handler: (String metodo, String ruta) {
+          if (ruta == '/sectores') {
+            return jsonResponse(<String, Object?>{
+              'data': <Object?>[
+                <String, Object?>{
+                  'id': 10,
+                  'nombre': 'Las Quilas, centro',
+                  'dias_recoleccion': <int>[hoy],
+                  'activo': true,
+                },
+                <String, Object?>{
+                  'id': 20,
+                  'nombre': 'Labranza',
+                  'dias_recoleccion': <int>[otroDia],
+                  'activo': true,
+                },
+              ],
+            });
+          }
+          if (ruta == '/puntos') {
+            final puntos = _puntosBase();
+            puntos[0]['sector_id'] = 10;
+            puntos[1]['sector_id'] = 10;
+            puntos[2]['sector_id'] = 20;
+            return jsonResponse(<String, Object?>{'data': puntos});
+          }
+          return _handlerMapa(metodo, ruta);
+        },
+      );
+
+      List<MapaMarcador> marcadores() =>
+          tester.widget<EcoMap>(find.byType(EcoMap)).marcadores;
+
+      // Hoy: 2 puntos de Las Quilas + 2 camiones.
+      expect(find.textContaining('Recolección de hoy'), findsOneWidget);
+      expect(marcadores(), hasLength(4));
+      expect(find.text('Contenedores (2)'), findsOneWidget);
+
+      await tester.tap(find.textContaining('Recolección de hoy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Labranza · 1 punto').last);
+      await tester.pumpAndSettle();
+
+      expect(marcadores(), hasLength(3));
+      expect(find.text('Contenedores (1)'), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('mapa_filtro_sector'), 'sector:20');
+
+      await tester.tap(find.text('Labranza · 1 punto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Todos los sectores · 3 puntos').last);
+      await tester.pumpAndSettle();
+
+      expect(marcadores(), hasLength(5));
+      expect(prefs.getString('mapa_filtro_sector'), 'todos');
     },
   );
 }

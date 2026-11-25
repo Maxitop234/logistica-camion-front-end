@@ -108,7 +108,11 @@ void main() {
         'Mapa',
         _servidor(<Map<String, Object?>>[_punto()]),
         size: const Size(1280, 1400),
-        prefs: const <String, Object>{'mapa_lista': 'contenedores'},
+        prefs: const <String, Object>{
+          'mapa_lista': 'contenedores',
+          // Todos los sectores: la prueba no depende del día de la semana.
+          'mapa_filtro_sector': 'todos',
+        },
       );
 
       await _abrirNuevoPunto(tester);
@@ -147,7 +151,11 @@ void main() {
       'Mapa',
       _servidor(<Map<String, Object?>>[_punto()]),
       size: const Size(1280, 1400),
-      prefs: const <String, Object>{'mapa_lista': 'contenedores'},
+      prefs: const <String, Object>{
+        'mapa_lista': 'contenedores',
+        // Todos los sectores: la prueba no depende del día de la semana.
+        'mapa_filtro_sector': 'todos',
+      },
     );
 
     await _abrirNuevoPunto(tester);
@@ -179,7 +187,11 @@ void main() {
         'Mapa',
         _servidor(<Map<String, Object?>>[_punto()]),
         size: const Size(1280, 1400),
-        prefs: const <String, Object>{'mapa_lista': 'contenedores'},
+        prefs: const <String, Object>{
+          'mapa_lista': 'contenedores',
+          // Todos los sectores: la prueba no depende del día de la semana.
+          'mapa_filtro_sector': 'todos',
+        },
       );
 
       await tester.tap(find.text('Condominio Los Avellanos'));

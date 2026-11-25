@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
+import '../../../core/format/zona_horaria.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_chofer_avatar.dart';
@@ -10,9 +11,11 @@ import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../puntos/application/puntos_notifiers.dart';
 import '../../puntos/domain/punto_reciclaje.dart';
+import '../../puntos/domain/sector.dart';
 import '../../puntos/presentation/punto_detalle_dialog.dart';
 import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../application/filtro_sector_mapa_notifier.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../domain/flota_en_vivo.dart';
@@ -80,7 +83,21 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     final camionesEnRuta = flota?.camionesEnRuta ?? 0;
 
     final puntosAsync = ref.watch(puntosAdminProvider);
-    final puntos = puntosAsync.value ?? const <PuntoReciclaje>[];
+    final todosLosPuntos = puntosAsync.value ?? const <PuntoReciclaje>[];
+
+    // Sin sectores (API antigua o error) se muestran todos los puntos.
+    final sectores = ref.watch(sectoresProvider).value ?? const <Sector>[];
+    final diaIso = hoyNegocio().weekday;
+    final filtro = _filtroVigente(
+      ref.watch(filtroSectorMapaProvider),
+      sectores,
+    );
+    final puntos = filtrarPuntosPorSector(
+      todosLosPuntos,
+      filtro,
+      sectores: sectores,
+      diaIso: diaIso,
+    );
     final puntosActivos = puntos.where((PuntoReciclaje p) => p.activo).toList();
     final puntosListos = puntosActivos
         .where((PuntoReciclaje p) => p.listoParaRecolectar)
@@ -133,6 +150,17 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               ),
           ],
         ),
+        if (sectores.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 12),
+          Center(
+            child: _SelectorSector(
+              filtro: filtro,
+              sectores: sectores,
+              puntos: todosLosPuntos,
+              diaIso: diaIso,
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         EcoCard(
           child: Column(
@@ -209,7 +237,8 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 const SizedBox(height: 12),
               ],
               if ((flotaAsync.isLoading && flota == null) ||
-                  (puntosAsync.isLoading && puntos.isEmpty)) ...<Widget>[
+                  (puntosAsync.isLoading &&
+                      todosLosPuntos.isEmpty)) ...<Widget>[
                 const LinearProgressIndicator(),
                 const SizedBox(height: 12),
               ],
@@ -222,7 +251,30 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 ),
                 const SizedBox(height: 12),
               ],
-              if (puntosAsync.hasError && puntos.isEmpty) ...<Widget>[
+              if (todosLosPuntos.isNotEmpty && puntos.isEmpty) ...<Widget>[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: eco.infoContenedor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    filtro is FiltroHoy
+                        ? 'Hoy (${nombreDiaIso(diaIso)}) no hay sectores con '
+                              'recolección programada. Elige un sector o '
+                              '«Todos los sectores».'
+                        : 'Este filtro no tiene puntos de reciclaje.',
+                    style: TextStyle(
+                      color: eco.onInfoContenedor,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (puntosAsync.hasError && todosLosPuntos.isEmpty) ...<Widget>[
                 ErrorRetry(
                   message: puntosAsync.error is ApiException
                       ? (puntosAsync.error! as ApiException).message
@@ -235,6 +287,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 semanticLabel:
                     'Mapa de Temuco con ${camiones.length} camiones y '
                     '${puntos.length} puntos de reciclaje',
+                claveEncuadre: filtro.clave,
                 trazado: _trazaActiva?.puntosPlanificados ?? const <GeoPunto>[],
                 trazadoReal: _trazaActiva?.puntosReales ?? const <GeoPunto>[],
                 onMapTap: _modoNuevoPunto ? _abrirCrearEn : null,
@@ -307,6 +360,22 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     );
   }
 
+  /// Filtro aplicable: todos si no hay sectores; hoy si el sector guardado
+  /// ya no existe.
+  FiltroSectorMapa _filtroVigente(
+    FiltroSectorMapa guardado,
+    List<Sector> sectores,
+  ) {
+    if (sectores.isEmpty) {
+      return const FiltroTodos();
+    }
+    if (guardado case FiltroUnSector(:final int sectorId)
+        when !sectores.any((Sector s) => s.id == sectorId)) {
+      return const FiltroHoy();
+    }
+    return guardado;
+  }
+
   MapaMarcador _marcadorPunto(BuildContext context, PuntoReciclaje p) {
     final scheme = Theme.of(context).colorScheme;
     if (!p.activo) {
@@ -372,6 +441,90 @@ class _LeyendaChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Selector de los puntos que dibuja el mapa: sectores de hoy, uno o todos.
+class _SelectorSector extends ConsumerWidget {
+  const _SelectorSector({
+    required this.filtro,
+    required this.sectores,
+    required this.puntos,
+    required this.diaIso,
+  });
+
+  final FiltroSectorMapa filtro;
+  final List<Sector> sectores;
+  final List<PuntoReciclaje> puntos;
+  final int diaIso;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final porSector = <int?, int>{};
+    for (final PuntoReciclaje p in puntos) {
+      porSector[p.sectorId] = (porSector[p.sectorId] ?? 0) + 1;
+    }
+    final deHoy = sectoresDelDia(sectores, diaIso);
+    final puntosHoy = deHoy.fold<int>(
+      0,
+      (int total, Sector s) => total + (porSector[s.id] ?? 0),
+    );
+    final sinSector = porSector[null] ?? 0;
+
+    String conPuntos(String texto, int n) =>
+        '$texto · $n ${n == 1 ? 'punto' : 'puntos'}';
+
+    final opciones = <(FiltroSectorMapa, String)>[
+      (
+        const FiltroHoy(),
+        conPuntos(
+          'Recolección de hoy (${nombreDiaIso(diaIso)}, '
+          '${deHoy.length} ${deHoy.length == 1 ? 'sector' : 'sectores'})',
+          puntosHoy,
+        ),
+      ),
+      for (final Sector s in sectores)
+        (FiltroUnSector(s.id), conPuntos(s.etiqueta, porSector[s.id] ?? 0)),
+      if (sinSector > 0)
+        (const FiltroSinSector(), conPuntos('Sin sector', sinSector)),
+      (const FiltroTodos(), conPuntos('Todos los sectores', puntos.length)),
+    ];
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: DropdownButtonFormField<String>(
+        initialValue: filtro.clave,
+        isExpanded: true,
+        // Altura libre: los nombres largos de sector pasan a dos líneas en
+        // celular en vez de cortarse.
+        itemHeight: null,
+        decoration: const InputDecoration(
+          labelText: 'Puntos en el mapa',
+          prefixIcon: Icon(Icons.layers_outlined),
+        ),
+        selectedItemBuilder: (BuildContext context) => <Widget>[
+          for (final (FiltroSectorMapa _, String etiqueta) in opciones)
+            Align(alignment: Alignment.centerLeft, child: Text(etiqueta)),
+        ],
+        items: <DropdownMenuItem<String>>[
+          for (final (FiltroSectorMapa f, String etiqueta) in opciones)
+            DropdownMenuItem<String>(
+              value: f.clave,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(etiqueta),
+              ),
+            ),
+        ],
+        onChanged: (String? clave) {
+          if (clave != null) {
+            ref
+                .read(filtroSectorMapaProvider.notifier)
+                .elegir(FiltroSectorMapa.desdeClave(clave));
+          }
+        },
       ),
     );
   }

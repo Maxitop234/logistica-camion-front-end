@@ -477,6 +477,26 @@ http.Response _datos(String metodo, String ruta) {
       },
     );
   }
+  if (ruta == '/sectores') {
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[
+        <String, Object?>{
+          'id': 1,
+          'nombre': 'S.Martin, Av.Alemania, Thiers, P.Dreves',
+          'dias_recoleccion': <int>[4, 5],
+          'dias_recoleccion_nombres': <String>['jueves', 'viernes'],
+          'activo': true,
+        },
+        <String, Object?>{
+          'id': 2,
+          'nombre': 'Labranza',
+          'dias_recoleccion': <int>[4],
+          'dias_recoleccion_nombres': <String>['jueves'],
+          'activo': true,
+        },
+      ],
+    });
+  }
   if (ruta.startsWith('/camiones')) {
     return jsonResponse(<String, Object?>{
       'data': <Object?>[
@@ -619,7 +639,10 @@ void main() {
       c,
       role: 'administrador',
       handler: _datos,
-      prefs: <String, Object>{'mapa_lista': 'contenedores'},
+      prefs: <String, Object>{
+        'mapa_lista': 'contenedores',
+        'mapa_filtro_sector': 'todos',
+      },
     );
     expectNoClippedText(tester);
     expectComfortable(tester);
@@ -937,7 +960,10 @@ void main() {
       c,
       role: 'administrador',
       handler: _datos,
-      prefs: <String, Object>{'mapa_lista': 'contenedores'},
+      prefs: <String, Object>{
+        'mapa_lista': 'contenedores',
+        'mapa_filtro_sector': 'todos',
+      },
     );
     await tester.ensureVisible(find.text('Condominio Los Robles de Temuco'));
     await tester.tap(find.text('Condominio Los Robles de Temuco'));
