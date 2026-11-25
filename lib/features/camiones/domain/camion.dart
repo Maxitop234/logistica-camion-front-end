@@ -6,6 +6,30 @@ const Map<String, String> estadosOperativos = <String, String>{
   'inactivo': 'Inactivo',
 };
 
+/// Ruta `planificada` o `en_curso` que ocupa a un chofer o a un camión
+/// (`ruta_activa` en `/choferes` y `/camiones`).
+class RutaQueOcupa {
+  const RutaQueOcupa({required this.id, required this.enCurso});
+
+  /// `null` si [json] no trae una ruta.
+  static RutaQueOcupa? fromJson(Object? json) {
+    if (json is! Map<String, dynamic> || json['id'] is! int) {
+      return null;
+    }
+    return RutaQueOcupa(
+      id: json['id'] as int,
+      enCurso: json['estado'] == 'en_curso',
+    );
+  }
+
+  final int id;
+  final bool enCurso;
+
+  /// Por ejemplo "la ruta #12 en curso".
+  String get descripcion =>
+      'la ruta #$id ${enCurso ? 'en curso' : 'planificada'}';
+}
+
 /// Camión tal como lo devuelve `/api/v1/camiones`.
 class Camion {
   const Camion({
@@ -22,6 +46,7 @@ class Camion {
     this.choferNombre,
     this.motivoDesactivacion,
     this.desactivadoEn,
+    this.rutaActiva,
   });
 
   factory Camion.fromJson(Map<String, dynamic> json) {
@@ -45,6 +70,7 @@ class Camion {
       desactivadoEn: desactivadoRaw is String && desactivadoRaw.isNotEmpty
           ? DateTime.tryParse(desactivadoRaw)
           : null,
+      rutaActiva: RutaQueOcupa.fromJson(json['ruta_activa']),
     );
   }
 
@@ -61,4 +87,7 @@ class Camion {
   final String? choferNombre;
   final String? motivoDesactivacion;
   final DateTime? desactivadoEn;
+
+  /// Ruta planificada o en curso que lo ocupa (null si está libre).
+  final RutaQueOcupa? rutaActiva;
 }

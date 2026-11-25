@@ -8,7 +8,9 @@ enum ModoSeleccion { chofer, camion }
 ///
 /// Reglas: solo se ofrecen camiones `disponible` y choferes activos y
 /// disponibles; quien ya tiene pareja la trae bloqueada; quien no la tiene
-/// solo puede combinarse con un recurso libre.
+/// solo puede combinarse con un recurso libre. Un chofer o camión ocupado por
+/// una ruta planificada o en curso no se ofrece: aparece en
+/// [choferesOcupados] o [camionesOcupados] con el motivo.
 class ParejaAsignacion {
   const ParejaAsignacion._({
     required this.choferes,
@@ -16,6 +18,8 @@ class ParejaAsignacion {
     this.choferId,
     this.camionId,
     this.bloqueado = false,
+    this.choferesOcupados = const <(Chofer, String)>[],
+    this.camionesOcupados = const <(Camion, String)>[],
   });
 
   /// Calcula el estado del selector. Siempre se recalcula completo a partir de
@@ -29,11 +33,22 @@ class ParejaAsignacion {
   }) {
     final camionesOk = <Camion>[
       for (final Camion c in camiones)
-        if (c.estadoOperativo == 'disponible') c,
+        if (c.estadoOperativo == 'disponible' && c.rutaActiva == null) c,
     ];
     final choferesOk = <Chofer>[
       for (final Chofer c in choferes)
-        if (c.isActive && c.disponible) c,
+        if (c.isActive && c.disponible && c.rutaActiva == null) c,
+    ];
+    final camionesOcupados = <(Camion, String)>[
+      for (final Camion c in camiones)
+        if (c.rutaActiva case final RutaQueOcupa r)
+          (c, 'Tiene ${r.descripcion}'),
+    ];
+    final choferesOcupados = <(Chofer, String)>[
+      for (final Chofer h in choferes)
+        if (h.isActive && h.disponible)
+          if (_motivoChoferOcupado(h, camiones) case final String motivo)
+            (h, motivo),
     ];
     bool camionUtil(Camion c) =>
         c.choferId == null || choferesOk.any((Chofer h) => h.id == c.choferId);
@@ -49,6 +64,7 @@ class ParejaAsignacion {
         return ParejaAsignacion._(
           choferes: principales,
           camiones: const <Camion>[],
+          choferesOcupados: choferesOcupados,
         );
       }
       final propio = elegido.camionId;
@@ -59,6 +75,7 @@ class ParejaAsignacion {
           choferId: elegido.id,
           camionId: propio,
           bloqueado: true,
+          choferesOcupados: choferesOcupados,
         );
       }
       final libres = camionesOk
@@ -71,6 +88,8 @@ class ParejaAsignacion {
         camionId: libres.any((Camion c) => c.id == secundarioId)
             ? secundarioId
             : null,
+        choferesOcupados: choferesOcupados,
+        camionesOcupados: camionesOcupados,
       );
     }
 
@@ -82,6 +101,7 @@ class ParejaAsignacion {
       return ParejaAsignacion._(
         choferes: const <Chofer>[],
         camiones: principales,
+        camionesOcupados: camionesOcupados,
       );
     }
     final propio = elegido.choferId;
@@ -92,6 +112,7 @@ class ParejaAsignacion {
         camionId: elegido.id,
         choferId: propio,
         bloqueado: true,
+        camionesOcupados: camionesOcupados,
       );
     }
     final libres = choferesOk.where((Chofer h) => h.camionId == null).toList();
@@ -102,7 +123,28 @@ class ParejaAsignacion {
       choferId: libres.any((Chofer h) => h.id == secundarioId)
           ? secundarioId
           : null,
+      choferesOcupados: choferesOcupados,
+      camionesOcupados: camionesOcupados,
     );
+  }
+
+  /// Por qué un chofer activo y disponible no se puede elegir por una ruta
+  /// activa suya o de su camión (null si no es por eso).
+  static String? _motivoChoferOcupado(Chofer h, List<Camion> camiones) {
+    if (h.rutaActiva case final RutaQueOcupa r) {
+      return 'Tiene ${r.descripcion}';
+    }
+    final camion = camiones.where((Camion c) => c.id == h.camionId).firstOrNull;
+    if (camion == null) {
+      return null;
+    }
+    if (camion.rutaActiva case final RutaQueOcupa r) {
+      return 'Su camión ${camion.patente} tiene ${r.descripcion}';
+    }
+    if (camion.estadoOperativo == 'en_ruta') {
+      return 'Su camión ${camion.patente} figura en ruta';
+    }
+    return null;
   }
 
   /// Choferes que se pueden mostrar en su campo.
@@ -112,6 +154,12 @@ class ParejaAsignacion {
   final List<Camion> camiones;
   final int? choferId;
   final int? camionId;
+
+  /// Choferes que no se pueden elegir por una ruta activa, con el motivo.
+  final List<(Chofer, String)> choferesOcupados;
+
+  /// Camiones que no se pueden elegir por una ruta activa, con el motivo.
+  final List<(Camion, String)> camionesOcupados;
 
   /// `true` si el campo secundario viene fijado por la pareja existente.
   final bool bloqueado;

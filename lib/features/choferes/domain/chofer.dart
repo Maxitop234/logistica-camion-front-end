@@ -1,3 +1,4 @@
+import '../../camiones/domain/camion.dart';
 import '../../licencia/domain/licencia_chofer.dart';
 import 'avatar_config.dart';
 
@@ -18,6 +19,7 @@ class Chofer {
     this.desactivadoEn,
     this.licencia = const LicenciaChofer.pendienteSinArchivo(),
     this.avatar = AvatarConfig.predeterminado,
+    this.rutaActiva,
   });
 
   factory Chofer.fromJson(Map<String, dynamic> json) {
@@ -44,6 +46,7 @@ class Chofer {
           ? const LicenciaChofer.pendienteSinArchivo()
           : LicenciaChofer.fromJson(licenciaJson),
       avatar: AvatarConfig.fromJson(avatarJson),
+      rutaActiva: RutaQueOcupa.fromJson(json['ruta_activa']),
     );
   }
 
@@ -65,6 +68,9 @@ class Chofer {
   final DateTime? desactivadoEn;
   final LicenciaChofer licencia;
   final AvatarConfig avatar;
+
+  /// Ruta planificada o en curso que lo ocupa (null si está libre).
+  final RutaQueOcupa? rutaActiva;
 
   /// `true` si puede asignarse al camión [camionIdEditado]: no tiene camión o
   /// ya es el chofer de ese mismo camión.

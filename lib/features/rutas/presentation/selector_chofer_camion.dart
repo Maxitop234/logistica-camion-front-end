@@ -30,10 +30,13 @@ class SelectorChoferCamion extends StatelessWidget {
     final campoChofer = _CampoPareja<Chofer>(
       etiqueta: 'Chofer',
       icono: Icons.badge_outlined,
-      vacio: pareja.choferes.isEmpty
+      vacio: !porChofer && pareja.camionId == null
+          ? 'Elige primero un camión'
+          : pareja.choferes.isEmpty
           ? 'No hay choferes disponibles'
           : 'Selecciona un chofer',
       opciones: pareja.choferes,
+      ocupados: pareja.choferesOcupados,
       elegidoId: pareja.choferId,
       idDe: (Chofer c) => c.id,
       titulo: (Chofer c) => c.nombre,
@@ -46,10 +49,13 @@ class SelectorChoferCamion extends StatelessWidget {
     final campoCamion = _CampoPareja<Camion>(
       etiqueta: 'Camión',
       icono: Icons.local_shipping_outlined,
-      vacio: pareja.camiones.isEmpty
+      vacio: porChofer && pareja.choferId == null
+          ? 'Elige primero un chofer'
+          : pareja.camiones.isEmpty
           ? 'No hay camiones disponibles'
           : 'Selecciona un camión',
       opciones: pareja.camiones,
+      ocupados: pareja.camionesOcupados,
       elegidoId: pareja.camionId,
       idDe: (Camion c) => c.id,
       titulo: (Camion c) => '${c.patente} · ${c.marca} ${c.modelo}',
@@ -93,13 +99,15 @@ class SelectorChoferCamion extends StatelessWidget {
 }
 
 /// Campo con el aspecto de un campo de texto que abre una lista de opciones
-/// con tarjeta; si está [bloqueado] se ve (con candado) pero no se toca.
+/// con tarjeta; si está [bloqueado] se ve (con candado) pero no se toca. Los
+/// [ocupados] se listan deshabilitados con su motivo.
 class _CampoPareja<T> extends StatelessWidget {
   const _CampoPareja({
     required this.etiqueta,
     required this.icono,
     required this.vacio,
     required this.opciones,
+    required this.ocupados,
     required this.elegidoId,
     required this.idDe,
     required this.titulo,
@@ -112,6 +120,7 @@ class _CampoPareja<T> extends StatelessWidget {
   final IconData icono;
   final String vacio;
   final List<T> opciones;
+  final List<(T, String)> ocupados;
   final int? elegidoId;
   final int Function(T) idDe;
   final String Function(T) titulo;
@@ -148,6 +157,18 @@ class _CampoPareja<T> extends StatelessWidget {
                     : null,
                 onTap: () => Navigator.of(ctx).pop(idDe(o)),
               ),
+            for (final (T o, String motivo) in ocupados)
+              ListTile(
+                enabled: false,
+                minVerticalPadding: 10,
+                leading: CircleAvatar(
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  foregroundColor: scheme.onSurfaceVariant,
+                  child: const Icon(Icons.block_rounded),
+                ),
+                title: Text(titulo(o)),
+                subtitle: Text(motivo),
+              ),
           ],
         );
       },
@@ -161,7 +182,8 @@ class _CampoPareja<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final elegido = _elegido;
-    final habilitado = !bloqueado && opciones.isNotEmpty;
+    final habilitado =
+        !bloqueado && (opciones.isNotEmpty || ocupados.isNotEmpty);
     final contenido = InputDecorator(
       decoration: InputDecoration(
         labelText: bloqueado

@@ -190,17 +190,29 @@ class _ChoferCard extends StatelessWidget {
     final eco = context.eco;
     final lic = chofer.licencia;
     final esInactivo = !chofer.isActive;
+    // Misma regla que el generador: una ruta activa ocupa al chofer.
+    final ruta = chofer.rutaActiva;
 
     final (String estadoTexto, Color bgEstado, Color fgEstado) = esInactivo
         ? ('Cuenta inactiva', scheme.errorContainer, scheme.onErrorContainer)
-        : chofer.disponible
-        ? ('Disponible', eco.exitoContenedor, eco.onExitoContenedor)
-        : ('No disponible', eco.pendienteContenedor, eco.onPendienteContenedor);
+        : !chofer.disponible
+        ? ('No disponible', eco.pendienteContenedor, eco.onPendienteContenedor)
+        : ruta != null
+        ? (
+            ruta.enCurso
+                ? 'En ruta #${ruta.id}'
+                : 'Ruta #${ruta.id} planificada',
+            eco.pendienteContenedor,
+            eco.onPendienteContenedor,
+          )
+        : ('Disponible', eco.exitoContenedor, eco.onExitoContenedor);
 
     final String? notaDisponibilidad = esInactivo
         ? 'Cuenta inactiva'
         : ocupadoDisponibilidad
         ? 'Actualizando...'
+        : ruta != null
+        ? 'Tiene ${ruta.descripcion}: no se le pueden generar rutas'
         : null;
 
     return Card(
