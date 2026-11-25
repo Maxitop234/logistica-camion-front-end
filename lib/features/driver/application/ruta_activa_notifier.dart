@@ -147,15 +147,25 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
       final respuesta = await ref
           .read(rutaChoferRepositoryProvider)
           .consultar();
-      if (!ref.mounted) {
+      // Si la ruta cambió durante la consulta (p. ej. se inició o finalizó),
+      // la respuesta ya está vieja: se espera al próximo ciclo.
+      if (!ref.mounted || !identical(state.value?.ruta, actual)) {
         return;
       }
       final remota = respuesta.ruta;
       final cancelada = _noVista(respuesta.cancelada);
       if (enCurso) {
-        if (remota == null && cancelada != null && cancelada.id == actual.id) {
+        // El backend ya no la tiene activa (cancelada o finalizada): se cierra.
+        if (remota == null) {
           await _db.borrarRutas();
-          state = AsyncData<JornadaChofer>(JornadaChofer(cancelada: cancelada));
+          if (!ref.mounted) {
+            return;
+          }
+          state = AsyncData<JornadaChofer>(
+            JornadaChofer(
+              cancelada: cancelada?.id == actual.id ? cancelada : null,
+            ),
+          );
         }
         return;
       }
@@ -230,11 +240,13 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
       return;
     }
     final actualizada = await _aplicarPendientes(ruta);
-    if (!ref.mounted) {
+    // Si mientras tanto la ruta cambió (iniciada, finalizada o cancelada), no
+    // se vuelve a emitir la copia vieja.
+    if (!ref.mounted || !identical(state.value?.ruta, ruta)) {
       return;
     }
-    await _guardar(actualizada);
     _emitir(actualizada);
+    await _guardar(actualizada);
   }
 
   Future<void> _guardar(RutaActiva ruta) => _db.guardarRuta(
@@ -350,8 +362,13 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
       );
     }
     await ref.read(rutaChoferRepositoryProvider).finalizar(ruta.id);
-    final actualizada = ruta.copyWith(estado: EstadoRuta.completada);
-    await _guardar(actualizada);
-    _emitir(actualizada);
+    // La ruta terminó: se quita de la caché local y la pantalla pasa al
+    // estado sin ruta; luego se consulta si el administrador asignó otra.
+    await _db.borrarRutas();
+    if (!ref.mounted) {
+      return;
+    }
+    state = const AsyncData<JornadaChofer>(JornadaChofer());
+    unawaited(_consultarActualizacion());
   }
 }

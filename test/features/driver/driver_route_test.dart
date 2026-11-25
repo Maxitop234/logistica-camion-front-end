@@ -52,6 +52,9 @@ class _Backend {
           'cancelada': cancelada,
         });
       }
+      if (estado == 'completada') {
+        return jsonResponse(<String, Object?>{'data': null});
+      }
       return jsonResponse(rutaActivaJson(estado: estado));
     }
     if (ruta.endsWith('/sincronizar-lote') && codigoLote != null) {
@@ -72,6 +75,9 @@ class _Backend {
       if (respuestaIniciar != null) {
         return jsonResponse(respuestaIniciar);
       }
+    }
+    if (ruta.endsWith('/finalizar')) {
+      estado = 'completada';
     }
     return jsonResponse(<String, Object?>{'message': 'ok'});
   });
@@ -342,7 +348,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(backend.log.lines, contains('POST /rutas/7/finalizar'));
-    expect(find.text('Ruta completada'), findsOneWidget);
+    // Finalizada, la pantalla pasa sola al estado sin ruta.
+    expect(
+      find.text('No tienes rutas asignadas por el momento'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(

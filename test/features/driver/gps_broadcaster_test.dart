@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/abrir_seccion.dart';
 
 import 'package:http/http.dart' as http;
+import 'package:logistica_camion_front_end/features/driver/application/location_broadcaster_notifier.dart';
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 
 import '../../support/admin_harness.dart';
@@ -157,7 +159,11 @@ void main() {
         client: clientReturning((http.Request r) {
           final ruta = r.url.path.replaceFirst('/api/v1', '');
           if (ruta == '/chofer/ruta-activa') {
-            return jsonResponse(rutaActivaJson(estado: 'en_curso'));
+            return jsonResponse(
+              ordenPeticiones.contains('POST /rutas/7/finalizar')
+                  ? <String, Object?>{'data': null}
+                  : rutaActivaJson(estado: 'en_curso'),
+            );
           }
           if (r.method == 'POST' && ruta == '/gps/ping') {
             if (sinSenalGps) {
@@ -198,8 +204,16 @@ void main() {
         'POST /gps/ping',
         'POST /rutas/7/finalizar',
       ]);
-      // Tras finalizar la ruta, la transmisión GPS queda detenida.
-      expect(find.text('GPS detenido'), findsOneWidget);
+      // Tras finalizar la ruta, la transmisión GPS queda detenida y la
+      // pantalla pasa al estado sin ruta.
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(MaterialApp)),
+      );
+      expect(container.read(locationBroadcasterProvider), isNull);
+      expect(
+        find.text('No tienes rutas asignadas por el momento'),
+        findsOneWidget,
+      );
     },
   );
 }
