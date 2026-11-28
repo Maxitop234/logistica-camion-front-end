@@ -17,6 +17,7 @@ import '../../importaciones/presentation/sin_ubicacion_card.dart';
 import '../../puntos/application/puntos_notifiers.dart';
 import '../../puntos/domain/punto_reciclaje.dart';
 import '../../puntos/domain/sector.dart';
+import '../../puntos/presentation/barra_seleccion.dart';
 import '../../puntos/presentation/punto_detalle_dialog.dart';
 import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/ruta_activa.dart';
@@ -25,6 +26,7 @@ import '../application/filtro_nivel_mapa_notifier.dart';
 import '../application/filtro_sector_mapa_notifier.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
+import '../application/seleccion_puntos_notifier.dart';
 import '../domain/flota_en_vivo.dart';
 import 'camion_flota_detalle_dialog.dart';
 import 'filtro_en_ruta_chips.dart';
@@ -86,7 +88,22 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     }
   }
 
+  void _alternarModoSeleccion() {
+    final notifier = ref.read(seleccionPuntosProvider.notifier);
+    if (ref.read(seleccionPuntosProvider).activa) {
+      notifier.salir();
+      return;
+    }
+    setState(() {
+      _modoNuevoPunto = false;
+      _previewNuevoPunto = null;
+      _porUbicar = null;
+    });
+    notifier.activar();
+  }
+
   void _alternarModoNuevoPunto() {
+    ref.read(seleccionPuntosProvider.notifier).salir();
     setState(() {
       _modoNuevoPunto = !_modoNuevoPunto;
       if (!_modoNuevoPunto) {
@@ -119,6 +136,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     final camiones = flota?.camiones ?? const <CamionEnMapa>[];
     final camionesEnRuta = flota?.camionesEnRuta ?? 0;
 
+    final seleccion = ref.watch(seleccionPuntosProvider);
     final puntosAsync = ref.watch(puntosAdminProvider);
     final todosLosPuntos = puntosAsync.value ?? const <PuntoReciclaje>[];
 
@@ -195,6 +213,17 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               },
               icon: const Icon(Icons.upload_file_rounded),
               label: const Text('Importar puntos'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _alternarModoSeleccion,
+              icon: Icon(
+                seleccion.activa
+                    ? Icons.close_rounded
+                    : Icons.checklist_rounded,
+              ),
+              label: Text(
+                seleccion.activa ? 'Terminar selección' : 'Seleccionar',
+              ),
             ),
             if (_modoNuevoPunto)
               OutlinedButton.icon(
@@ -365,7 +394,17 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 ),
                 const SizedBox(height: 12),
               ],
+              if (seleccion.activa) ...<Widget>[
+                BarraSeleccion(
+                  todos: todosLosPuntos,
+                  visibles: puntos,
+                  sectores: sectores,
+                ),
+                const SizedBox(height: 12),
+              ],
               EcoMap(
+                // La pantalla completa no se actualiza al marcar puntos.
+                permitirPantallaCompleta: !seleccion.activa,
                 semanticLabel:
                     'Mapa de Temuco con ${camiones.length} camiones y '
                     '${puntos.length} puntos de reciclaje',
@@ -377,7 +416,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                     : (_modoNuevoPunto ? _abrirCrearEn : null),
                 marcadores: <MapaMarcador>[
                   for (final PuntoReciclaje p in puntos)
-                    _marcadorPunto(context, p, enRuta),
+                    _marcadorPunto(context, p, enRuta, seleccion),
                   if (_previewNuevoPunto != null)
                     MapaMarcador(
                       posicion: _previewNuevoPunto!,
@@ -401,7 +440,9 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                         borde: scheme.surface,
                         icono: Icons.local_shipping_rounded,
                         destacado: true,
-                        onTap: () => _abrirDetalleCamion(c),
+                        onTap: seleccion.activa
+                            ? null
+                            : () => _abrirDetalleCamion(c),
                       ),
                 ],
               ),
@@ -443,6 +484,9 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
           ),
           ListaMapa.contenedores => _ListaPuntos(
             puntos: puntos,
+            seleccion: seleccion,
+            onAlternar: (PuntoReciclaje p) =>
+                ref.read(seleccionPuntosProvider.notifier).alternar(p.id),
             onTapPunto: (PuntoReciclaje p) =>
                 showPuntoDetalleDialog(context, punto: p, esAdmin: true),
           ),
@@ -471,8 +515,14 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     BuildContext context,
     PuntoReciclaje p,
     List<AsignacionEnRuta> enRuta,
+    SeleccionPuntos seleccion,
   ) {
     final scheme = Theme.of(context).colorScheme;
+    final seleccionado = seleccion.ids.contains(p.id);
+    final marca = seleccionado ? ' · seleccionado' : '';
+    void alTocar() => seleccion.activa
+        ? ref.read(seleccionPuntosProvider.notifier).alternar(p.id)
+        : showPuntoDetalleDialog(context, punto: p, esAdmin: true);
     if (p.enRuta case final AsignacionEnRuta a?) {
       // Color del chofer más su número como insignia (no depende del color).
       final indice = enRuta.indexWhere(
@@ -482,24 +532,26 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
         posicion: p.posicion,
         descripcion:
             '${p.nombre}: en ruta #${a.rutaId} de ${a.chofer} '
-            '(${indice + 1})',
+            '(${indice + 1})$marca',
         fondo: colorDeChofer(indice),
         texto: Colors.white,
         borde: scheme.surface,
         etiqueta: '${indice + 1}',
         destacado: true,
-        onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
+        seleccionado: seleccionado,
+        onTap: alTocar,
       );
     }
     if (!p.activo) {
       return MapaMarcador(
         posicion: p.posicion,
-        descripcion: '${p.nombre} (inactivo)',
+        descripcion: '${p.nombre} (inactivo)$marca',
         fondo: scheme.surfaceContainerHighest,
         texto: scheme.onSurfaceVariant,
         borde: scheme.outline,
         icono: Icons.delete_outline_rounded,
-        onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
+        seleccionado: seleccionado,
+        onTap: alTocar,
       );
     }
     final colores = p.sinMedicion
@@ -514,14 +566,15 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
         : '${p.estadoLlenado.etiqueta} ${p.porcentajeLlenado} %';
     return MapaMarcador(
       posicion: p.posicion,
-      descripcion: '${p.nombre}: $nivel${p.tieneSensor ? ' · IoT' : ''}',
+      descripcion: '${p.nombre}: $nivel${p.tieneSensor ? ' · IoT' : ''}$marca',
       fondo: colores.fondo,
       texto: colores.texto,
       borde: colores.borde,
       icono: p.tipoPunto == TipoPunto.condominio
           ? Icons.apartment_rounded
           : Icons.delete_outline_rounded,
-      onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
+      seleccionado: seleccionado,
+      onTap: alTocar,
     );
   }
 }
@@ -827,9 +880,16 @@ class _ListaCamiones extends StatelessWidget {
 }
 
 class _ListaPuntos extends StatelessWidget {
-  const _ListaPuntos({required this.puntos, required this.onTapPunto});
+  const _ListaPuntos({
+    required this.puntos,
+    required this.seleccion,
+    required this.onAlternar,
+    required this.onTapPunto,
+  });
 
   final List<PuntoReciclaje> puntos;
+  final SeleccionPuntos seleccion;
+  final ValueChanged<PuntoReciclaje> onAlternar;
   final ValueChanged<PuntoReciclaje> onTapPunto;
 
   @override
@@ -864,8 +924,14 @@ class _ListaPuntos extends StatelessWidget {
               opacity: p.activo ? 1.0 : 0.68,
               child: Card(
                 clipBehavior: Clip.antiAlias,
+                shape: seleccion.ids.contains(p.id)
+                    ? RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(color: scheme.primary, width: 2),
+                      )
+                    : null,
                 child: InkWell(
-                  onTap: () => onTapPunto(p),
+                  onTap: () => seleccion.activa ? onAlternar(p) : onTapPunto(p),
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
@@ -874,6 +940,14 @@ class _ListaPuntos extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
+                            Checkbox(
+                              value: seleccion.ids.contains(p.id),
+                              onChanged: (_) => onAlternar(p),
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              semanticLabel: 'Seleccionar ${p.nombre}',
+                            ),
+                            const SizedBox(width: 4),
                             Icon(
                               p.tipoPunto == TipoPunto.condominio
                                   ? Icons.apartment_rounded

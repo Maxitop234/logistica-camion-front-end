@@ -91,6 +91,7 @@ class MapaMarcador {
     this.icono,
     this.etiqueta,
     this.destacado = false,
+    this.seleccionado = false,
     this.onTap,
   });
 
@@ -110,6 +111,9 @@ class MapaMarcador {
 
   /// Marcador más grande (p. ej. la siguiente parada o un camión).
   final bool destacado;
+
+  /// Marcado en una selección múltiple: anillo grueso y un visto bueno.
+  final bool seleccionado;
 
   /// Acción opcional al tocar o hacer clic en el marcador.
   final VoidCallback? onTap;
@@ -606,7 +610,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
 
   Marker _marcador(MapaMarcador m) {
     final lado = m.destacado ? 40.0 : 32.0;
-    final contenido = DecoratedBox(
+    final circulo = DecoratedBox(
       decoration: BoxDecoration(
         color: m.fondo,
         shape: BoxShape.circle,
@@ -628,6 +632,39 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               ),
       ),
     );
+    // El anillo y el ícono distinguen lo seleccionado sin depender del color.
+    final scheme = Theme.of(context).colorScheme;
+    final contenido = !m.seleccionado
+        ? circulo
+        : Stack(
+            fit: StackFit.expand,
+            children: <Widget>[
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primary,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: circulo,
+                ),
+              ),
+              Align(
+                alignment: Alignment.topRight,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: scheme.primary,
+                  ),
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 16,
+                    color: scheme.onPrimary,
+                  ),
+                ),
+              ),
+            ],
+          );
     final interactivo = m.onTap == null
         ? contenido
         : MouseRegion(

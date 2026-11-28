@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../domain/accion_masiva.dart';
 import '../domain/punto_reciclaje.dart';
 
 /// Repositorio REST para puntos de reciclaje, configuración IoT y propuestas.
@@ -63,6 +64,26 @@ class PuntosRepository {
       '/puntos/$id/reactivar',
     ) as Map<String, dynamic>;
     return PuntoReciclaje.fromJson(json['data'] as Map<String, dynamic>);
+  }
+
+  /// Aplica [accion] a varios puntos; con [simular] no modifica nada.
+  Future<ResultadoMasivo> accionMasiva(
+    AccionMasiva accion,
+    List<int> ids, {
+    Map<String, Object?> extra = const <String, Object?>{},
+    bool simular = false,
+  }) async {
+    final json = await _api.send(
+      'POST',
+      '/puntos/masivo',
+      body: <String, Object?>{
+        'accion': accion.api,
+        'punto_ids': ids,
+        ...extra,
+        'simular': simular,
+      },
+    ) as Map<String, dynamic>;
+    return ResultadoMasivo.fromJson(json['data'] as Map<String, dynamic>);
   }
 
   Future<PuntoReciclaje> simularLecturaIot(
