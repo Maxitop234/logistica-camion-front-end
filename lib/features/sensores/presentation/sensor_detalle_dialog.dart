@@ -134,11 +134,22 @@ class _SensorDetalleDialogState extends ConsumerState<_SensorDetalleDialog> {
     }
   }
 
+  /// Motivo si el punto del sensor está en una ruta.
+  String? _bloqueo(Dispositivo d) => ref
+      .watch(puntosAdminProvider)
+      .value
+      ?.where((PuntoReciclaje p) => p.id == d.punto?.id)
+      .firstOrNull
+      ?.enRuta
+      ?.bloqueo;
+
   Future<void> _mover(Dispositivo d) async {
     final puntos =
         ref.read(puntosAdminProvider).value ?? const <PuntoReciclaje>[];
     final libres = puntos
-        .where((PuntoReciclaje p) => p.activo && !p.tieneSensor)
+        .where(
+          (PuntoReciclaje p) => p.activo && !p.tieneSensor && p.enRuta == null,
+        )
         .toList();
     final elegido = await showEcoDialog<int>(
       context: context,
@@ -278,14 +289,18 @@ class _SensorDetalleDialogState extends ConsumerState<_SensorDetalleDialog> {
                   runSpacing: 8,
                   children: <Widget>[
                     if (d.esActivo) ...<Widget>[
+                      if (_bloqueo(d) case final String motivo?)
+                        Text('$motivo: no se puede mover ni desvincular.'),
                       OutlinedButton.icon(
-                        onPressed: _procesando ? null : () => _mover(d),
+                        onPressed: _procesando || _bloqueo(d) != null
+                            ? null
+                            : () => _mover(d),
                         icon: const Icon(Icons.drive_file_move_outlined),
                         label: const Text('Mover'),
                       ),
                       if (d.punto != null)
                         OutlinedButton.icon(
-                          onPressed: _procesando
+                          onPressed: _procesando || _bloqueo(d) != null
                               ? null
                               : () => _accion(
                                   d,

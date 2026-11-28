@@ -9,7 +9,10 @@ import '../../../core/widgets/eco_map.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../licencia/domain/licencia_chofer.dart';
+import '../../rutas/data/rutas_repository.dart';
 import '../../rutas/domain/estado_llenado.dart';
+import '../../rutas/domain/ruta_activa.dart' show EstadoRuta, RutaActiva;
+import '../../rutas/presentation/rutas_section.dart' show mostrarDetalleRuta;
 import '../application/puntos_notifiers.dart';
 import '../data/puntos_repository.dart';
 import '../domain/punto_reciclaje.dart';
@@ -76,6 +79,43 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
         setState(() {
           _error = e.message;
           _cargandoDetalle = false;
+        });
+      }
+    }
+  }
+
+  /// Abre el detalle de la ruta que tiene bloqueado el punto.
+  Future<void> _verRuta(int rutaId) async {
+    setState(() {
+      _procesando = true;
+      _error = null;
+    });
+    try {
+      final rutas = await ref
+          .read(rutasRepositoryProvider)
+          .listar(
+            estados: const <EstadoRuta>[
+              EstadoRuta.enCurso,
+              EstadoRuta.planificada,
+            ],
+          );
+      final ruta = rutas.datos
+          .where((RutaActiva r) => r.id == rutaId)
+          .firstOrNull;
+      if (!mounted) {
+        return;
+      }
+      setState(() => _procesando = false);
+      if (ruta == null) {
+        setState(() => _error = 'La ruta #$rutaId ya no está activa.');
+        return;
+      }
+      mostrarDetalleRuta(context, ruta);
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _procesando = false;
         });
       }
     }
@@ -264,6 +304,7 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
     final colores = coloresLlenado(context, _punto.estadoLlenado);
+    final bloqueado = _procesando || _punto.enRuta != null;
 
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -435,32 +476,75 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
                       ),
                     ),
                     if (widget.esAdmin) ...<Widget>[
+                      if (_punto.enRuta
+                          case final AsignacionEnRuta a?) ...<Widget>[
+                        const SizedBox(height: 16),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: eco.infoContenedor,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 6,
+                            children: <Widget>[
+                              Text(
+                                'En ruta #${a.rutaId} · '
+                                '${a.enCurso ? 'en curso' : 'planificada'}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: eco.onInfoContenedor,
+                                ),
+                              ),
+                              Text(
+                                'Chofer: ${a.chofer} · Camión: ${a.patente}',
+                                style: TextStyle(color: eco.onInfoContenedor),
+                              ),
+                              Text(
+                                '${a.bloqueo}: no se puede modificar hasta que '
+                                'se recolecte o se cancele la ruta.',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: eco.onInfoContenedor,
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: _procesando
+                                    ? null
+                                    : () => _verRuta(a.rutaId),
+                                icon: const Icon(Icons.route_rounded),
+                                label: Text('Ver ruta #${a.rutaId}'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: <Widget>[
                           FilledButton.tonalIcon(
-                            onPressed: _procesando ? null : _editar,
+                            onPressed: bloqueado ? null : _editar,
                             icon: const Icon(Icons.edit_location_alt_outlined),
                             label: const Text('Editar punto'),
                           ),
                           OutlinedButton.icon(
-                            onPressed: _procesando ? null : _ajustarNivelManual,
+                            onPressed: bloqueado ? null : _ajustarNivelManual,
                             icon: const Icon(Icons.tune_rounded),
                             label: const Text('Ajustar nivel'),
                           ),
                           // Solo existe en la demo (el backend responde 403 fuera de ella).
                           if (ref.watch(modoDemoProvider))
                             OutlinedButton.icon(
-                              onPressed: _procesando
-                                  ? null
-                                  : _simularLecturaIot,
+                              onPressed: bloqueado ? null : _simularLecturaIot,
                               icon: const Icon(Icons.sensors_rounded),
                               label: const Text('Simular lectura IoT'),
                             ),
                           OutlinedButton.icon(
-                            onPressed: _procesando ? null : _alternarActivo,
+                            onPressed: bloqueado ? null : _alternarActivo,
                             icon: Icon(
                               _punto.activo
                                   ? Icons.block_rounded

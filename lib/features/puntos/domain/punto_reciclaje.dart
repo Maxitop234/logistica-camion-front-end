@@ -25,6 +25,39 @@ String etiquetaOrigenLectura(String origen) => switch (origen) {
   _ => 'Manual',
 };
 
+/// Ruta planificada o en curso en la que está el punto (aún sin recolectar).
+class AsignacionEnRuta {
+  const AsignacionEnRuta({
+    required this.rutaId,
+    required this.enCurso,
+    required this.choferId,
+    required this.chofer,
+    required this.patente,
+  });
+
+  static AsignacionEnRuta? fromJson(Object? json) {
+    if (json is! Map<String, dynamic> || json['ruta_id'] is! int) {
+      return null;
+    }
+    return AsignacionEnRuta(
+      rutaId: json['ruta_id'] as int,
+      enCurso: json['estado'] == 'en_curso',
+      choferId: json['chofer_id'] as int? ?? 0,
+      chofer: json['chofer'] as String? ?? '',
+      patente: json['patente'] as String? ?? '',
+    );
+  }
+
+  final int rutaId;
+  final bool enCurso;
+  final int choferId;
+  final String chofer;
+  final String patente;
+
+  /// Motivo por el que no se puede modificar el punto.
+  String get bloqueo => 'En la ruta #$rutaId de ($chofer)';
+}
+
 /// Medición histórica de nivel de llenado registrada en `lecturas_puntos`.
 class LecturaPunto {
   const LecturaPunto({
@@ -82,6 +115,7 @@ class PuntoReciclaje {
     this.ultimoHeartbeatIot,
     this.activo = true,
     this.lecturas = const <LecturaPunto>[],
+    this.enRuta,
   });
 
   factory PuntoReciclaje.fromJson(Map<String, dynamic> json) {
@@ -126,6 +160,7 @@ class PuntoReciclaje {
       bateriaVoltaje: (json['bateria_voltaje'] as num?)?.toDouble(),
       ultimoHeartbeatIot: _parseFecha(json['ultimo_heartbeat_iot']),
       activo: (json['activo'] as bool?) ?? true,
+      enRuta: AsignacionEnRuta.fromJson(json['en_ruta']),
       lecturas: lecturasRaw
           .whereType<Map<String, dynamic>>()
           .map(LecturaPunto.fromJson)
@@ -169,6 +204,7 @@ class PuntoReciclaje {
   final DateTime? ultimoHeartbeatIot;
   final bool activo;
   final List<LecturaPunto> lecturas;
+  final AsignacionEnRuta? enRuta;
 
   bool get listoParaRecolectar =>
       activo && !sinMedicion && estadoLlenado.listoParaRecolectar;

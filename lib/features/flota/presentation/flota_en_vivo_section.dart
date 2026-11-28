@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/format/zona_horaria.dart';
+import '../../../core/theme/colores_chofer.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_chofer_avatar.dart';
@@ -19,12 +20,14 @@ import '../../puntos/domain/sector.dart';
 import '../../puntos/presentation/punto_detalle_dialog.dart';
 import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../application/filtro_en_ruta_notifier.dart';
 import '../application/filtro_nivel_mapa_notifier.dart';
 import '../application/filtro_sector_mapa_notifier.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../domain/flota_en_vivo.dart';
 import 'camion_flota_detalle_dialog.dart';
+import 'filtro_en_ruta_chips.dart';
 import 'filtro_nivel_chips.dart';
 
 const GeoPunto _centroTemuco = GeoPunto(-38.7359, -72.5904);
@@ -133,7 +136,12 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
       diaIso: diaIso,
     );
     final filtroNivel = ref.watch(filtroNivelMapaProvider);
-    final puntos = puntosDelSector.where(filtroNivel.incluye).toList();
+    final filtroEnRuta = ref.watch(filtroEnRutaProvider);
+    final enRuta = choferesEnRuta(todosLosPuntos);
+    final puntos = puntosDelSector
+        .where(filtroNivel.incluye)
+        .where(filtroEnRuta.incluye)
+        .toList();
     final puntosActivos = puntosDelSector
         .where((PuntoReciclaje p) => p.activo)
         .toList();
@@ -216,6 +224,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
             ),
           ),
         ],
+        FiltroEnRutaChips(choferes: enRuta),
         const SizedBox(height: 16),
         EcoCard(
           child: Column(
@@ -360,7 +369,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 semanticLabel:
                     'Mapa de Temuco con ${camiones.length} camiones y '
                     '${puntos.length} puntos de reciclaje',
-                claveEncuadre: filtro.clave,
+                claveEncuadre: '${filtro.clave}|${filtroEnRuta.clave}',
                 trazado: _trazaActiva?.puntosPlanificados ?? const <GeoPunto>[],
                 trazadoReal: _trazaActiva?.puntosReales ?? const <GeoPunto>[],
                 onMapTap: _porUbicar != null
@@ -368,7 +377,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                     : (_modoNuevoPunto ? _abrirCrearEn : null),
                 marcadores: <MapaMarcador>[
                   for (final PuntoReciclaje p in puntos)
-                    _marcadorPunto(context, p),
+                    _marcadorPunto(context, p, enRuta),
                   if (_previewNuevoPunto != null)
                     MapaMarcador(
                       posicion: _previewNuevoPunto!,
@@ -458,8 +467,30 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     return guardado;
   }
 
-  MapaMarcador _marcadorPunto(BuildContext context, PuntoReciclaje p) {
+  MapaMarcador _marcadorPunto(
+    BuildContext context,
+    PuntoReciclaje p,
+    List<AsignacionEnRuta> enRuta,
+  ) {
     final scheme = Theme.of(context).colorScheme;
+    if (p.enRuta case final AsignacionEnRuta a?) {
+      // Color del chofer más su número como insignia (no depende del color).
+      final indice = enRuta.indexWhere(
+        (AsignacionEnRuta x) => x.choferId == a.choferId,
+      );
+      return MapaMarcador(
+        posicion: p.posicion,
+        descripcion:
+            '${p.nombre}: en ruta #${a.rutaId} de ${a.chofer} '
+            '(${indice + 1})',
+        fondo: colorDeChofer(indice),
+        texto: Colors.white,
+        borde: scheme.surface,
+        etiqueta: '${indice + 1}',
+        destacado: true,
+        onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
+      );
+    }
     if (!p.activo) {
       return MapaMarcador(
         posicion: p.posicion,

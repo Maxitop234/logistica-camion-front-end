@@ -57,3 +57,7 @@ Pendiente (FE-03): una cola `PendingGpsPings` para guardar las posiciones captur
 ## Cola offline: cargas de combustible
 
 Drift versión 3: `pending_collections` suma `tipo` (`recoleccion` | `combustible`) y `datos` (JSON). Las cargas usan la misma cola (dueño, reintentos y fallidas) y se envían a `POST /chofer/cargas-combustible`.
+
+## Puntos en ruta
+
+`PuntoReciclaje.enRuta` (`en_ruta` de la API). En el mapa del admin cada chofer tiene un color (`core/theme/colores_chofer.dart`) y un número; el detalle y el sensor quedan bloqueados mientras dure.
