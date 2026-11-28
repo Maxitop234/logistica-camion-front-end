@@ -5,15 +5,46 @@ import '../../rutas/data/rutas_repository.dart';
 import '../../rutas/domain/planta.dart';
 import '../domain/kpi_dashboard.dart';
 
-/// Formatos del reporte exportable desde el backend (`GET /api/v1/kpis/exportar`).
+/// Formatos exportables desde el backend (`GET /api/v1/exportaciones`).
 enum FormatoReporte {
-  pdf('PDF', 'application/pdf'),
-  csv('CSV', 'text/csv');
+  pdf('PDF'),
+  xlsx('Excel (.xlsx)'),
+  csv('CSV');
 
-  const FormatoReporte(this.etiqueta, this.tipo);
+  const FormatoReporte(this.etiqueta);
 
   final String etiqueta;
-  final String tipo;
+}
+
+/// Conjuntos de datos que se pueden exportar, en el orden en que se muestran.
+const Map<String, String> conjuntosExportables = <String, String>{
+  'kpis': 'KPI y sus datos',
+  'choferes': 'Choferes',
+  'camiones': 'Camiones',
+  'puntos': 'Puntos de reciclaje',
+  'rutas': 'Rutas y paradas',
+  'recolecciones': 'Recolecciones',
+  'lecturas': 'Lecturas de sensores',
+  'combustible': 'Cargas de combustible',
+  'desvios': 'Desvíos',
+  'contenedores': 'Contenedores más visitados y que más se llenan',
+  'rendimiento_choferes': 'Rendimiento por chofer',
+  'rendimiento_camiones': 'Rendimiento por camión',
+};
+
+/// Lo elegido en el diálogo de exportación.
+class SeleccionExportacion {
+  const SeleccionExportacion({
+    required this.formato,
+    required this.conjuntos,
+    this.kpis = const <String>[],
+  });
+
+  final FormatoReporte formato;
+  final List<String> conjuntos;
+
+  /// Vacío = todos los KPI.
+  final List<String> kpis;
 }
 
 /// Archivo descargado del backend listo para guardar.
@@ -35,12 +66,11 @@ class KpisRepository {
 
   final ApiClient _api;
 
-  String _query(FiltroKpi f, [FormatoReporte? formato]) => Uri(
+  String _query(FiltroKpi f) => Uri(
     queryParameters: <String, String>{
       'fecha_inicio': fechaApi(f.fechaInicio),
       'fecha_fin': fechaApi(f.fechaFin),
       'agrupacion': f.agrupacion.name,
-      if (formato != null) 'formato': formato.name,
     },
   ).query;
 
@@ -77,15 +107,22 @@ class KpisRepository {
         .toList();
   }
 
-  Future<Reporte> exportar(FiltroKpi filtro, FormatoReporte formato) async {
-    final nombre =
-        'kpis_${fechaApi(filtro.fechaInicio)}_${fechaApi(filtro.fechaFin)}'
-        '.${formato.name}';
-    final archivo = await _api.download(
-      '/kpis/exportar?${_query(filtro, formato)}',
-    );
+  Future<Reporte> exportar(FiltroKpi filtro, SeleccionExportacion s) async {
+    final consulta = Uri(
+      queryParameters: <String, String>{
+        'conjuntos': s.conjuntos.join(','),
+        'formato': s.formato.name,
+        'fecha_inicio': fechaApi(filtro.fechaInicio),
+        'fecha_fin': fechaApi(filtro.fechaFin),
+        if (s.kpis.isNotEmpty) 'kpis': s.kpis.join(','),
+      },
+    ).query;
+    final archivo = await _api.download('/exportaciones?$consulta');
     return Reporte(
-      nombre: archivo.nombre ?? nombre,
+      nombre:
+          archivo.nombre ??
+          'ecoruta_${fechaApi(filtro.fechaInicio)}_'
+              '${fechaApi(filtro.fechaFin)}.${s.formato.name}',
       bytes: archivo.bytes,
       tipo: archivo.tipo,
     );

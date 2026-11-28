@@ -12,9 +12,9 @@ import '../../../core/zoom/eco_scale.dart';
 import '../../rutas/data/rutas_repository.dart';
 import '../../rutas/domain/planta.dart';
 import '../application/kpis_notifier.dart';
-import '../data/kpis_repository.dart';
 import '../domain/kpi_dashboard.dart';
 import 'alertas_panel.dart';
+import 'exportar_dialog.dart';
 import 'kpi_card.dart';
 import 'parametros_kpi_dialog.dart';
 import '../../../core/format/zona_horaria.dart';
@@ -61,7 +61,7 @@ class _ControlesKpi extends ConsumerStatefulWidget {
 }
 
 class _ControlesKpiState extends ConsumerState<_ControlesKpi> {
-  FormatoReporte? _exportando;
+  bool _exportando = false;
 
   Future<void> _elegir({required bool inicio}) async {
     final f = ref.read(filtroKpiProvider);
@@ -83,20 +83,31 @@ class _ControlesKpiState extends ConsumerState<_ControlesKpi> {
     }
   }
 
-  Future<void> _exportar(FormatoReporte formato) async {
+  Future<void> _exportar(List<IndicadorKpi> kpis) async {
     final messenger = ScaffoldMessenger.of(context);
     final zoom = EcoZoomScope.of(context);
-    setState(() => _exportando = formato);
+    final f = ref.read(filtroKpiProvider);
+    final seleccion = await showExportarDialog(
+      context,
+      periodo:
+          '${fechaCorta(fechaApi(f.fechaInicio))} al '
+          '${fechaCorta(fechaApi(f.fechaFin))}',
+      kpis: kpis,
+    );
+    if (seleccion == null || !mounted) {
+      return;
+    }
+    setState(() => _exportando = true);
     try {
       final mensaje = await ref
           .read(kpiDashboardProvider.notifier)
-          .exportar(formato);
+          .exportar(seleccion);
       showEcoSnackBar(messenger, mensaje, zoom: zoom);
     } on ApiException catch (e) {
       showEcoSnackBar(messenger, e.message, zoom: zoom);
     } finally {
       if (mounted) {
-        setState(() => _exportando = null);
+        setState(() => _exportando = false);
       }
     }
   }
@@ -166,24 +177,19 @@ class _ControlesKpiState extends ConsumerState<_ControlesKpi> {
                 icon: const Icon(Icons.tune_rounded),
                 label: const Text('Parámetros generales'),
               ),
-              for (final FormatoReporte formato in FormatoReporte.values)
-                FilledButton.tonalIcon(
-                  onPressed: !listo || _exportando != null
-                      ? null
-                      : () => _exportar(formato),
-                  icon: _exportando == formato
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(
-                          formato == FormatoReporte.pdf
-                              ? Icons.picture_as_pdf_outlined
-                              : Icons.table_view_outlined,
-                        ),
-                  label: Text('Exportar ${formato.etiqueta}'),
-                ),
+              FilledButton.tonalIcon(
+                onPressed: !listo || _exportando
+                    ? null
+                    : () => _exportar(dashboard.kpis),
+                icon: _exportando
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.download_rounded),
+                label: const Text('Exportar'),
+              ),
             ],
           ),
           if (dashboard != null &&

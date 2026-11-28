@@ -60,10 +60,10 @@ class KpiDashboardNotifier extends AsyncNotifier<ConOrigen<KpiDashboard>> {
   }
 
   /// Exporta el reporte desde el backend y lo guarda en el dispositivo.
-  Future<String> exportar(FormatoReporte formato) async {
+  Future<String> exportar(SeleccionExportacion seleccion) async {
     final reporte = await ref
         .read(kpisRepositoryProvider)
-        .exportar(ref.read(filtroKpiProvider), formato);
+        .exportar(ref.read(filtroKpiProvider), seleccion);
     return ref.read(guardarArchivoProvider)(
       reporte.nombre,
       reporte.bytes,

@@ -714,7 +714,7 @@ void main() {
       tester,
       'Analítica',
       (metodo, ruta) {
-        if (ruta.startsWith('/kpis/exportar')) {
+        if (ruta.startsWith('/exportaciones')) {
           exportCalls++;
           if (exportCalls == 2) {
             return http.Response.bytes(
@@ -741,15 +741,25 @@ void main() {
       overrides: [guardarArchivoProvider.overrideWithValue(descargas.guardar)],
     );
 
-    await tester.tap(find.text('Exportar PDF'));
+    await tester.tap(find.text('Exportar'));
     await tester.pumpAndSettle();
-    expect(log.lines.last, startsWith('GET /kpis/exportar?'));
+    expect(find.textContaining('Período:'), findsOneWidget);
+    await tester.tap(find.text('Descargar'));
+    await tester.pumpAndSettle();
+    expect(log.lines.last, startsWith('GET /exportaciones?'));
     expect(log.lines.last, contains('formato=pdf'));
+    expect(log.lines.last, contains('conjuntos=kpis'));
     expect(descargas.archivos.first.$1, 'reporte_kpi.pdf');
 
-    await tester.tap(find.text('Exportar CSV'));
+    await tester.tap(find.text('Exportar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('CSV'));
+    await tester.tap(find.text('Choferes').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Descargar'));
     await tester.pumpAndSettle();
     expect(log.lines.last, contains('formato=csv'));
+    expect(log.lines.last, contains('conjuntos=kpis%2Cchoferes'));
     expect(descargas.archivos.last.$1, 'reporte_kpi.csv');
   });
 
