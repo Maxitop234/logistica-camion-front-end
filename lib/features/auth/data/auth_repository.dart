@@ -230,9 +230,9 @@ class AuthRepository {
     }
   }
 
-  /// Id del usuario dueño del [token] (`GET /auth/me`); null si no se pudo
-  /// consultar (sin red, token inválido o respuesta inesperada).
-  Future<int?> idDeUsuario(String token) async {
+  /// Id y nombre del perfil del dueño del [token] (`GET /auth/me`); null si no
+  /// se pudo consultar (sin red, token inválido o respuesta inesperada).
+  Future<({int? id, String? nombre})?> datosDeUsuario(String token) async {
     try {
       final response = await _client.get(
         _uri('/auth/me'),
@@ -246,9 +246,15 @@ class AuthRepository {
       }
       final json = jsonDecode(response.body);
       final data = json is Map<String, dynamic> ? (json['data'] ?? json) : null;
-      return data is Map<String, dynamic>
-          ? (data['id'] as num?)?.toInt()
-          : null;
+      if (data is! Map<String, dynamic>) {
+        return null;
+      }
+      final perfil = data['perfil'];
+      final nombre = perfil is Map<String, dynamic> ? perfil['nombre'] : null;
+      return (
+        id: (data['id'] as num?)?.toInt(),
+        nombre: nombre is String && nombre.trim().isNotEmpty ? nombre : null,
+      );
     } on http.ClientException {
       return null;
     } on FormatException {

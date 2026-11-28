@@ -477,7 +477,7 @@ class _TarjetaRevisionPdf extends StatelessWidget {
           Text(
             <String>[
               chofer.email,
-              'Clase ${chofer.licenciaClase}',
+              'Clase ${chofer.claseEtiqueta}',
               if (lic.subidaEn != null) fechaHoraLocal(lic.subidaEn!),
             ].join(' · '),
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),

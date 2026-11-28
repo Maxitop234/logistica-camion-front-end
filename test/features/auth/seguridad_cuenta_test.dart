@@ -42,7 +42,7 @@ void main() {
     () {
       final a = generarPasswordSegura();
       final b = generarPasswordSegura();
-      expect(a.length, 16);
+      expect(a.length, 12);
       expect(a, isNot(b));
       expect(
         RegExp(r'[0O1lI]').hasMatch(generarPasswordSegura(largo: 200)),

@@ -97,36 +97,17 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
   }
 
   Future<void> _verificar(Chofer chofer) async {
-    final confirmado = await showEcoDialog<bool>(
+    final clase = await showEcoDialog<String>(
       context: context,
-      builder: (BuildContext ctx) => AlertDialog(
-        actionsAlignment: MainAxisAlignment.center,
-        actionsOverflowAlignment: OverflowBarAlignment.center,
-        title: const Text('Confirmar verificación'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Text(
-            '¿Confirmas que validaste la Hoja de Vida del Conductor de '
-            '${chofer.nombre} y deseas marcar su licencia como verificada?',
-          ),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Marcar verificada'),
-          ),
-        ],
-      ),
+      builder: (BuildContext ctx) => _DialogoVerificar(chofer: chofer),
     );
-    if (confirmado != true || !mounted) {
+    if (clase == null || !mounted) {
       return;
     }
     await _ejecutarAccion(
-      () => ref.read(licenciaRepositoryProvider).verificarChofer(chofer.id),
+      () => ref
+          .read(licenciaRepositoryProvider)
+          .verificarChofer(chofer.id, licenciaClase: clase),
       'Licencia de ${chofer.nombre} marcada como verificada.',
     );
   }
@@ -278,7 +259,7 @@ class _ChoferLicenciaDialogState extends ConsumerState<_ChoferLicenciaDialog> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${chofer.email} · Clase ${chofer.licenciaClase}',
+                          '${chofer.email} · Clase ${chofer.claseEtiqueta}',
                           style: TextStyle(
                             fontSize: 14,
                             color: scheme.onSurfaceVariant,
@@ -618,6 +599,66 @@ class _MotivoRechazoLicenciaDialogState
             }
           },
           child: const Text('Confirmar rechazo'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Confirmación de la verificación: la clase de licencia es obligatoria.
+class _DialogoVerificar extends StatefulWidget {
+  const _DialogoVerificar({required this.chofer});
+
+  final Chofer chofer;
+
+  @override
+  State<_DialogoVerificar> createState() => _DialogoVerificarState();
+}
+
+class _DialogoVerificarState extends State<_DialogoVerificar> {
+  late String? _clase = widget.chofer.licenciaClase;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      actionsAlignment: MainAxisAlignment.center,
+      actionsOverflowAlignment: OverflowBarAlignment.center,
+      title: const Text('Confirmar verificación'),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 16,
+            children: <Widget>[
+              Text(
+                '¿Confirmas que validaste la Hoja de Vida del Conductor de '
+                '${widget.chofer.nombre} y deseas marcar su licencia como '
+                'verificada?',
+              ),
+              EcoSelectField<String?>(
+                label: 'Clase de licencia (obligatoria)',
+                value: _clase,
+                options: <String?, String>{
+                  null: 'Elige una clase',
+                  for (final String c in licenciaClases) c: c,
+                },
+                onChanged: (String? v) => setState(() => _clase = v),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: _clase == null
+              ? null
+              : () => Navigator.of(context).pop(_clase),
+          child: const Text('Marcar verificada'),
         ),
       ],
     );

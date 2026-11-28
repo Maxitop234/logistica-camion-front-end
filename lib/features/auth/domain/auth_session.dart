@@ -56,11 +56,12 @@ class AuthSession {
     int? userId,
     bool? debeCambiarPassword,
     bool? dosPasosActivo,
+    String? nombre,
   }) => AuthSession(
     token: token,
     role: role,
     email: email,
-    nombre: nombre,
+    nombre: nombre ?? this.nombre,
     isActive: isActive ?? this.isActive,
     avatar: avatar ?? this.avatar,
     userId: userId ?? this.userId,

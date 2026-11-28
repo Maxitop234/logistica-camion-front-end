@@ -326,7 +326,7 @@ class _ChoferCard extends StatelessWidget {
                       colorTexto: fgEstado,
                     ),
                     _ChipEtiqueta(
-                      texto: 'Licencia ${chofer.licenciaClase}',
+                      texto: 'Licencia ${chofer.claseEtiqueta}',
                       fondo: scheme.secondaryContainer,
                       colorTexto: scheme.onSecondaryContainer,
                     ),

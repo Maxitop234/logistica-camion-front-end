@@ -34,7 +34,8 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
   late final TextEditingController _email;
   final _password = TextEditingController();
   final _rut = TextEditingController();
-  late String _licencia;
+  String? _licencia;
+  bool _generarPassword = false;
   bool _pedirCambio = true;
   bool _passwordVisible = false;
   bool _saving = false;
@@ -49,7 +50,7 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
     _nombre = TextEditingController(text: c?.nombre);
     _telefono = TextEditingController(text: c?.telefono);
     _email = TextEditingController(text: c?.email);
-    _licencia = c?.licenciaClase ?? 'A4';
+    _licencia = c?.licenciaClase;
   }
 
   @override
@@ -202,13 +203,14 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                   titulo: _esEdicion ? 'Licencia' : 'Cuenta y licencia',
                   color: scheme.primary,
                 ),
-                EcoSelectField<String>(
+                EcoSelectField<String?>(
                   label: 'Clase de licencia',
                   value: _licencia,
-                  options: <String, String>{
+                  options: <String?, String>{
+                    null: 'Pendiente',
                     for (final String c in licenciaClases) c: c,
                   },
-                  onChanged: (String v) => setState(() => _licencia = v),
+                  onChanged: (String? v) => setState(() => _licencia = v),
                 ),
                 Divider(height: 12, color: scheme.outlineVariant),
                 _EncabezadoSeccion(
@@ -235,25 +237,49 @@ class _ChoferFormDialogState extends ConsumerState<_ChoferFormDialog> {
                     ),
                   ),
                 if (!_esEdicion) ...<Widget>[
+                  SegmentedButton<bool>(
+                    showSelectedIcon: true,
+                    style: const ButtonStyle(
+                      minimumSize: WidgetStatePropertyAll<Size>(Size(48, 48)),
+                    ),
+                    segments: const <ButtonSegment<bool>>[
+                      ButtonSegment<bool>(
+                        value: false,
+                        label: Text('Escribirla'),
+                      ),
+                      ButtonSegment<bool>(
+                        value: true,
+                        label: Text('Generarla'),
+                      ),
+                    ],
+                    selected: <bool>{_generarPassword},
+                    onSelectionChanged: (Set<bool> s) => setState(() {
+                      _generarPassword = s.first;
+                      _passwordVisible = s.first;
+                      _password.text = s.first ? generarPasswordSegura() : '';
+                    }),
+                  ),
                   CampoPassword(
                     key: ValueKey<bool>(_passwordVisible),
                     controller: _password,
                     label: 'Contraseña',
-                    helperText: 'Mínimo $largoMinimoPassword caracteres',
+                    helperText: _generarPassword
+                        ? 'Anótala: no se vuelve a mostrar'
+                        : 'Mínimo $largoMinimoPassword caracteres',
                     visibleInicial: _passwordVisible,
                     validator: validarPasswordNueva,
                   ),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => setState(() {
-                        _password.text = generarPasswordSegura();
-                        _passwordVisible = true;
-                      }),
-                      icon: const Icon(Icons.auto_fix_high),
-                      label: const Text('Generar contraseña segura'),
+                  if (_generarPassword)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(
+                          () => _password.text = generarPasswordSegura(),
+                        ),
+                        icon: const Icon(Icons.auto_fix_high),
+                        label: const Text('Generar otra'),
+                      ),
                     ),
-                  ),
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,

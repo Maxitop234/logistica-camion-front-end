@@ -106,7 +106,7 @@ void main() {
 
     expect(log.bodies.single, <String, Object?>{
       'nombre': 'Ana Rojas',
-      'licencia_clase': 'A4',
+      'licencia_clase': null,
       'telefono': null,
       'email': 'ana@ecoruta.test',
       'password': 'Zorro-Azul-4821',
@@ -132,8 +132,8 @@ void main() {
     await tester.enterText(campos.at(1), '12.345.678-5');
     await tester.enterText(campos.at(3), 'ana@ecoruta.test');
     expect(find.text('Pedir que la cambie al primer ingreso'), findsOneWidget);
-    await tester.ensureVisible(find.text('Generar contraseña segura'));
-    await tester.tap(find.text('Generar contraseña segura'));
+    await tester.ensureVisible(find.text('Generarla'));
+    await tester.tap(find.text('Generarla'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(
       find.text('Pedir que la cambie al primer ingreso'),
@@ -144,7 +144,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final cuerpo = log.bodies.single;
-    expect((cuerpo['password']! as String).length, 16);
+    expect((cuerpo['password']! as String).length, 12);
+    // Sin elegir clase, la licencia queda pendiente.
+    expect(cuerpo['licencia_clase'], isNull);
     expect(cuerpo['debe_cambiar_password'], false);
   });
 

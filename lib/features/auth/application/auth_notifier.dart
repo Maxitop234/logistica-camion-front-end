@@ -51,10 +51,9 @@ class AuthNotifier extends Notifier<AuthSession?> {
       return null;
     }
     final userId = prefs.getInt(_userIdKey);
-    if (userId == null) {
-      // Sesión guardada antes de persistir el id: se completa en segundo plano.
-      Future<void>.microtask(_completarUserId);
-    }
+    // En segundo plano: completa el id de sesiones antiguas y trae el nombre
+    // vigente del perfil (puede haber cambiado desde el último ingreso).
+    Future<void>.microtask(_refrescarPerfil);
     return AuthSession(
       token: token,
       role: role,
@@ -69,17 +68,32 @@ class AuthNotifier extends Notifier<AuthSession?> {
     );
   }
 
-  Future<void> _completarUserId() async {
+  Future<void> _refrescarPerfil() async {
     final actual = state;
-    if (actual == null || actual.userId != null) {
+    if (actual == null) {
       return;
     }
-    final id = await ref.read(authRepositoryProvider).idDeUsuario(actual.token);
-    if (id == null || !ref.mounted || state?.token != actual.token) {
+    final datos = await ref
+        .read(authRepositoryProvider)
+        .datosDeUsuario(actual.token);
+    if (datos == null || !ref.mounted || state?.token != actual.token) {
       return;
     }
-    await ref.read(sharedPreferencesProvider).setInt(_userIdKey, id);
-    state = state!.copyWith(userId: id);
+    final id = state!.userId ?? datos.id;
+    final nombre = datos.nombre ?? state!.nombre;
+    if (id == state!.userId && nombre == state!.nombre) {
+      return;
+    }
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (id != null) {
+      await prefs.setInt(_userIdKey, id);
+    }
+    if (nombre != null) {
+      await prefs.setString(_nombreKey, nombre);
+    }
+    if (ref.mounted && state?.token == actual.token) {
+      state = state!.copyWith(userId: id, nombre: nombre);
+    }
   }
 
   /// Inicia sesión y la guarda; lanza [AuthException] si falla. Devuelve el

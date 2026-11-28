@@ -54,8 +54,12 @@ class LicenciaRepository {
   Future<ArchivoDescargado> descargarPdfChofer(int choferId) =>
       _api.download('/choferes/$choferId/licencia/archivo');
 
-  Future<void> verificarChofer(int choferId) =>
-      _api.send('POST', '/choferes/$choferId/licencia/verificar');
+  Future<void> verificarChofer(int choferId, {required String licenciaClase}) =>
+      _api.send(
+        'POST',
+        '/choferes/$choferId/licencia/verificar',
+        body: <String, Object?>{'licencia_clase': licenciaClase},
+      );
 
   Future<void> desverificarChofer(int choferId) =>
       _api.send('POST', '/choferes/$choferId/licencia/desverificar');

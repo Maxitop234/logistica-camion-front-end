@@ -9,7 +9,7 @@ class Chofer {
     required this.email,
     required this.isActive,
     required this.nombre,
-    required this.licenciaClase,
+    this.licenciaClase,
     required this.disponible,
     this.telefono,
     this.debeCambiarPassword = false,
@@ -34,7 +34,7 @@ class Chofer {
       nombre: json['nombre'] as String,
       telefono: json['telefono'] as String?,
       debeCambiarPassword: json['debe_cambiar_password'] as bool? ?? false,
-      licenciaClase: json['licencia_clase'] as String,
+      licenciaClase: json['licencia_clase'] as String?,
       disponible: json['disponible'] as bool,
       camionId: camion?['id'] as int?,
       camionPatente: camion?['patente'] as String?,
@@ -55,7 +55,9 @@ class Chofer {
   final bool isActive;
   final String nombre;
   final String? telefono;
-  final String licenciaClase;
+
+  /// `null` mientras no se conozca («Pendiente»).
+  final String? licenciaClase;
   final bool disponible;
 
   /// Su contraseña es temporal: debe cambiarla al ingresar.
@@ -71,6 +73,8 @@ class Chofer {
 
   /// Ruta planificada o en curso que lo ocupa (null si está libre).
   final RutaQueOcupa? rutaActiva;
+
+  String get claseEtiqueta => licenciaClase ?? 'Pendiente';
 
   /// `true` si puede asignarse al camión [camionIdEditado]: no tiene camión o
   /// ya es el chofer de ese mismo camión.
