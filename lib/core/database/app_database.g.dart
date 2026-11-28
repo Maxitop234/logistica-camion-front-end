@@ -1105,12 +1105,340 @@ class PendingCollectionsOutboxCompanion
   }
 }
 
+class $PendingPingsTable extends PendingPings
+    with TableInfo<$PendingPingsTable, PendingPing> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingPingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _pingUuidMeta = const VerificationMeta(
+    'pingUuid',
+  );
+  @override
+  late final GeneratedColumn<String> pingUuid = GeneratedColumn<String>(
+    'ping_uuid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<int> userId = GeneratedColumn<int>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _capturadoEnMeta = const VerificationMeta(
+    'capturadoEn',
+  );
+  @override
+  late final GeneratedColumn<DateTime> capturadoEn = GeneratedColumn<DateTime>(
+    'capturado_en',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    pingUuid,
+    userId,
+    capturadoEn,
+    payload,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_pings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingPing> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('ping_uuid')) {
+      context.handle(
+        _pingUuidMeta,
+        pingUuid.isAcceptableOrUnknown(data['ping_uuid']!, _pingUuidMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pingUuidMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('capturado_en')) {
+      context.handle(
+        _capturadoEnMeta,
+        capturadoEn.isAcceptableOrUnknown(
+          data['capturado_en']!,
+          _capturadoEnMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_capturadoEnMeta);
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {pingUuid};
+  @override
+  PendingPing map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingPing(
+      pingUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ping_uuid'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_id'],
+      )!,
+      capturadoEn: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}capturado_en'],
+      )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $PendingPingsTable createAlias(String alias) {
+    return $PendingPingsTable(attachedDatabase, alias);
+  }
+}
+
+class PendingPing extends DataClass implements Insertable<PendingPing> {
+  final String pingUuid;
+
+  /// Usuario que las capturó; solo se envían con su sesión.
+  final int userId;
+  final DateTime capturadoEn;
+
+  /// Cuerpo JSON del ping.
+  final String payload;
+  const PendingPing({
+    required this.pingUuid,
+    required this.userId,
+    required this.capturadoEn,
+    required this.payload,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['ping_uuid'] = Variable<String>(pingUuid);
+    map['user_id'] = Variable<int>(userId);
+    map['capturado_en'] = Variable<DateTime>(capturadoEn);
+    map['payload'] = Variable<String>(payload);
+    return map;
+  }
+
+  PendingPingsCompanion toCompanion(bool nullToAbsent) {
+    return PendingPingsCompanion(
+      pingUuid: Value(pingUuid),
+      userId: Value(userId),
+      capturadoEn: Value(capturadoEn),
+      payload: Value(payload),
+    );
+  }
+
+  factory PendingPing.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingPing(
+      pingUuid: serializer.fromJson<String>(json['pingUuid']),
+      userId: serializer.fromJson<int>(json['userId']),
+      capturadoEn: serializer.fromJson<DateTime>(json['capturadoEn']),
+      payload: serializer.fromJson<String>(json['payload']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'pingUuid': serializer.toJson<String>(pingUuid),
+      'userId': serializer.toJson<int>(userId),
+      'capturadoEn': serializer.toJson<DateTime>(capturadoEn),
+      'payload': serializer.toJson<String>(payload),
+    };
+  }
+
+  PendingPing copyWith({
+    String? pingUuid,
+    int? userId,
+    DateTime? capturadoEn,
+    String? payload,
+  }) => PendingPing(
+    pingUuid: pingUuid ?? this.pingUuid,
+    userId: userId ?? this.userId,
+    capturadoEn: capturadoEn ?? this.capturadoEn,
+    payload: payload ?? this.payload,
+  );
+  PendingPing copyWithCompanion(PendingPingsCompanion data) {
+    return PendingPing(
+      pingUuid: data.pingUuid.present ? data.pingUuid.value : this.pingUuid,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      capturadoEn: data.capturadoEn.present
+          ? data.capturadoEn.value
+          : this.capturadoEn,
+      payload: data.payload.present ? data.payload.value : this.payload,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingPing(')
+          ..write('pingUuid: $pingUuid, ')
+          ..write('userId: $userId, ')
+          ..write('capturadoEn: $capturadoEn, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(pingUuid, userId, capturadoEn, payload);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingPing &&
+          other.pingUuid == this.pingUuid &&
+          other.userId == this.userId &&
+          other.capturadoEn == this.capturadoEn &&
+          other.payload == this.payload);
+}
+
+class PendingPingsCompanion extends UpdateCompanion<PendingPing> {
+  final Value<String> pingUuid;
+  final Value<int> userId;
+  final Value<DateTime> capturadoEn;
+  final Value<String> payload;
+  final Value<int> rowid;
+  const PendingPingsCompanion({
+    this.pingUuid = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.capturadoEn = const Value.absent(),
+    this.payload = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PendingPingsCompanion.insert({
+    required String pingUuid,
+    required int userId,
+    required DateTime capturadoEn,
+    required String payload,
+    this.rowid = const Value.absent(),
+  }) : pingUuid = Value(pingUuid),
+       userId = Value(userId),
+       capturadoEn = Value(capturadoEn),
+       payload = Value(payload);
+  static Insertable<PendingPing> custom({
+    Expression<String>? pingUuid,
+    Expression<int>? userId,
+    Expression<DateTime>? capturadoEn,
+    Expression<String>? payload,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (pingUuid != null) 'ping_uuid': pingUuid,
+      if (userId != null) 'user_id': userId,
+      if (capturadoEn != null) 'capturado_en': capturadoEn,
+      if (payload != null) 'payload': payload,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PendingPingsCompanion copyWith({
+    Value<String>? pingUuid,
+    Value<int>? userId,
+    Value<DateTime>? capturadoEn,
+    Value<String>? payload,
+    Value<int>? rowid,
+  }) {
+    return PendingPingsCompanion(
+      pingUuid: pingUuid ?? this.pingUuid,
+      userId: userId ?? this.userId,
+      capturadoEn: capturadoEn ?? this.capturadoEn,
+      payload: payload ?? this.payload,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (pingUuid.present) {
+      map['ping_uuid'] = Variable<String>(pingUuid.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<int>(userId.value);
+    }
+    if (capturadoEn.present) {
+      map['capturado_en'] = Variable<DateTime>(capturadoEn.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingPingsCompanion(')
+          ..write('pingUuid: $pingUuid, ')
+          ..write('userId: $userId, ')
+          ..write('capturadoEn: $capturadoEn, ')
+          ..write('payload: $payload, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $CachedRoutesTable cachedRoutes = $CachedRoutesTable(this);
   late final $PendingCollectionsOutboxTable pendingCollectionsOutbox =
       $PendingCollectionsOutboxTable(this);
+  late final $PendingPingsTable pendingPings = $PendingPingsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1118,6 +1446,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   List<DatabaseSchemaEntity> get allSchemaEntities => [
     cachedRoutes,
     pendingCollectionsOutbox,
+    pendingPings,
   ];
 }
 
@@ -1702,6 +2031,198 @@ typedef $$PendingCollectionsOutboxTableProcessedTableManager =
       PendingCollection,
       PrefetchHooks Function()
     >;
+typedef $$PendingPingsTableCreateCompanionBuilder =
+    PendingPingsCompanion Function({
+      required String pingUuid,
+      required int userId,
+      required DateTime capturadoEn,
+      required String payload,
+      Value<int> rowid,
+    });
+typedef $$PendingPingsTableUpdateCompanionBuilder =
+    PendingPingsCompanion Function({
+      Value<String> pingUuid,
+      Value<int> userId,
+      Value<DateTime> capturadoEn,
+      Value<String> payload,
+      Value<int> rowid,
+    });
+
+class $$PendingPingsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingPingsTable> {
+  $$PendingPingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get pingUuid => $composableBuilder(
+    column: $table.pingUuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get capturadoEn => $composableBuilder(
+    column: $table.capturadoEn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PendingPingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingPingsTable> {
+  $$PendingPingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get pingUuid => $composableBuilder(
+    column: $table.pingUuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get capturadoEn => $composableBuilder(
+    column: $table.capturadoEn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PendingPingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingPingsTable> {
+  $$PendingPingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get pingUuid =>
+      $composableBuilder(column: $table.pingUuid, builder: (column) => column);
+
+  GeneratedColumn<int> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get capturadoEn => $composableBuilder(
+    column: $table.capturadoEn,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+}
+
+class $$PendingPingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PendingPingsTable,
+          PendingPing,
+          $$PendingPingsTableFilterComposer,
+          $$PendingPingsTableOrderingComposer,
+          $$PendingPingsTableAnnotationComposer,
+          $$PendingPingsTableCreateCompanionBuilder,
+          $$PendingPingsTableUpdateCompanionBuilder,
+          (
+            PendingPing,
+            BaseReferences<_$AppDatabase, $PendingPingsTable, PendingPing>,
+          ),
+          PendingPing,
+          PrefetchHooks Function()
+        > {
+  $$PendingPingsTableTableManager(_$AppDatabase db, $PendingPingsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingPingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingPingsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingPingsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> pingUuid = const Value.absent(),
+                Value<int> userId = const Value.absent(),
+                Value<DateTime> capturadoEn = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingPingsCompanion(
+                pingUuid: pingUuid,
+                userId: userId,
+                capturadoEn: capturadoEn,
+                payload: payload,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String pingUuid,
+                required int userId,
+                required DateTime capturadoEn,
+                required String payload,
+                Value<int> rowid = const Value.absent(),
+              }) => PendingPingsCompanion.insert(
+                pingUuid: pingUuid,
+                userId: userId,
+                capturadoEn: capturadoEn,
+                payload: payload,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PendingPingsTable, PendingPing>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PendingPingsTable,
+                    PendingPing
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PendingPingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PendingPingsTable,
+      PendingPing,
+      $$PendingPingsTableFilterComposer,
+      $$PendingPingsTableOrderingComposer,
+      $$PendingPingsTableAnnotationComposer,
+      $$PendingPingsTableCreateCompanionBuilder,
+      $$PendingPingsTableUpdateCompanionBuilder,
+      (
+        PendingPing,
+        BaseReferences<_$AppDatabase, $PendingPingsTable, PendingPing>,
+      ),
+      PendingPing,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1713,4 +2234,6 @@ class $AppDatabaseManager {
         _db,
         _db.pendingCollectionsOutbox,
       );
+  $$PendingPingsTableTableManager get pendingPings =>
+      $$PendingPingsTableTableManager(_db, _db.pendingPings);
 }

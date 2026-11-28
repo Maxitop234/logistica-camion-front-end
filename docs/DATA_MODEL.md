@@ -61,3 +61,7 @@ Drift versión 3: `pending_collections` suma `tipo` (`recoleccion` | `combustibl
 ## Puntos en ruta
 
 `PuntoReciclaje.enRuta` (`en_ruta` de la API). En el mapa del admin cada chofer tiene un color (`core/theme/colores_chofer.dart`) y un número; el detalle y el sensor quedan bloqueados mientras dure.
+
+## Posiciones GPS pendientes
+
+Drift versión 4: tabla `pending_pings` (`ping_uuid`, `user_id`, `capturado_en`, `payload`). Las posiciones sin confirmar se retoman al abrir la app con la misma cuenta (máximo 2000).

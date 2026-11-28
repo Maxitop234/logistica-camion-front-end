@@ -66,7 +66,6 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
   late final TextEditingController _lng;
   late final TextEditingController _porcentaje;
   late final TextEditingController _altura;
-  late final TextEditingController _sensorCodigo;
   late final TextEditingController _observacion;
   late TipoPunto _tipo;
 
@@ -107,7 +106,6 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
     _altura = TextEditingController(
       text: (p?.alturaContenedorCm ?? 120).toStringAsFixed(0),
     );
-    _sensorCodigo = TextEditingController(text: p?.sensorCodigo);
     _observacion = TextEditingController();
     _tipo = p?.tipoPunto ?? TipoPunto.calle;
     _sectorId = p?.sectorId;
@@ -133,7 +131,6 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
     _lng.dispose();
     _porcentaje.dispose();
     _altura.dispose();
-    _sensorCodigo.dispose();
     _observacion.dispose();
     super.dispose();
   }
@@ -302,7 +299,6 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         return;
       }
 
-      final sensor = _sensorCodigo.text.trim();
       final nivel = _porcentaje.text.trim();
       // Sin nivel el punto queda "sin medición"; al editar solo se envía si cambió.
       final enviarNivel =
@@ -319,7 +315,6 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
         'altura_contenedor_cm': double.parse(
           _altura.text.trim().replaceAll(',', '.'),
         ),
-        'sensor_codigo': sensor.isEmpty ? null : sensor,
       };
 
       final PuntoReciclaje resultado;
@@ -672,11 +667,11 @@ class _PuntoFormDialogState extends ConsumerState<_PuntoFormDialog> {
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  TextFormField(
-                    controller: _sensorCodigo,
-                    decoration: const InputDecoration(
-                      labelText: 'Código ESP32 (opcional)',
-                      hintText: 'Ej. ESP32-P001',
+                  Text(
+                    'Los sensores se vinculan desde la sección «Sensores».',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
                 ],

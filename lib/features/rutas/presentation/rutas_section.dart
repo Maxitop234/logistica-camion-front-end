@@ -65,10 +65,12 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
   Future<void> _elegirFecha() async {
     final actual = ref.read(filtroRutasProvider).fecha;
     final hoy = hoyNegocio();
+    final primera = DateTime(hoy.year, hoy.month, hoy.day);
     final elegida = await showEcoDatePicker(
       context: context,
-      initialDate: actual,
-      firstDate: DateTime(hoy.year - 1),
+      initialDate: actual.isBefore(primera) ? primera : actual,
+      // No se generan rutas para días que ya pasaron.
+      firstDate: primera,
       lastDate: DateTime(hoy.year + 1, 12, 31),
     );
     if (elegida != null) {

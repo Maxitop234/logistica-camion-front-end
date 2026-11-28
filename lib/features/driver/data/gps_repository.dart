@@ -15,6 +15,18 @@ class GpsPingPayload {
     this.simulado = false,
   });
 
+  /// Reconstruye un ping guardado en el teléfono.
+  factory GpsPingPayload.fromJson(Map<String, dynamic> json) => GpsPingPayload(
+    pingUuid: json['ping_uuid'] as String,
+    rutaId: json['ruta_id'] as int,
+    latitud: (json['latitud'] as num).toDouble(),
+    longitud: (json['longitud'] as num).toDouble(),
+    velocidadKmh: (json['velocidad_kmh'] as num).toDouble(),
+    precisionM: (json['precision_m'] as num?)?.toDouble(),
+    capturadoEn: DateTime.parse(json['capturado_en'] as String),
+    simulado: json['simulado'] as bool? ?? false,
+  );
+
   final String pingUuid;
   final int rutaId;
   final double latitud;

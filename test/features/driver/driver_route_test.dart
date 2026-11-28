@@ -544,6 +544,29 @@ void main() {
     },
   );
 
+  testWidgets('no finaliza con recolecciones rechazadas sin confirmar', (
+    tester,
+  ) async {
+    final backend = _Backend(estado: 'en_curso')..codigoLote = 422;
+    await _pumpChofer(tester, backend);
+    await _irA(tester, 'Recolección');
+    await _marcarPrimera(tester);
+    // Se espera a que el aviso inferior no tape el botón.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await _irA(tester, 'Mi ruta');
+    await abrirSeccion(tester, 'Más acciones', visible: 'Finalizar ruta');
+    await tester.ensureVisible(find.text('Finalizar ruta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finalizar ruta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Hay recolecciones rechazadas'), findsOneWidget);
+    await tester.tap(find.text('Resolverlas'));
+    await tester.pumpAndSettle();
+    expect(backend.log.lines.where((l) => l.endsWith('/finalizar')), isEmpty);
+  });
+
   testWidgets('cerrar sesión con pendientes avisa y conserva la cola', (
     tester,
   ) async {

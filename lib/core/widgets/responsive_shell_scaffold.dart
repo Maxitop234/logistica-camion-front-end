@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers.dart';
 import '../theme/app_theme.dart';
 import '../zoom/eco_scale.dart';
 import 'eco_logo.dart';
@@ -104,6 +106,7 @@ class ResponsiveShellScaffold extends StatelessWidget {
             ),
             // En pantallas anchas los íconos de la cabecera son más grandes.
             actions: <Widget>[
+              _MarcaDatosDeEjemplo(isWide: isWide),
               if (perfil != null) ...<Widget>[
                 perfil!(isWide),
                 SizedBox(width: isWide ? 12 : 4),
@@ -156,6 +159,37 @@ class ResponsiveShellScaffold extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Marca discreta de la demostración; en la operación real no aparece.
+class _MarcaDatosDeEjemplo extends ConsumerWidget {
+  const _MarcaDatosDeEjemplo({required this.isWide});
+
+  final bool isWide;
+
+  static const String texto = 'Datos de ejemplo';
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(modoDemoProvider)) {
+      return const SizedBox.shrink();
+    }
+    final color = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Tooltip(
+      message: texto,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: isWide
+            ? Text(texto, style: TextStyle(fontSize: 14, color: color))
+            : Icon(
+                Icons.science_outlined,
+                size: 20,
+                color: color,
+                semanticLabel: texto,
+              ),
+      ),
     );
   }
 }

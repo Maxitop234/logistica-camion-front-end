@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/config/app_config.dart';
+import 'package:logistica_camion_front_end/core/providers.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_map.dart';
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/ruta_activa.dart';
@@ -59,6 +60,30 @@ void main() {
     expect(find.byTooltip('Configuración'), findsWidgets);
     expect(franja, findsNothing);
   });
+
+  for (final demo in <bool>[true, false]) {
+    testWidgets('la marca de datos de ejemplo ${demo ? '' : 'no '}aparece', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        overrides: [modoDemoProvider.overrideWithValue(demo)],
+        client: clientReturning(
+          (_) => jsonResponse(<String, Object?>{'data': <Object?>[]}),
+        ),
+        prefs: const <String, Object>{
+          'auth_token': '1|abc',
+          'auth_role': 'administrador',
+          'auth_email': 'admin@ecoruta.test',
+        },
+      );
+
+      expect(
+        find.byTooltip('Datos de ejemplo'),
+        demo ? findsOneWidget : findsNothing,
+      );
+    });
+  }
 
   testWidgets(
     'Ubicación de prueba en Configuración del chofer respeta estrictamente APP_DEMO_MODE',

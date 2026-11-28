@@ -57,13 +57,31 @@ class PendingCollectionsOutbox extends Table {
   Set<Column<Object>> get primaryKey => <Column<Object>>{syncUuid};
 }
 
+/// Posiciones GPS capturadas en ruta y aún no confirmadas por el backend:
+/// sobreviven al cierre de la app.
+class PendingPings extends Table {
+  TextColumn get pingUuid => text()();
+
+  /// Usuario que las capturó; solo se envían con su sesión.
+  IntColumn get userId => integer()();
+  DateTimeColumn get capturadoEn => dateTime()();
+
+  /// Cuerpo JSON del ping.
+  TextColumn get payload => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => <Column<Object>>{pingUuid};
+}
+
 /// Base de datos SQLite local del chofer.
-@DriftDatabase(tables: <Type>[CachedRoutes, PendingCollectionsOutbox])
+@DriftDatabase(
+  tables: <Type>[CachedRoutes, PendingCollectionsOutbox, PendingPings],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _abrir());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -80,6 +98,9 @@ class AppDatabase extends _$AppDatabase {
         final t = pendingCollectionsOutbox;
         await m.addColumn(t, t.tipo);
         await m.addColumn(t, t.datos);
+      }
+      if (desde < 4) {
+        await m.createTable(pendingPings);
       }
     },
   );
@@ -127,6 +148,31 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> borrarRutas() => delete(cachedRoutes).go();
+
+  // --- Cola de posiciones GPS ---
+
+  /// Tope de posiciones guardadas sin enviar; se descartan las más antiguas.
+  static const int maxPings = 2000;
+
+  Future<void> guardarPing(PendingPingsCompanion fila) async {
+    await into(pendingPings).insert(fila, mode: InsertMode.insertOrIgnore);
+    await customStatement(
+      'DELETE FROM pending_pings WHERE ping_uuid NOT IN '
+      '(SELECT ping_uuid FROM pending_pings ORDER BY capturado_en DESC LIMIT $maxPings)',
+    );
+  }
+
+  Future<List<PendingPing>> pingsPendientes(int userId) =>
+      (select(pendingPings)
+            ..where((PendingPings t) => t.userId.equals(userId))
+            ..orderBy(<OrderClauseGenerator<PendingPings>>[
+              (PendingPings t) => OrderingTerm.asc(t.capturadoEn),
+            ]))
+          .get();
+
+  Future<void> borrarPings(Iterable<String> uuids) => (delete(
+    pendingPings,
+  )..where((PendingPings t) => t.pingUuid.isIn(uuids))).go();
 
   // --- Cola de recolecciones ---
 

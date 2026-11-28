@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,9 +7,11 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/providers.dart';
 import '../../navegacion/domain/geo.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../../auth/application/auth_notifier.dart';
 import '../data/gps_location_source.dart';
 import '../data/gps_repository.dart';
 import 'ruta_activa_notifier.dart';
@@ -100,6 +103,32 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
   DateTime? _ultimaCapturaEncolada;
   int? _rutaActivaId;
   int _pasoDemo = 0;
+  int? _duenoCola;
+
+  /// La base local es un respaldo: si falla, la transmisión sigue en memoria.
+  Future<void> _enBase(Future<void> Function(AppDatabase db) accion) async {
+    try {
+      await accion(ref.read(appDatabaseProvider));
+    } on Object catch (_) {
+      // Sin base local solo se pierde la persistencia tras cerrar la app.
+    }
+  }
+
+  Future<void> _restaurar(int userId) => _enBase((AppDatabase db) async {
+    final guardados = await db.pingsPendientes(userId);
+    if (!ref.mounted || _duenoCola != userId || guardados.isEmpty) {
+      return;
+    }
+    final enMemoria = <String>{for (final p in _cola) p.pingUuid};
+    _cola.insertAll(0, <GpsPingPayload>[
+      for (final fila in guardados)
+        if (!enMemoria.contains(fila.pingUuid))
+          GpsPingPayload.fromJson(
+            jsonDecode(fila.payload) as Map<String, dynamic>,
+          ),
+    ]);
+    await _vaciarColaInterna();
+  });
 
   @override
   TransmisionGps? build() {
@@ -121,6 +150,16 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
 
     _detenerRecursos();
     ref.onDispose(_detenerRecursos);
+
+    // Lo que quedó sin enviar antes de cerrar la app se retoma al abrirla.
+    final userId = ref.watch(authProvider.select((s) => s?.userId));
+    if (userId != _duenoCola) {
+      _cola.clear();
+      _duenoCola = userId;
+      if (userId != null) {
+        unawaited(Future<void>.microtask(() => _restaurar(userId)));
+      }
+    }
 
     if (!datosRuta.enCurso || datosRuta.id == null) {
       _rutaActivaId = null;
@@ -335,18 +374,33 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
     if (_cola.length >= _maxColaPings) {
       _cola.removeAt(0);
     }
-    _cola.add(
-      GpsPingPayload(
-        pingUuid: _uuid.v4(),
-        rutaId: rutaId,
-        latitud: lectura.latitud,
-        longitud: lectura.longitud,
-        velocidadKmh: lectura.velocidadKmh,
-        precisionM: lectura.precisionM,
-        capturadoEn: lectura.capturadoEn,
-        simulado: lectura.simulado,
-      ),
+    final ping = GpsPingPayload(
+      pingUuid: _uuid.v4(),
+      rutaId: rutaId,
+      latitud: lectura.latitud,
+      longitud: lectura.longitud,
+      velocidadKmh: lectura.velocidadKmh,
+      precisionM: lectura.precisionM,
+      capturadoEn: lectura.capturadoEn,
+      simulado: lectura.simulado,
     );
+    _cola.add(ping);
+    final userId = _duenoCola;
+    if (userId != null) {
+      await _enBase(
+        (AppDatabase db) => db.guardarPing(
+          PendingPingsCompanion.insert(
+            pingUuid: ping.pingUuid,
+            userId: userId,
+            capturadoEn: ping.capturadoEn,
+            payload: jsonEncode(ping.toJson()),
+          ),
+        ),
+      );
+      if (!ref.mounted) {
+        return;
+      }
+    }
 
     state = state?.copyWith(
       posicion: GeoPunto(lectura.latitud, lectura.longitud),
@@ -368,6 +422,7 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
     try {
       await ref.read(gpsRepositoryProvider).enviarPings(lote);
       _cola.removeWhere((GpsPingPayload p) => uuids.contains(p.pingUuid));
+      await _enBase((AppDatabase db) => db.borrarPings(uuids));
       if (!ref.mounted) {
         return;
       }
@@ -382,6 +437,7 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
       // Rechazos definitivos (403 modo demo, 409 fuera de horario, 422) se descartan.
       if (e.statusCode == 403 || e.statusCode == 409 || e.statusCode == 422) {
         _cola.removeWhere((GpsPingPayload p) => uuids.contains(p.pingUuid));
+        await _enBase((AppDatabase db) => db.borrarPings(uuids));
       }
       if (!ref.mounted) {
         return;

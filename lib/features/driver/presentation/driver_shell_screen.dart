@@ -8,6 +8,7 @@ import '../../desvios/presentation/desvios_chofer_section.dart';
 import '../../licencia/application/licencia_notifiers.dart';
 import '../../licencia/presentation/mi_licencia_section.dart';
 import '../../settings/presentation/settings_screen.dart';
+import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
 import 'cola_offline_widgets.dart';
 import 'mi_ruta_section.dart';
@@ -32,6 +33,9 @@ class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // La transmisión GPS vive con el portal: retoma lo que quedó sin enviar
+    // aunque no haya ruta ni se abra «Mi ruta».
+    ref.listen(locationBroadcasterProvider, (_, _) {});
     final patente = ref.watch(
       rutaActivaProvider.select(
         (AsyncValue<JornadaChofer> j) => j.value?.ruta?.camionPatente,

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/abrir_seccion.dart';
 
 import 'package:http/http.dart' as http;
+import 'package:logistica_camion_front_end/core/database/app_database.dart';
 import 'package:logistica_camion_front_end/features/driver/application/location_broadcaster_notifier.dart';
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
 
@@ -216,4 +217,43 @@ void main() {
       );
     },
   );
+
+  testWidgets('envía al reabrir las posiciones que quedaron guardadas', (
+    tester,
+  ) async {
+    final db = memoryDatabase();
+    addTearDown(db.close);
+    await db.guardarPing(
+      PendingPingsCompanion.insert(
+        pingUuid: 'guardado-1',
+        userId: 1,
+        capturadoEn: DateTime.utc(2026, 11, 21, 9),
+        payload: jsonEncode(<String, Object?>{
+          'ping_uuid': 'guardado-1',
+          'ruta_id': 7,
+          'latitud': -38.73,
+          'longitud': -72.6,
+          'velocidad_kmh': 20,
+          'capturado_en': '2026-11-21T09:00:00.000Z',
+        }),
+      ),
+    );
+    final enviados = <String>[];
+
+    await pumpApp(
+      tester,
+      database: db,
+      prefs: <String, Object>{..._prefsChofer, 'auth_user_id': 1},
+      client: clientReturning((http.Request r) {
+        if (r.url.path.endsWith('/gps/ping')) {
+          enviados.add((jsonDecode(r.body) as Map)['ping_uuid'] as String);
+        }
+        return jsonResponse(<String, Object?>{'data': null});
+      }),
+    );
+    await tester.pumpAndSettle();
+
+    expect(enviados, <String>['guardado-1']);
+    expect(await db.pingsPendientes(1), isEmpty);
+  });
 }

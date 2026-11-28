@@ -3,6 +3,7 @@ import 'package:flutter_map/flutter_map.dart' show Marker;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
@@ -27,6 +28,7 @@ import '../../rutas/domain/ruta_activa.dart';
 import '../../navegacion/application/simulador_notifier.dart';
 import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
+import '../application/sync_outbox_service.dart';
 import 'cola_offline_widgets.dart';
 import 'parada_widgets.dart';
 
@@ -338,6 +340,42 @@ Future<void> _finalizar(
   WidgetRef ref,
   RutaActiva ruta,
 ) async {
+  final rechazadas = ref
+      .read(syncOutboxProvider)
+      .fallidas
+      .where((PendingCollection f) => f.rutaId == ruta.id)
+      .length;
+  if (rechazadas > 0) {
+    final seguir = await showEcoDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        actionsAlignment: MainAxisAlignment.center,
+        actionsOverflowAlignment: OverflowBarAlignment.center,
+        title: const Text('Hay recolecciones rechazadas'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Text(
+            '$rechazadas recolección(es) de esta ruta fueron rechazadas y no '
+            'están registradas. Resuélvelas (reintentar o descartar) antes de '
+            'finalizar, o confirma que quieres finalizar sin ellas.',
+          ),
+        ),
+        actions: <Widget>[
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Resolverlas'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Finalizar sin ellas'),
+          ),
+        ],
+      ),
+    );
+    if (seguir != true || !context.mounted) {
+      return;
+    }
+  }
   final pendientes = ruta.paradas.length - ruta.recolectadas;
   final ok = await showEcoDialog<bool>(
     context: context,
