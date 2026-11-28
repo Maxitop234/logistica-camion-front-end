@@ -75,7 +75,7 @@ class SemaforoKpiBadge extends StatelessWidget {
   }
 }
 
-/// Tarjeta compacta y desplegable para cada uno de los 11 KPI de negocio.
+/// Tarjeta compacta y desplegable para cada uno de los 12 KPI de negocio.
 class KpiBusinessCard extends StatefulWidget {
   const KpiBusinessCard({
     super.key,

@@ -439,6 +439,25 @@ class $PendingCollectionsOutboxTable extends PendingCollectionsOutbox
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _tipoMeta = const VerificationMeta('tipo');
+  @override
+  late final GeneratedColumn<String> tipo = GeneratedColumn<String>(
+    'tipo',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(tipoRecoleccion),
+  );
+  static const VerificationMeta _datosMeta = const VerificationMeta('datos');
+  @override
+  late final GeneratedColumn<String> datos = GeneratedColumn<String>(
+    'datos',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     syncUuid,
@@ -452,6 +471,8 @@ class $PendingCollectionsOutboxTable extends PendingCollectionsOutbox
     estado,
     proximoIntento,
     codigoError,
+    tipo,
+    datos,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -554,6 +575,18 @@ class $PendingCollectionsOutboxTable extends PendingCollectionsOutbox
         ),
       );
     }
+    if (data.containsKey('tipo')) {
+      context.handle(
+        _tipoMeta,
+        tipo.isAcceptableOrUnknown(data['tipo']!, _tipoMeta),
+      );
+    }
+    if (data.containsKey('datos')) {
+      context.handle(
+        _datosMeta,
+        datos.isAcceptableOrUnknown(data['datos']!, _datosMeta),
+      );
+    }
     return context;
   }
 
@@ -607,6 +640,14 @@ class $PendingCollectionsOutboxTable extends PendingCollectionsOutbox
         DriftSqlType.int,
         data['${effectivePrefix}codigo_error'],
       ),
+      tipo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tipo'],
+      )!,
+      datos: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}datos'],
+      ),
     );
   }
 
@@ -640,6 +681,12 @@ class PendingCollection extends DataClass
 
   /// Código HTTP del rechazo permanente.
   final int? codigoError;
+
+  /// `recoleccion` o `combustible` (comparten cola, reintentos y dueño).
+  final String tipo;
+
+  /// Cuerpo JSON de los registros que no son recolecciones.
+  final String? datos;
   const PendingCollection({
     required this.syncUuid,
     required this.rutaId,
@@ -652,6 +699,8 @@ class PendingCollection extends DataClass
     required this.estado,
     this.proximoIntento,
     this.codigoError,
+    required this.tipo,
+    this.datos,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -674,6 +723,10 @@ class PendingCollection extends DataClass
     }
     if (!nullToAbsent || codigoError != null) {
       map['codigo_error'] = Variable<int>(codigoError);
+    }
+    map['tipo'] = Variable<String>(tipo);
+    if (!nullToAbsent || datos != null) {
+      map['datos'] = Variable<String>(datos);
     }
     return map;
   }
@@ -699,6 +752,10 @@ class PendingCollection extends DataClass
       codigoError: codigoError == null && nullToAbsent
           ? const Value.absent()
           : Value(codigoError),
+      tipo: Value(tipo),
+      datos: datos == null && nullToAbsent
+          ? const Value.absent()
+          : Value(datos),
     );
   }
 
@@ -719,6 +776,8 @@ class PendingCollection extends DataClass
       estado: serializer.fromJson<String>(json['estado']),
       proximoIntento: serializer.fromJson<DateTime?>(json['proximoIntento']),
       codigoError: serializer.fromJson<int?>(json['codigoError']),
+      tipo: serializer.fromJson<String>(json['tipo']),
+      datos: serializer.fromJson<String?>(json['datos']),
     );
   }
   @override
@@ -736,6 +795,8 @@ class PendingCollection extends DataClass
       'estado': serializer.toJson<String>(estado),
       'proximoIntento': serializer.toJson<DateTime?>(proximoIntento),
       'codigoError': serializer.toJson<int?>(codigoError),
+      'tipo': serializer.toJson<String>(tipo),
+      'datos': serializer.toJson<String?>(datos),
     };
   }
 
@@ -751,6 +812,8 @@ class PendingCollection extends DataClass
     String? estado,
     Value<DateTime?> proximoIntento = const Value.absent(),
     Value<int?> codigoError = const Value.absent(),
+    String? tipo,
+    Value<String?> datos = const Value.absent(),
   }) => PendingCollection(
     syncUuid: syncUuid ?? this.syncUuid,
     rutaId: rutaId ?? this.rutaId,
@@ -767,6 +830,8 @@ class PendingCollection extends DataClass
         ? proximoIntento.value
         : this.proximoIntento,
     codigoError: codigoError.present ? codigoError.value : this.codigoError,
+    tipo: tipo ?? this.tipo,
+    datos: datos.present ? datos.value : this.datos,
   );
   PendingCollection copyWithCompanion(PendingCollectionsOutboxCompanion data) {
     return PendingCollection(
@@ -791,6 +856,8 @@ class PendingCollection extends DataClass
       codigoError: data.codigoError.present
           ? data.codigoError.value
           : this.codigoError,
+      tipo: data.tipo.present ? data.tipo.value : this.tipo,
+      datos: data.datos.present ? data.datos.value : this.datos,
     );
   }
 
@@ -807,7 +874,9 @@ class PendingCollection extends DataClass
           ..write('userId: $userId, ')
           ..write('estado: $estado, ')
           ..write('proximoIntento: $proximoIntento, ')
-          ..write('codigoError: $codigoError')
+          ..write('codigoError: $codigoError, ')
+          ..write('tipo: $tipo, ')
+          ..write('datos: $datos')
           ..write(')'))
         .toString();
   }
@@ -825,6 +894,8 @@ class PendingCollection extends DataClass
     estado,
     proximoIntento,
     codigoError,
+    tipo,
+    datos,
   );
   @override
   bool operator ==(Object other) =>
@@ -840,7 +911,9 @@ class PendingCollection extends DataClass
           other.userId == this.userId &&
           other.estado == this.estado &&
           other.proximoIntento == this.proximoIntento &&
-          other.codigoError == this.codigoError);
+          other.codigoError == this.codigoError &&
+          other.tipo == this.tipo &&
+          other.datos == this.datos);
 }
 
 class PendingCollectionsOutboxCompanion
@@ -856,6 +929,8 @@ class PendingCollectionsOutboxCompanion
   final Value<String> estado;
   final Value<DateTime?> proximoIntento;
   final Value<int?> codigoError;
+  final Value<String> tipo;
+  final Value<String?> datos;
   final Value<int> rowid;
   const PendingCollectionsOutboxCompanion({
     this.syncUuid = const Value.absent(),
@@ -869,6 +944,8 @@ class PendingCollectionsOutboxCompanion
     this.estado = const Value.absent(),
     this.proximoIntento = const Value.absent(),
     this.codigoError = const Value.absent(),
+    this.tipo = const Value.absent(),
+    this.datos = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PendingCollectionsOutboxCompanion.insert({
@@ -883,6 +960,8 @@ class PendingCollectionsOutboxCompanion
     this.estado = const Value.absent(),
     this.proximoIntento = const Value.absent(),
     this.codigoError = const Value.absent(),
+    this.tipo = const Value.absent(),
+    this.datos = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : syncUuid = Value(syncUuid),
        rutaId = Value(rutaId),
@@ -900,6 +979,8 @@ class PendingCollectionsOutboxCompanion
     Expression<String>? estado,
     Expression<DateTime>? proximoIntento,
     Expression<int>? codigoError,
+    Expression<String>? tipo,
+    Expression<String>? datos,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -914,6 +995,8 @@ class PendingCollectionsOutboxCompanion
       if (estado != null) 'estado': estado,
       if (proximoIntento != null) 'proximo_intento': proximoIntento,
       if (codigoError != null) 'codigo_error': codigoError,
+      if (tipo != null) 'tipo': tipo,
+      if (datos != null) 'datos': datos,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -930,6 +1013,8 @@ class PendingCollectionsOutboxCompanion
     Value<String>? estado,
     Value<DateTime?>? proximoIntento,
     Value<int?>? codigoError,
+    Value<String>? tipo,
+    Value<String?>? datos,
     Value<int>? rowid,
   }) {
     return PendingCollectionsOutboxCompanion(
@@ -944,6 +1029,8 @@ class PendingCollectionsOutboxCompanion
       estado: estado ?? this.estado,
       proximoIntento: proximoIntento ?? this.proximoIntento,
       codigoError: codigoError ?? this.codigoError,
+      tipo: tipo ?? this.tipo,
+      datos: datos ?? this.datos,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -984,6 +1071,12 @@ class PendingCollectionsOutboxCompanion
     if (codigoError.present) {
       map['codigo_error'] = Variable<int>(codigoError.value);
     }
+    if (tipo.present) {
+      map['tipo'] = Variable<String>(tipo.value);
+    }
+    if (datos.present) {
+      map['datos'] = Variable<String>(datos.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1004,6 +1097,8 @@ class PendingCollectionsOutboxCompanion
           ..write('estado: $estado, ')
           ..write('proximoIntento: $proximoIntento, ')
           ..write('codigoError: $codigoError, ')
+          ..write('tipo: $tipo, ')
+          ..write('datos: $datos, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1227,6 +1322,8 @@ typedef $$PendingCollectionsOutboxTableCreateCompanionBuilder =
       Value<String> estado,
       Value<DateTime?> proximoIntento,
       Value<int?> codigoError,
+      Value<String> tipo,
+      Value<String?> datos,
       Value<int> rowid,
     });
 typedef $$PendingCollectionsOutboxTableUpdateCompanionBuilder =
@@ -1242,6 +1339,8 @@ typedef $$PendingCollectionsOutboxTableUpdateCompanionBuilder =
       Value<String> estado,
       Value<DateTime?> proximoIntento,
       Value<int?> codigoError,
+      Value<String> tipo,
+      Value<String?> datos,
       Value<int> rowid,
     });
 
@@ -1306,6 +1405,16 @@ class $$PendingCollectionsOutboxTableFilterComposer
 
   ColumnFilters<int> get codigoError => $composableBuilder(
     column: $table.codigoError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tipo => $composableBuilder(
+    column: $table.tipo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get datos => $composableBuilder(
+    column: $table.datos,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -1373,6 +1482,16 @@ class $$PendingCollectionsOutboxTableOrderingComposer
     column: $table.codigoError,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get tipo => $composableBuilder(
+    column: $table.tipo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get datos => $composableBuilder(
+    column: $table.datos,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PendingCollectionsOutboxTableAnnotationComposer
@@ -1426,6 +1545,12 @@ class $$PendingCollectionsOutboxTableAnnotationComposer
     column: $table.codigoError,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get tipo =>
+      $composableBuilder(column: $table.tipo, builder: (column) => column);
+
+  GeneratedColumn<String> get datos =>
+      $composableBuilder(column: $table.datos, builder: (column) => column);
 }
 
 class $$PendingCollectionsOutboxTableTableManager
@@ -1485,6 +1610,8 @@ class $$PendingCollectionsOutboxTableTableManager
                 Value<String> estado = const Value.absent(),
                 Value<DateTime?> proximoIntento = const Value.absent(),
                 Value<int?> codigoError = const Value.absent(),
+                Value<String> tipo = const Value.absent(),
+                Value<String?> datos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingCollectionsOutboxCompanion(
                 syncUuid: syncUuid,
@@ -1498,6 +1625,8 @@ class $$PendingCollectionsOutboxTableTableManager
                 estado: estado,
                 proximoIntento: proximoIntento,
                 codigoError: codigoError,
+                tipo: tipo,
+                datos: datos,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1513,6 +1642,8 @@ class $$PendingCollectionsOutboxTableTableManager
                 Value<String> estado = const Value.absent(),
                 Value<DateTime?> proximoIntento = const Value.absent(),
                 Value<int?> codigoError = const Value.absent(),
+                Value<String> tipo = const Value.absent(),
+                Value<String?> datos = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingCollectionsOutboxCompanion.insert(
                 syncUuid: syncUuid,
@@ -1526,6 +1657,8 @@ class $$PendingCollectionsOutboxTableTableManager
                 estado: estado,
                 proximoIntento: proximoIntento,
                 codigoError: codigoError,
+                tipo: tipo,
+                datos: datos,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

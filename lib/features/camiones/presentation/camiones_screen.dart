@@ -10,6 +10,7 @@ import '../../../core/widgets/eco_card_grid.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/zoom/eco_scale.dart';
+import '../../combustible/presentation/cargas_camion_dialog.dart';
 import '../../licencia/domain/licencia_chofer.dart';
 import '../application/camiones_notifier.dart';
 import '../domain/camion.dart';
@@ -305,10 +306,34 @@ class _CamionCard extends StatelessWidget {
                         onSelected: (String accion) {
                           if (accion == 'baja') {
                             onDarDeBaja();
+                          } else if (accion == 'combustible') {
+                            showCargasCamionDialog(
+                              context,
+                              camionId: camion.id,
+                              patente: camion.patente,
+                            );
                           }
                         },
                         itemBuilder: (BuildContext ctx) =>
                             <PopupMenuEntry<String>>[
+                              const PopupMenuItem<String>(
+                                value: 'combustible',
+                                child: Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.local_gas_station_outlined,
+                                      size: 20,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Flexible(
+                                      child: Text(
+                                        'Combustible',
+                                        style: TextStyle(fontSize: 14),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                               PopupMenuItem<String>(
                                 value: 'baja',
                                 child: Row(

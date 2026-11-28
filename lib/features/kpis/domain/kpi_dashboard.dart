@@ -1,4 +1,4 @@
-/// Modelos de dominio del tablero de 11 KPI de negocio (`/api/v1/kpis/*`).
+/// Modelos de dominio del tablero de 12 KPI de negocio (`/api/v1/kpis/*`).
 library;
 
 /// Agrupación temporal para las series de tendencia.
@@ -12,7 +12,7 @@ enum Agrupacion {
   final String etiqueta;
 }
 
-/// Las 4 categorías de negocio en las que se agrupan los 11 KPI.
+/// Las 4 categorías de negocio en las que se agrupan los 12 KPI.
 enum CategoriaKpi {
   costos('costos', 'Costos'),
   nivelServicio('nivel_servicio', 'Nivel de servicio'),

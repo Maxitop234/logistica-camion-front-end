@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/database/app_database.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../combustible/data/combustible_repository.dart';
 import '../data/ruta_chofer_repository.dart';
 
 /// Estado de la cola offline de recolecciones del usuario con sesión activa.
@@ -188,6 +190,43 @@ class SyncOutboxService extends Notifier<SyncState> {
     return uuid;
   }
 
+  /// Agrega una carga de combustible a la misma cola (sin ruta ni punto; el
+  /// servidor decide el camión) e intenta enviarla.
+  Future<String> encolarCombustible({
+    required String tipo,
+    required double precioLitro,
+    required int monto,
+    required DateTime cargadaEn,
+  }) async {
+    final userId = _userId;
+    if (userId == null) {
+      throw const ApiException('Sin sesión: inicia sesión para registrar.');
+    }
+    final uuid = const Uuid().v4();
+    await _db.encolarRecoleccion(
+      PendingCollectionsOutboxCompanion.insert(
+        syncUuid: uuid,
+        rutaId: 0,
+        puntoId: 0,
+        collectedAt: cargadaEn,
+        userId: Value<int>(userId),
+        tipo: const Value<String>(tipoCombustible),
+        datos: Value<String?>(
+          jsonEncode(<String, Object?>{
+            'sync_uuid': uuid,
+            'tipo': tipo,
+            'precio_litro': precioLitro,
+            'monto': monto,
+            'cargada_en': cargadaEn.toUtc().toIso8601String(),
+          }),
+        ),
+      ),
+    );
+    await _refrescar(userId);
+    unawaited(sincronizar());
+    return uuid;
+  }
+
   /// Quita una recolección fallida de la cola (el chofer la descarta).
   Future<void> descartar(String syncUuid) async {
     await _db.quitarRecolecciones(<String>[syncUuid]);
@@ -237,19 +276,27 @@ class SyncOutboxService extends Notifier<SyncState> {
     }
     state = state.copyWith(sincronizando: true);
 
-    final porRuta = <int, List<PendingCollection>>{};
+    // Un lote por ruta; cada carga de combustible va sola.
+    final lotes = <String, List<PendingCollection>>{};
     for (final PendingCollection p in pendientes) {
-      porRuta.putIfAbsent(p.rutaId, () => <PendingCollection>[]).add(p);
+      final clave = p.tipo == tipoCombustible ? p.syncUuid : 'ruta:${p.rutaId}';
+      lotes.putIfAbsent(clave, () => <PendingCollection>[]).add(p);
     }
 
     String? error;
     final repo = ref.read(rutaChoferRepositoryProvider);
-    for (final MapEntry<int, List<PendingCollection>> lote in porRuta.entries) {
-      final uuids = lote.value
-          .map((PendingCollection p) => p.syncUuid)
-          .toList();
+    final combustible = ref.read(combustibleRepositoryProvider);
+    for (final List<PendingCollection> lote in lotes.values) {
+      final uuids = lote.map((PendingCollection p) => p.syncUuid).toList();
       try {
-        await repo.sincronizarLote(lote.key, lote.value);
+        final primero = lote.first;
+        if (primero.tipo == tipoCombustible) {
+          await combustible.registrar(
+            jsonDecode(primero.datos!) as Map<String, Object?>,
+          );
+        } else {
+          await repo.sincronizarLote(primero.rutaId, lote);
+        }
         await _db.quitarRecolecciones(uuids);
       } on ApiException catch (e) {
         if (e.statusCode == 401) {
@@ -258,11 +305,11 @@ class SyncOutboxService extends Notifier<SyncState> {
           error = 'La sesión expiró. Inicia sesión para enviar lo pendiente.';
           break;
         }
-        error = await _registrarRechazo(lote.value, uuids, e);
+        error = await _registrarRechazo(lote, uuids, e);
       } on FormatException {
         // Respuesta no interpretable: se conserva la cola y se reintenta.
         error = 'Respuesta inesperada del servidor. Se reintentará.';
-        await _registrarReintento(lote.value, uuids, error);
+        await _registrarReintento(lote, uuids, error);
       }
     }
 
@@ -301,9 +348,12 @@ class SyncOutboxService extends Notifier<SyncState> {
       return mensaje;
     }
     if (!esErrorReintentable(e.statusCode)) {
-      final mensaje = mensajeRechazo(e.statusCode, e.message);
+      // El texto para recolecciones no aplica a otros registros.
+      final mensaje = filas.first.tipo == tipoCombustible
+          ? e.message
+          : mensajeRechazo(e.statusCode, e.message);
       await _db.marcarFallidas(uuids, mensaje, codigo: e.statusCode);
-      return 'Una recolección no se pudo registrar: $mensaje';
+      return 'Un registro no se pudo enviar: $mensaje';
     }
     final mensaje = e.statusCode == null
         ? 'Sin conexión. Se reintentará automáticamente.'

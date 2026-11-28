@@ -53,3 +53,7 @@ Pendiente (FE-03): una cola `PendingGpsPings` para guardar las posiciones captur
 | `mapa_lista` | Pestaña de la lista del mapa (camiones o contenedores) | `lista_mapa_notifier.dart` |
 | `kpis_visibles`, `kpi_alertas_visible`, `kpi_alertas_revisadas` | Preferencias del tablero | `kpis_notifier.dart`, `alertas_notifier.dart` |
 | (FE-03) `device_id` | UUID de instalación para `X-Device-Id` | nuevo |
+
+## Cola offline: cargas de combustible
+
+Drift versión 3: `pending_collections` suma `tipo` (`recoleccion` | `combustible`) y `datos` (JSON). Las cargas usan la misma cola (dueño, reintentos y fallidas) y se envían a `POST /chofer/cargas-combustible`.

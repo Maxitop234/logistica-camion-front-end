@@ -221,7 +221,8 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                         : 'No: camión propio, sin costo de arriendo',
                   ),
                   value: _arrendado,
-                  onChanged: (bool? v) => setState(() => _arrendado = v ?? true),
+                  onChanged: (bool? v) =>
+                      setState(() => _arrendado = v ?? true),
                 ),
                 if (_arrendado)
                   TextFormField(

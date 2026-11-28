@@ -25,11 +25,11 @@ Future<void> cerrarSesionChofer(BuildContext context, WidgetRef ref) async {
   final confirmar = await showEcoDialog<bool>(
     context: context,
     builder: (BuildContext ctx) => AlertDialog(
-      title: const Text('Hay recolecciones sin enviar'),
+      title: const Text('Hay registros sin enviar'),
       content: Text(
         [
           if (sync.pendientes > 0)
-            '${sync.pendientes} recolección(es) aún no llegan al servidor.',
+            '${sync.pendientes} registro(s) aún no llegan al servidor.',
           if (sync.fallidas.isNotEmpty)
             '${sync.fallidas.length} fue(ron) rechazada(s) y espera(n) tu '
                 'decisión.',
@@ -69,6 +69,9 @@ class RecoleccionesFallidasCard extends ConsumerWidget {
     final paradas =
         ref.watch(rutaActivaProvider).value?.ruta?.paradas ?? const <Parada>[];
     String nombre(PendingCollection f) {
+      if (f.tipo == tipoCombustible) {
+        return 'Carga de combustible';
+      }
       for (final Parada p in paradas) {
         if (p.puntoId == f.puntoId) {
           return p.nombre;
@@ -95,8 +98,7 @@ class RecoleccionesFallidasCard extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '${fallidas.length} recolección(es) no se pudieron '
-                      'registrar',
+                      '${fallidas.length} registro(s) no se pudieron enviar',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
@@ -164,7 +166,7 @@ class AvisoColaRetenida extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: EcoCard(
         child: Text(
-          'Hay $n recolección(es) de otra cuenta guardadas en este teléfono. '
+          'Hay $n registro(s) de otra cuenta guardados en este teléfono. '
           'Se enviarán cuando esa cuenta vuelva a iniciar sesión.',
           style: TextStyle(
             fontSize: 14,

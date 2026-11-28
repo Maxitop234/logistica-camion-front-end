@@ -47,6 +47,12 @@ class PendingCollectionsOutbox extends Table {
   /// Código HTTP del rechazo permanente.
   IntColumn get codigoError => integer().nullable()();
 
+  /// `recoleccion` o `combustible` (comparten cola, reintentos y dueño).
+  TextColumn get tipo => text().withDefault(const Constant(tipoRecoleccion))();
+
+  /// Cuerpo JSON de los registros que no son recolecciones.
+  TextColumn get datos => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => <Column<Object>>{syncUuid};
 }
@@ -57,7 +63,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _abrir());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -69,6 +75,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(t, t.estado);
         await m.addColumn(t, t.proximoIntento);
         await m.addColumn(t, t.codigoError);
+      }
+      if (desde < 3) {
+        final t = pendingCollectionsOutbox;
+        await m.addColumn(t, t.tipo);
+        await m.addColumn(t, t.datos);
       }
     },
   );
@@ -231,6 +242,10 @@ class AppDatabase extends _$AppDatabase {
         ),
       );
 }
+
+/// Valores de `pending_collections.tipo`.
+const String tipoRecoleccion = 'recoleccion';
+const String tipoCombustible = 'combustible';
 
 /// Valores de `pending_collections.estado`.
 const String estadoPendiente = 'pendiente';

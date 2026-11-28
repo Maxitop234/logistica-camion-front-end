@@ -6,6 +6,7 @@ import '../../../core/format/formatos.dart';
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../combustible/presentation/registrar_carga_dialog.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../application/ruta_activa_notifier.dart';
 import '../application/sync_outbox_service.dart';
@@ -41,6 +42,15 @@ class RecoleccionSection extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         const SyncEstadoCard(),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => showRegistrarCargaDialog(context),
+            icon: const Icon(Icons.local_gas_station_rounded),
+            label: const Text('Registrar carga de combustible'),
+          ),
+        ),
         const SizedBox(height: 16),
         const RecoleccionesFallidasCard(),
         const AvisoColaRetenida(),
@@ -125,7 +135,7 @@ class SyncEstadoCard extends ConsumerWidget {
                 child: Text(
                   alDia
                       ? 'Todo sincronizado'
-                      : '${sync.pendientes} recolección(es) por sincronizar',
+                      : '${sync.pendientes} registro(s) por sincronizar',
                   style: Theme.of(context).textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),

@@ -52,7 +52,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       icon: Icons.insert_chart_outlined_rounded,
       activeIcon: Icons.insert_chart_rounded,
       subtitle:
-          '11 indicadores de costos, nivel de servicio, operación y choferes.',
+          '12 indicadores de costos, nivel de servicio, operación y choferes.',
     ),
     _AdminSectionMeta(
       title: 'Camiones',

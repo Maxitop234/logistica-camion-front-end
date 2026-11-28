@@ -280,7 +280,7 @@ void main() {
     await _marcarPrimera(tester);
 
     // La interfaz se actualiza aunque no haya red.
-    expect(find.text('1 recolección(es) por sincronizar'), findsOneWidget);
+    expect(find.text('1 registro(s) por sincronizar'), findsOneWidget);
     expect(find.textContaining('por sincronizar ·'), findsNothing);
     expect(find.textContaining('· por sincronizar'), findsOneWidget);
     expect(
@@ -528,7 +528,7 @@ void main() {
       await _irA(tester, 'Recolección');
       await _marcarPrimera(tester);
 
-      expect(find.textContaining('no se pudieron registrar'), findsOneWidget);
+      expect(find.textContaining('no se pudieron enviar'), findsOneWidget);
       expect(find.textContaining('La ruta debe estar en curso'), findsWidgets);
       // No se reintenta sola: un único envío.
       expect(
@@ -540,7 +540,7 @@ void main() {
 
       await tester.tap(find.text('Descartar'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('no se pudieron registrar'), findsNothing);
+      expect(find.textContaining('no se pudieron enviar'), findsNothing);
     },
   );
 
@@ -557,7 +557,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Cerrar sesión'));
     await tester.pumpAndSettle();
-    expect(find.text('Hay recolecciones sin enviar'), findsOneWidget);
+    expect(find.text('Hay registros sin enviar'), findsOneWidget);
 
     await tester.tap(find.text('Volver'));
     await tester.pumpAndSettle();

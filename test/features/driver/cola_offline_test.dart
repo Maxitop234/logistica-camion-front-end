@@ -20,9 +20,17 @@ class _Servidor {
       http.Response('{"data":{}}', 200);
   final List<String> tokens = <String>[];
   int envios = 0;
+  final List<Object?> cargas = <Object?>[];
 
   http.Client get client => MockClient((http.Request r) async {
     final ruta = r.url.path.replaceFirst('/api/v1', '');
+    if (ruta == '/chofer/cargas-combustible') {
+      final respuestaCarga = respuesta(r);
+      if (respuestaCarga.statusCode < 300) {
+        cargas.add(jsonDecode(r.body));
+      }
+      return respuestaCarga;
+    }
     if (ruta.endsWith('/sincronizar-lote')) {
       envios++;
       tokens.add(r.headers['Authorization'] ?? '');
@@ -95,6 +103,36 @@ http.Response _error(int codigo, String mensaje) =>
     http.Response(jsonEncode(<String, Object?>{'message': mensaje}), codigo);
 
 void main() {
+  test(
+    'la carga de combustible usa la cola offline y se envía una vez',
+    () async {
+      final e = await _entorno();
+      e.servidor.respuesta = (_) => throw http.ClientException('sin señal');
+
+      final uuid = await e.cola.encolarCombustible(
+        tipo: 'diesel',
+        precioLitro: 1250,
+        monto: 50000,
+        cargadaEn: DateTime.utc(2026, 11, 20, 15),
+      );
+      await e.cola.sincronizar();
+      expect(e.estado.pendientes, 1);
+      expect(e.servidor.cargas, isEmpty);
+
+      e.servidor.respuesta = (_) => http.Response('{"data":{}}', 201);
+      await e.cola.sincronizar();
+
+      expect(e.estado.pendientes, 0);
+      expect(e.servidor.cargas.single, <String, Object?>{
+        'sync_uuid': uuid,
+        'tipo': 'diesel',
+        'precio_litro': 1250,
+        'monto': 50000,
+        'cargada_en': '2026-11-20T15:00:00.000Z',
+      });
+    },
+  );
+
   group('errores 4xx no reintentables', () {
     for (final (int codigo, String texto) in <(int, String)>[
       (403, 'no corresponde a tu cuenta'),

@@ -423,7 +423,7 @@ void main() {
       // Encabezado actualizado sin KPI-01..06 ni tonelaje.
       expect(
         find.text(
-          '11 indicadores de costos, nivel de servicio, operación y choferes.',
+          '12 indicadores de costos, nivel de servicio, operación y choferes.',
         ),
         findsOneWidget,
       );
