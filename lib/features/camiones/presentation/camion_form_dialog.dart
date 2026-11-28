@@ -35,6 +35,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
   late final TextEditingController _rendimiento;
   late final TextEditingController _arriendoDiario;
   int? _choferId;
+  bool _arrendado = true;
   bool _saving = false;
   String? _error;
 
@@ -56,6 +57,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
       text: c?.costoArriendoDiario?.toString() ?? '',
     );
     _choferId = c?.choferId;
+    _arrendado = c?.arrendado ?? true;
   }
 
   @override
@@ -87,7 +89,10 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
       'anio': int.parse(_anio.text.trim()),
       'capacidad_kg': double.parse(_capacidad.text.trim().replaceAll(',', '.')),
       'rendimiento_km_l': rendTexto.isEmpty ? null : double.parse(rendTexto),
-      'costo_arriendo_diario': arrTexto.isEmpty ? null : int.parse(arrTexto),
+      'arrendado': _arrendado,
+      'costo_arriendo_diario': !_arrendado || arrTexto.isEmpty
+          ? null
+          : int.parse(arrTexto),
       if (_esEdicion) 'chofer_actual_id': _choferId,
     };
     try {
@@ -206,24 +211,37 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                         : null;
                   },
                 ),
-                TextFormField(
-                  controller: _arriendoDiario,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: r'Arriendo diario ($/día)',
-                    hintText: 'Ej. 95000',
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Arrendado'),
+                  subtitle: Text(
+                    _arrendado
+                        ? 'Sí: tiene costo de arriendo diario'
+                        : 'No: camión propio, sin costo de arriendo',
                   ),
-                  validator: (String? v) {
-                    final t = (v ?? '').trim();
-                    if (t.isEmpty) {
-                      return null;
-                    }
-                    final n = int.tryParse(t);
-                    return (n == null || n < 0)
-                        ? 'Ingresa un monto entero mayor o igual a 0'
-                        : null;
-                  },
+                  value: _arrendado,
+                  onChanged: (bool? v) => setState(() => _arrendado = v ?? true),
                 ),
+                if (_arrendado)
+                  TextFormField(
+                    controller: _arriendoDiario,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: r'Arriendo diario ($/día)',
+                      hintText: 'Ej. 95000',
+                    ),
+                    validator: (String? v) {
+                      final t = (v ?? '').trim();
+                      if (t.isEmpty) {
+                        return null;
+                      }
+                      final n = int.tryParse(t);
+                      return (n == null || n < 0)
+                          ? 'Ingresa un monto entero mayor o igual a 0'
+                          : null;
+                    },
+                  ),
                 if (_esEdicion) ...<Widget>[
                   Divider(height: 12, color: scheme.outlineVariant),
                   _EncabezadoSeccion(

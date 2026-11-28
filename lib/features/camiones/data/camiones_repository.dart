@@ -21,6 +21,13 @@ class CamionesRepository {
   Future<void> actualizar(int id, Map<String, Object?> datos) =>
       _api.send('PUT', '/camiones/$id', body: datos);
 
+  Future<void> actualizarEnMasa(List<int> ids, Map<String, Object?> datos) =>
+      _api.send(
+        'PATCH',
+        '/camiones/masivo',
+        body: <String, Object?>{'camion_ids': ids, ...datos},
+      );
+
   /// Desactiva el camión (baja lógica en el backend). El [motivo] viaja en el
   /// cuerpo; el backend actual lo ignora y su lógica no cambia.
   Future<void> desactivar(int id, {required String motivo}) => _api.send(

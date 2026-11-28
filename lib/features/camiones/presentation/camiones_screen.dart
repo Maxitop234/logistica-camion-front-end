@@ -14,6 +14,7 @@ import '../../licencia/domain/licencia_chofer.dart';
 import '../application/camiones_notifier.dart';
 import '../domain/camion.dart';
 import 'camion_form_dialog.dart';
+import 'camiones_masivo_dialog.dart';
 import 'desactivar_camion_dialog.dart';
 
 /// Mantenedor de camiones en grilla responsiva: listar, crear, editar,
@@ -122,6 +123,16 @@ class _CamionesScreenState extends ConsumerState<CamionesScreen> {
         EcoEncabezadoSeccion(
           titulo: 'Camiones',
           acciones: <Widget>[
+            OutlinedButton.icon(
+              onPressed: (camiones.value?.isEmpty ?? true)
+                  ? null
+                  : () => showCamionesMasivoDialog(
+                      context,
+                      camiones: camiones.value!,
+                    ),
+              icon: const Icon(Icons.checklist_rounded),
+              label: const Text('Capacidad y arriendo'),
+            ),
             FilledButton.icon(
               onPressed: () => showCamionFormDialog(context),
               icon: const Icon(Icons.add),
@@ -382,18 +393,22 @@ class _CamionCard extends StatelessWidget {
                   etiqueta: 'Chofer',
                   valor: camion.choferNombre ?? 'Sin asignar',
                 ),
-                if (camion.rendimientoKmL != null ||
-                    camion.costoArriendoDiario != null) ...<Widget>[
+                const SizedBox(height: 8),
+                EcoDatoFila(
+                  icon: Icons.request_quote_outlined,
+                  etiqueta: 'Arrendado',
+                  valor: !camion.arrendado
+                      ? 'No (propio)'
+                      : camion.costoArriendoDiario == null
+                      ? 'Sí'
+                      : 'Sí · \$${camion.costoArriendoDiario}/día',
+                ),
+                if (camion.rendimientoKmL != null) ...<Widget>[
                   const SizedBox(height: 8),
                   EcoDatoFila(
                     icon: Icons.local_gas_station_outlined,
-                    etiqueta: 'Costos',
-                    valor: <String>[
-                      if (camion.rendimientoKmL != null)
-                        '${camion.rendimientoKmL!.toStringAsFixed(1)} km/L',
-                      if (camion.costoArriendoDiario != null)
-                        '\$${camion.costoArriendoDiario}/día',
-                    ].join(' · '),
+                    etiqueta: 'Rendimiento',
+                    valor: '${camion.rendimientoKmL!.toStringAsFixed(1)} km/L',
                   ),
                 ],
                 const SizedBox(height: 12),

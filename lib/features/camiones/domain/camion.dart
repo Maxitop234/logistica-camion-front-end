@@ -41,6 +41,7 @@ class Camion {
     required this.capacidadKg,
     this.rendimientoKmL,
     this.costoArriendoDiario,
+    this.arrendado = true,
     required this.estadoOperativo,
     this.choferId,
     this.choferNombre,
@@ -63,6 +64,7 @@ class Camion {
           ? null
           : double.tryParse(json['rendimiento_km_l'].toString()),
       costoArriendoDiario: (json['costo_arriendo_diario'] as num?)?.toInt(),
+      arrendado: json['arrendado'] as bool? ?? true,
       estadoOperativo: json['estado_operativo'] as String,
       choferId: chofer?['id'] as int?,
       choferNombre: chofer?['nombre'] as String?,
@@ -82,6 +84,9 @@ class Camion {
   final double capacidadKg;
   final double? rendimientoKmL;
   final int? costoArriendoDiario;
+
+  /// Un camión propio no tiene costo de arriendo.
+  final bool arrendado;
   final String estadoOperativo;
   final int? choferId;
   final String? choferNombre;

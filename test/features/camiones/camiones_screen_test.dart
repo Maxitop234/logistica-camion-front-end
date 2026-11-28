@@ -137,10 +137,45 @@ void main() {
       'anio': 2020,
       'capacidad_kg': 5500.5,
       'rendimiento_km_l': 4.5,
+      'arrendado': true,
       'costo_arriendo_diario': 95000,
     });
     expect(find.text('Guardar'), findsNothing);
-    expect(find.text('4.5 km/L · \$95000/día'), findsOneWidget);
+    expect(find.text('4.5 km/L'), findsOneWidget);
+    expect(find.text('Sí · \$95000/día'), findsOneWidget);
+  });
+
+  testWidgets('«Capacidad y arriendo» aplica solo a los camiones marcados', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(tester, 'Camiones', (metodo, _) {
+      if (metodo == 'PATCH') {
+        return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      }
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[
+          _camion(),
+          <String, Object?>{..._camion(patente: 'BB2222'), 'id': 2},
+        ],
+      });
+    });
+
+    await tester.tap(find.text('Capacidad y arriendo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Camiones (2 de 2)'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).at(0), '3500');
+    await tester.ensureVisible(find.textContaining('BB2222 ·'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('BB2222 ·'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aplicar'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines, contains('PATCH /camiones/masivo'));
+    expect(log.bodies.single, <String, Object?>{
+      'camion_ids': <Object?>[1],
+      'capacidad_kg': 3500.0,
+    });
   });
 
   testWidgets('muestra el error de validación del backend en el formulario', (
