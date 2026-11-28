@@ -43,7 +43,9 @@ Future<RequestLog> pumpAdminSection(
       log.lines.add(
         '${r.method} $ruta${r.url.hasQuery ? '?${r.url.query}' : ''}',
       );
-      if (r.body.isNotEmpty) {
+      // Las subidas multipart no son JSON.
+      if (r.body.isNotEmpty &&
+          !(r.headers['content-type'] ?? '').startsWith('multipart/')) {
         log.bodies.add(jsonDecode(r.body) as Map<String, dynamic>);
       }
       return handler(r.method, ruta);

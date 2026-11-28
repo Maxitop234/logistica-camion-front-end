@@ -72,6 +72,7 @@ class ApiClient {
     required String field,
     required String filename,
     required Uint8List bytes,
+    Map<String, String> fields = const <String, String>{},
   }) async {
     final request = http.MultipartRequest(
       'POST',
@@ -82,6 +83,7 @@ class ApiClient {
     if (bearer != null) {
       request.headers['Authorization'] = 'Bearer $bearer';
     }
+    request.fields.addAll(fields);
     request.files.add(
       http.MultipartFile.fromBytes(field, bytes, filename: filename),
     );

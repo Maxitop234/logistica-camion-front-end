@@ -9,6 +9,10 @@ import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
+import '../../../core/zoom/eco_overlays.dart';
+import '../../importaciones/data/importaciones_repository.dart';
+import '../../importaciones/presentation/importar_dialog.dart';
+import '../../importaciones/presentation/sin_ubicacion_card.dart';
 import '../../puntos/application/puntos_notifiers.dart';
 import '../../puntos/domain/punto_reciclaje.dart';
 import '../../puntos/domain/sector.dart';
@@ -39,6 +43,9 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
   GeoPunto? _previewNuevoPunto;
   TrazaRuta? _trazaActiva;
 
+  /// Punto importado que se está ubicando con un toque en el mapa.
+  PuntoSinUbicacion? _porUbicar;
+
   Future<void> _abrirCrearEn(GeoPunto posicion) async {
     setState(() => _previewNuevoPunto = posicion);
     await showPuntoFormDialog(context, posicionInicial: posicion);
@@ -49,6 +56,31 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
       _modoNuevoPunto = false;
       _previewNuevoPunto = null;
     });
+  }
+
+  Future<void> _ubicar(GeoPunto posicion) async {
+    final pendiente = _porUbicar!;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _porUbicar = null);
+    try {
+      await ref
+          .read(apiClientProvider)
+          .send(
+            'POST',
+            '/puntos-por-ubicar/${pendiente.id}/ubicar',
+            body: <String, Object?>{
+              'latitud': posicion.latitud,
+              'longitud': posicion.longitud,
+            },
+          );
+      if (mounted) {
+        ref.invalidate(puntosSinUbicacionProvider);
+        _actualizarTodo();
+        showEcoSnackBar(messenger, '«${pendiente.nombre}» quedó en el mapa.');
+      }
+    } on ApiException catch (e) {
+      showEcoSnackBar(messenger, e.message);
+    }
   }
 
   void _alternarModoNuevoPunto() {
@@ -142,6 +174,20 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('Actualizar'),
             ),
+            OutlinedButton.icon(
+              onPressed: () async {
+                if (await showImportarDialog(
+                  context,
+                  tipo: TipoImportacion.puntos,
+                )) {
+                  ref.invalidate(sectoresProvider);
+                  ref.invalidate(puntosSinUbicacionProvider);
+                  _actualizarTodo();
+                }
+              },
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Importar puntos'),
+            ),
             if (_modoNuevoPunto)
               OutlinedButton.icon(
                 onPressed: _alternarModoNuevoPunto,
@@ -208,6 +254,24 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (_porUbicar case final PuntoSinUbicacion p?) ...<Widget>[
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      'Toca el mapa para ubicar «${p.nombre}».',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => setState(() => _porUbicar = null),
+                      child: const Text('Cancelar'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
               ],
@@ -299,7 +363,9 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 claveEncuadre: filtro.clave,
                 trazado: _trazaActiva?.puntosPlanificados ?? const <GeoPunto>[],
                 trazadoReal: _trazaActiva?.puntosReales ?? const <GeoPunto>[],
-                onMapTap: _modoNuevoPunto ? _abrirCrearEn : null,
+                onMapTap: _porUbicar != null
+                    ? _ubicar
+                    : (_modoNuevoPunto ? _abrirCrearEn : null),
                 marcadores: <MapaMarcador>[
                   for (final PuntoReciclaje p in puntos)
                     _marcadorPunto(context, p),
@@ -350,6 +416,13 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               ),
             ],
           ),
+        ),
+        SinUbicacionCard(
+          onUbicar: (PuntoSinUbicacion p) => setState(() {
+            _porUbicar = p;
+            _modoNuevoPunto = false;
+            _previewNuevoPunto = null;
+          }),
         ),
         const SizedBox(height: 16),
         _SelectorLista(camiones: camiones.length, contenedores: puntos.length),

@@ -14,6 +14,8 @@ import '../../licencia/presentation/licencia_estado_badge.dart';
 import '../application/choferes_notifier.dart';
 import '../domain/chofer.dart';
 import 'chofer_form_dialog.dart';
+import '../../importaciones/data/importaciones_repository.dart';
+import '../../importaciones/presentation/importar_dialog.dart';
 import 'chofer_licencia_dialog.dart';
 import 'desactivar_chofer_dialog.dart';
 
@@ -124,6 +126,18 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
         EcoEncabezadoSeccion(
           titulo: 'Choferes',
           acciones: <Widget>[
+            OutlinedButton.icon(
+              onPressed: () async {
+                if (await showImportarDialog(
+                  context,
+                  tipo: TipoImportacion.choferes,
+                )) {
+                  ref.invalidate(choferesProvider);
+                }
+              },
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Importar'),
+            ),
             FilledButton.icon(
               onPressed: () => showChoferFormDialog(context),
               icon: const Icon(Icons.person_add_alt_1),

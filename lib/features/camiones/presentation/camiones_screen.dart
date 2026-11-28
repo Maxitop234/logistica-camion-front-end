@@ -15,6 +15,8 @@ import '../../licencia/domain/licencia_chofer.dart';
 import '../application/camiones_notifier.dart';
 import '../domain/camion.dart';
 import 'camion_form_dialog.dart';
+import '../../importaciones/data/importaciones_repository.dart';
+import '../../importaciones/presentation/importar_dialog.dart';
 import 'camiones_masivo_dialog.dart';
 import 'desactivar_camion_dialog.dart';
 
@@ -124,6 +126,18 @@ class _CamionesScreenState extends ConsumerState<CamionesScreen> {
         EcoEncabezadoSeccion(
           titulo: 'Camiones',
           acciones: <Widget>[
+            OutlinedButton.icon(
+              onPressed: () async {
+                if (await showImportarDialog(
+                  context,
+                  tipo: TipoImportacion.camiones,
+                )) {
+                  ref.invalidate(camionesProvider);
+                }
+              },
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Importar'),
+            ),
             OutlinedButton.icon(
               onPressed: (camiones.value?.isEmpty ?? true)
                   ? null
