@@ -16,6 +16,10 @@ class AppConfig {
     defaultValue: 'https://router.project-osrm.org',
   );
 
+  /// Versión `X.Y.Z` del APK (la pasa `scripts/compilar-apk.sh`). Vacía en las
+  /// demás compilaciones, que así no consultan versiones nuevas.
+  static const String appVersion = String.fromEnvironment('APP_VERSION');
+
   /// Prefijo versionado de la API.
   static const String apiPrefix = '/api/v1';
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/responsive_shell_scaffold.dart';
+import '../../actualizaciones/presentation/aviso_version_dialog.dart';
 import '../../desvios/application/desvios_notifiers.dart';
 import '../../desvios/presentation/desvios_chofer_section.dart';
 import '../../licencia/application/licencia_notifiers.dart';
@@ -30,6 +31,16 @@ class DriverShellScreen extends ConsumerStatefulWidget {
 
 class _DriverShellScreenState extends ConsumerState<DriverShellScreen> {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        avisarVersionNueva(context, ref);
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

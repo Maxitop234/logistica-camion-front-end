@@ -33,13 +33,12 @@ Para compilar y publicar en un sitio propio de Netlify: copiar `scripts/publicar
 
 ## APK release firmado
 
-1. Crear el keystore **una sola vez**, fuera del repositorio, y respaldarlo (si se pierde, no se podrá actualizar la app instalada):
-   `keytool -genkeypair -v -keystore ~/ecoruta-keys/ecoruta-release.jks -alias ecoruta -keyalg RSA -keysize 2048 -validity 10000`
-2. Copiar `android/key.properties.example` a `android/key.properties` (ignorado por git) y completar ruta absoluta y claves.
-3. Compilar (arm64 pesa ~30 MB; sin `--target-platform` el APK incluye todas las arquitecturas y pesa ~88 MB):
-   `flutter build apk --release --target-platform android-arm64 --dart-define=API_BASE_URL=https://<servicio>.onrender.com --dart-define=APP_DEMO_MODE=true`
-4. Resultado: `build/app/outputs/flutter-apk/app-release.apk`.
+**Firma (una sola vez).** El keystore y sus contraseñas viven fuera del repositorio, en `~/.ecoruta/` (`ecoruta-release.jks` y `key.properties`, permisos 600). `android/key.properties` (ignorado por git) solo indica dónde está ese archivo; ver `android/key.properties.example`. Sin ellos el release **no compila**. Respaldar ambos archivos: sin la misma llave Android no permite actualizar la app instalada.
 
-Sin `android/key.properties` el release se firma con la clave debug (solo pruebas).
+**Compilar.** Copiar `scripts/apk.env.example` a `scripts/apk.env` (ignorado por git) y ejecutar `scripts/compilar-apk.sh`. Deja `build/apk/ecoruta-chofer-X.Y.Z.apk` (arquitecturas ARM) y los símbolos de la ofuscación en `~/.ecoruta/simbolos/X.Y.Z+N/`, necesarios para leer una traza de esa versión (`flutter symbolize -i traza.txt -d <símbolos>/app.android-arm64.symbols`).
 
-**Subir el número de build:** en cada versión que se instale sobre otra, aumentar el número tras `+` en `version:` de `pubspec.yaml` (`1.0.0+1` → `1.0.0+2`). Android rechaza instalar un `versionCode` menor o igual al instalado. El `applicationId` es `cl.ecoruta.temuco` y no debe cambiar.
+**Nueva versión.** Subir `version:` en `pubspec.yaml`: el nombre `X.Y.Z` (lo compara el aviso de la app) y el número tras `+` (`versionCode`, siempre mayor que el anterior; nunca se repite). Ejemplo: `1.0.0+1` → `1.0.1+2`. El `applicationId` es `cl.ecoruta.temuco` y no debe cambiar.
+
+**Publicar.** Escribir las notas en `scripts/notas-version.md` (ignorado por git) y ejecutar `scripts/publicar-apk.sh`: crea el release `vX.Y.Z` en el repositorio público `nelsonpt-sys/ecoruta-releases`, que solo contiene instaladores. La app del chofer lo consulta al abrirse (máximo una vez al día) y ofrece la descarga.
+
+**Instalar.** Abrir en el celular el enlace del APK y permitir al navegador «instalar apps desconocidas» cuando Android lo pida.

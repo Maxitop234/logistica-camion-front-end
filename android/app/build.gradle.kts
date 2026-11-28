@@ -1,13 +1,21 @@
 import java.util.Properties
 
-// Firma release: android/key.properties (fuera de git) con storeFile, storePassword,
-// keyAlias y keyPassword. Sin ese archivo el build release cae a la clave debug.
-val keystoreProperties = Properties()
-val keystorePropertiesFile = rootProject.file("key.properties")
-val tieneFirmaRelease = keystorePropertiesFile.exists()
-if (tieneFirmaRelease) {
-    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
-}
+// Firma release: android/key.properties (fuera de git) solo indica, en
+// propiedadesFirma, dónde están las propiedades guardadas fuera del repositorio
+// (storeFile, storePassword, keyAlias y keyPassword). Sin ellas el release no se
+// compila: nunca se firma con la clave debug.
+fun leerPropiedades(archivo: File): Properties? =
+    if (archivo.isFile) Properties().apply { archivo.inputStream().use { load(it) } } else null
+
+val firma: Properties? =
+    leerPropiedades(rootProject.file("key.properties"))
+        ?.getProperty("propiedadesFirma")
+        ?.let { leerPropiedades(File(it)) }
+        ?.takeIf { p ->
+            listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+                .all { !p.getProperty(it).isNullOrBlank() } &&
+                File(p.getProperty("storeFile")).isFile
+        }
 
 plugins {
     id("com.android.application")
@@ -38,24 +46,40 @@ android {
     }
 
     signingConfigs {
-        if (tieneFirmaRelease) {
+        if (firma != null) {
             create("release") {
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = File(firma.getProperty("storeFile"))
+                storePassword = firma.getProperty("storePassword")
+                keyAlias = firma.getProperty("keyAlias")
+                keyPassword = firma.getProperty("keyPassword")
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (tieneFirmaRelease) {
-                signingConfigs.getByName("release")
-            } else {
-                logger.warn("android/key.properties no existe: el release se firma con la clave debug.")
-                signingConfigs.getByName("debug")
-            }
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+}
+
+// El APK release es solo para ARM: sin esto algunos plugins dejan librerías
+// x86_64 sueltas y un equipo x86 instalaría una app sin el motor.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variante ->
+        variante.packaging.jniLibs.excludes.add("**/x86_64/*.so")
+    }
+}
+
+// Solo el release exige la firma; las compilaciones debug no la necesitan.
+if (firma == null) {
+    tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+        doFirst {
+            throw GradleException(
+                "Falta la firma release: crea android/key.properties con " +
+                    "propiedadesFirma=<ruta al key.properties externo> y verifica que ese " +
+                    "archivo y su keystore existan (ver android/key.properties.example).",
+            )
         }
     }
 }

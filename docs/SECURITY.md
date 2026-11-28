@@ -14,7 +14,7 @@ Los controles del servidor, las brechas conocidas de la API y el marco legal (Le
 ## 2. Comunicación
 
 - **HTTPS obligatorio** fuera del entorno local. Android bloquea HTTP en claro por defecto (bien); no agregar `usesCleartextTraffic` en el manifiesto de release.
-- **Falta el permiso `INTERNET` en `android/app/src/main/AndroidManifest.xml`.** Flutter solo lo declara en los manifiestos de debug y profile, así que un APK release no se conecta. Lo agrega FE-12.
+- La app consulta además `api.github.com` (último release publicado), sin autenticación ni token de sesión; solo ofrece enlaces de descarga del repositorio de versiones.
 - El cliente HTTP debe tener timeout (FE-12) para no dejar la UI esperando en zonas con mala señal.
 
 ## 3. Ubicación y privacidad del chofer

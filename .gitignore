@@ -75,6 +75,10 @@ Thumbs.db
 /.claude/settings.local.json
 CLAUDE.local.md
 
+# APK: configuración local de compilación y notas de la versión a publicar
+scripts/apk.env
+scripts/notas-version.md
+
 # Publicación web en Netlify (configuración local y estado de la CLI)
 scripts/publicar-web.env
 .netlify/

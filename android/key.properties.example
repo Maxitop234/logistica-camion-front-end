@@ -1,6 +1,9 @@
-# Copia a android/key.properties (ignorado por git) y completa. Nunca lo subas.
-# storeFile: ruta ABSOLUTA al keystore, guardado fuera del repositorio.
-storeFile=/ruta/absoluta/fuera/del/repo/ecoruta-release.jks
-storePassword=
-keyAlias=ecoruta
-keyPassword=
+# Copia a android/key.properties (ignorado por git). Solo apunta al archivo de
+# propiedades de firma, que vive fuera del repositorio junto al keystore.
+propiedadesFirma=/ruta/absoluta/a/.ecoruta/key.properties
+
+# Contenido de ese archivo externo (permisos 600; nunca dentro del repositorio):
+#   storeFile=/ruta/absoluta/a/.ecoruta/ecoruta-release.jks
+#   storePassword=
+#   keyAlias=ecoruta
+#   keyPassword=

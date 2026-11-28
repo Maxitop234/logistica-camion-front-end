@@ -152,7 +152,7 @@ Si tu versión de Flutter no acepta `.env` en `--dart-define-from-file`, pasa ca
 | Formatear | `dart format lib/ test/` |
 | Regenerar código (Drift, Riverpod) | `dart run build_runner build --delete-conflicting-outputs` |
 | Build web | `flutter build web --dart-define-from-file=.env` |
-| APK para pruebas en terreno | `flutter build apk --release --dart-define-from-file=.env` |
+| APK release firmado | `scripts/compilar-apk.sh` ([guía](docs/DESPLIEGUE.md)) |
 
 ## 7. Documentación
 
