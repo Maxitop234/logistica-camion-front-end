@@ -25,9 +25,12 @@ import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/estado_llenado.dart';
 import '../../rutas/domain/polyline.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../../rutas/domain/trayecto.dart';
+import '../../rutas/presentation/mapa_extremos.dart';
 import '../../navegacion/application/simulador_notifier.dart';
 import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
+import '../data/gps_location_source.dart';
 import '../application/sync_outbox_service.dart';
 import 'cola_offline_widgets.dart';
 import 'parada_widgets.dart';
@@ -56,6 +59,24 @@ class MiRutaSection extends ConsumerWidget {
         final ruta = j.ruta;
         if (ruta == null) {
           return const SinRutaAsignada();
+        }
+        if (ruta.estado == EstadoRuta.pendienteUbicacion) {
+          return Column(
+            children: <Widget>[
+              const RecoleccionesFallidasCard(),
+              if (j.desdeCache) ...<Widget>[
+                const AvisoSinConexion(),
+                const SizedBox(height: 12),
+              ],
+              const _RutaPendienteCard(),
+              const SizedBox(height: 12),
+              _SeccionDesplegable(
+                icono: Icons.format_list_numbered_rounded,
+                titulo: 'Puntos reservados (${ruta.paradas.length})',
+                child: _TodasLasParadas(ruta: ruta, sinOrden: true),
+              ),
+            ],
+          );
         }
         final siguiente = ruta.siguienteParada;
         return Column(
@@ -103,6 +124,51 @@ class MiRutaSection extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Ruta a la espera de la posición del chofer para calcular el recorrido.
+class _RutaPendienteCard extends ConsumerWidget {
+  const _RutaPendienteCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return EcoCard(
+      child: Column(
+        spacing: 12,
+        children: <Widget>[
+          const Icon(Icons.location_searching_rounded, size: 40),
+          Text(
+            'Activa tu GPS para generar tu ruta',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const Text(
+            'Se usa tu ubicación una vez, como punto de partida, para ordenar '
+            'las paradas. El seguimiento comienza recién al iniciar la ruta.',
+            textAlign: TextAlign.center,
+          ),
+          FilledButton.icon(
+            style: _estiloAccionPrincipal,
+            icon: const Icon(Icons.my_location_rounded),
+            label: const Text('Activar GPS'),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final permiso = await ref
+                  .read(locationBroadcasterProvider.notifier)
+                  .activarParaRutaPendiente();
+              if (permiso != EstadoPermisoGps.permitido) {
+                showEcoSnackBar(
+                  messenger,
+                  'Sin acceso a tu ubicación: activa el GPS y el permiso.',
+                );
+              }
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -328,6 +394,7 @@ Future<void> _abrirGoogleMaps(
     googleMapsUriParadas(
       pendientes,
       origen: ref.read(locationBroadcasterProvider)?.posicion,
+      fin: ruta.destino?.punto,
     ),
   );
   if (!ok) {
@@ -526,13 +593,14 @@ class _DetallesRuta extends StatelessWidget {
         if (km != null)
           EcoInfoChip(
             icon: Icons.straighten_rounded,
-            label: '$km km recorrido total, ida y regreso a la planta',
+            label: '$km km recorrido total hasta el destino',
           ),
         if (ruta.duracionMin != null)
           EcoInfoChip(
             icon: Icons.schedule_rounded,
             label: '${ruta.duracionMin} min estimados',
           ),
+        Text(textoExtremos(ruta), style: const TextStyle(fontSize: 14)),
         if (ruta.totalPuntosEvaluados > 0)
           EcoInfoChip(
             icon: Icons.savings_outlined,
@@ -553,9 +621,12 @@ class _DetallesRuta extends StatelessWidget {
 }
 
 class _TodasLasParadas extends StatelessWidget {
-  const _TodasLasParadas({required this.ruta});
+  const _TodasLasParadas({required this.ruta, this.sinOrden = false});
 
   final RutaActiva ruta;
+
+  /// La ruta aún no tiene orden de visita calculado.
+  final bool sinOrden;
 
   @override
   Widget build(BuildContext context) {
@@ -570,7 +641,7 @@ class _TodasLasParadas extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(
-                  '${p.orden}. ${p.nombre}',
+                  sinOrden ? p.nombre : '${p.orden}. ${p.nombre}',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
@@ -742,6 +813,12 @@ class _MapaRutaCard extends ConsumerWidget {
             marcadores: <MapaMarcador>[
               for (final PuntoReciclaje p in otrosPuntos)
                 _marcadorPuntoSoloLectura(context, p),
+              marcadorPlanta(context),
+              if (ruta.destino case ExtremoRuta(
+                tipo: 'manual',
+                punto: final d?,
+              ))
+                marcadorExtremo(context, d, destino: true),
             ],
             marcadoresRuta: <Marker>[
               for (final Parada p in ruta.paradas)
@@ -863,6 +940,8 @@ class _AccionPrincipalRutaState extends ConsumerState<_AccionPrincipalRuta> {
         label: 'Ruta completada',
         ok: true,
       ),
+      // Sin recorrido todavía: la vista ofrece activar el GPS.
+      EstadoRuta.pendienteUbicacion => const SizedBox.shrink(),
       EstadoRuta.cancelada => const EcoStatusBadge(
         label: 'Ruta cancelada',
         ok: false,

@@ -125,6 +125,7 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
     final uri = googleMapsUriParadas(
       pendientes,
       origen: ref.read(navegacionProvider).posicion,
+      fin: ruta.destino?.punto,
     );
     await ref.read(abrirEnlaceExternoProvider)(uri);
   }

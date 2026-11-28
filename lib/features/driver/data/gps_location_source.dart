@@ -37,6 +37,9 @@ class LecturaGps {
 abstract class GpsLocationSource {
   Future<EstadoPermisoGps> verificarYSolicitarPermiso();
 
+  /// `true` si ya hay GPS y permiso, sin preguntar nada al usuario.
+  Future<bool> tienePermiso();
+
   Future<bool> abrirAjustes();
 
   Stream<LecturaGps> iniciarSeguimiento({required Duration intervalo});
@@ -111,6 +114,20 @@ class GeolocatorLocationSource implements GpsLocationSource {
       return EstadoPermisoGps.noDisponible;
     } catch (_) {
       return EstadoPermisoGps.noDisponible;
+    }
+  }
+
+  @override
+  Future<bool> tienePermiso() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return false;
+      }
+      final permiso = await Geolocator.checkPermission();
+      return permiso == LocationPermission.always ||
+          permiso == LocationPermission.whileInUse;
+    } catch (_) {
+      return false;
     }
   }
 

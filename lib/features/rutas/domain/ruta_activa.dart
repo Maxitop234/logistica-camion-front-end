@@ -1,7 +1,9 @@
 import 'estado_llenado.dart';
+import 'trayecto.dart';
 
 /// Estados de una ruta (`rutas.estado`).
 enum EstadoRuta {
+  pendienteUbicacion('Pendiente de ubicación'),
   planificada('Planificada'),
   enCurso('En curso'),
   completada('Completada'),
@@ -11,7 +13,11 @@ enum EstadoRuta {
 
   final String etiqueta;
 
-  String get api => this == EstadoRuta.enCurso ? 'en_curso' : name;
+  String get api => switch (this) {
+    EstadoRuta.enCurso => 'en_curso',
+    EstadoRuta.pendienteUbicacion => 'pendiente_ubicacion',
+    _ => name,
+  };
 
   static EstadoRuta fromApi(String? value) {
     for (final EstadoRuta e in EstadoRuta.values) {
@@ -198,6 +204,8 @@ class RutaActiva {
     this.puntosExcluidos = 0,
     this.encodedPolyline,
     this.motivoCancelacion,
+    this.origen,
+    this.destino,
   });
 
   factory RutaActiva.fromJson(Map<String, dynamic> json) {
@@ -226,6 +234,8 @@ class RutaActiva {
       puntosExcluidos: (json['puntos_excluidos_count'] as int?) ?? 0,
       encodedPolyline: json['encoded_polyline'] as String?,
       motivoCancelacion: json['motivo_cancelacion'] as String?,
+      origen: ExtremoRuta.fromJson(json['origen']),
+      destino: ExtremoRuta.fromJson(json['destino']),
     );
   }
 
@@ -248,6 +258,10 @@ class RutaActiva {
 
   /// Motivo que dio el administrador al cancelar la ruta.
   final String? motivoCancelacion;
+
+  /// De dónde sale y dónde termina (`null` en rutas antiguas).
+  final ExtremoRuta? origen;
+  final ExtremoRuta? destino;
 
   int get recolectadas => paradas.where((Parada p) => p.recolectada).length;
 
@@ -287,6 +301,8 @@ class RutaActiva {
       puntosExcluidos: puntosExcluidos,
       encodedPolyline: encodedPolyline,
       motivoCancelacion: motivoCancelacion,
+      origen: origen,
+      destino: destino,
     );
   }
 
@@ -307,6 +323,8 @@ class RutaActiva {
     'puntos_excluidos_count': puntosExcluidos,
     'encoded_polyline': encodedPolyline,
     'motivo_cancelacion': motivoCancelacion,
+    'origen': origen?.toJson(),
+    'destino': destino?.toJson(),
     'paradas': paradas.map((Parada p) => p.toJson()).toList(),
   };
 }

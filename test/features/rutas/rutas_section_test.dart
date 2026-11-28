@@ -101,7 +101,12 @@ void main() {
       size: _alto,
     );
 
-    expect(log.lines, contains('GET /rutas?estado=en_curso%2Cplanificada'));
+    expect(
+      log.lines,
+      contains(
+        'GET /rutas?estado=en_curso%2Cpendiente_ubicacion%2Cplanificada',
+      ),
+    );
     expect(find.text('Ruta #7'), findsOneWidget);
     expect(find.text('KJTR-21 · Pedro Soto'), findsOneWidget);
 

@@ -11,6 +11,7 @@ import '../../navegacion/domain/geo.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../data/gps_location_source.dart';
 import '../data/ruta_chofer_repository.dart';
+import 'notificaciones_chofer_notifier.dart';
 import 'sync_outbox_service.dart';
 import 'ubicacion_prueba_notifier.dart';
 
@@ -137,6 +138,9 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
     }
   }
 
+  /// Vuelve a consultar ya la ruta (p. ej. tras enviar la primera posición).
+  Future<void> actualizar() => _consultarActualizacion();
+
   /// Consulta silenciosamente si el administrador asignó, actualizó o
   /// canceló una ruta. Con la ruta en curso solo reacciona a su cancelación:
   /// el avance local (optimista) no se pisa.
@@ -183,6 +187,11 @@ class RutaActivaNotifier extends AsyncNotifier<JornadaChofer> {
         return;
       }
       await _guardar(conPendientes);
+      if (actual?.estado == EstadoRuta.pendienteUbicacion &&
+          conPendientes.estado != EstadoRuta.pendienteUbicacion) {
+        // El servidor dejó el aviso «Tu ruta está lista».
+        ref.invalidate(notificacionesChoferProvider);
+      }
       state = AsyncData<JornadaChofer>(JornadaChofer(ruta: conPendientes));
     } on ApiException {
       // Sin red o error puntual: se conserva el estado actual hasta el próximo ciclo.

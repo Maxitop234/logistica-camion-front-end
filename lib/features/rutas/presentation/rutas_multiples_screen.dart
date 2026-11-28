@@ -19,10 +19,13 @@ import '../../choferes/application/choferes_notifier.dart';
 import '../../choferes/domain/chofer.dart';
 import '../../navegacion/domain/geo.dart';
 import '../application/reparto_notifier.dart';
+import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
 import '../domain/polyline.dart';
 import '../domain/reparto_rutas.dart';
 import '../domain/ruta_activa.dart';
+import '../domain/trayecto.dart';
+import 'mapa_extremos.dart';
 
 /// «Rutas para varios choferes»: al elegir choferes los puntos Alto y Lleno se
 /// reparten al instante; la propuesta se puede ajustar y recién entonces crear.
@@ -40,6 +43,10 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
   final _tope = TextEditingController();
   bool _creando = false;
   String? _error;
+  ModoSeleccion _modo = ModoSeleccion.chofer;
+
+  /// Choferes con la lista de paradas desplegada (todas cerradas al abrir).
+  final Set<int> _abiertos = <int>{};
 
   late final String _fecha = fechaApi(widget.fecha);
 
@@ -67,7 +74,8 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
                 Text(
                   '${e.nombre} (${e.patente}): '
                   '${estado.de(e.choferId).length} puntos, '
-                  '${_medidas(estado.estimacion(e.choferId))}',
+                  '${_medidas(estado.estimacion(e.choferId))}, '
+                  '${_extremos(estado.trayecto(e.choferId))}',
                 ),
             ],
           ),
@@ -148,6 +156,7 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         final ancho = isWideLayout(context, constraints.maxWidth);
         final lista = <Widget>[
           _campoTope(datos, estado),
+          _paraTodos(estado),
           ..._listaChoferes(datos, choferes, camiones, estado),
           if (estado.sinAsignar.isNotEmpty) _sinAsignar(estado),
         ];
@@ -269,72 +278,159 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
     );
   }
 
+  Widget _paraTodos(EstadoReparto estado) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: EcoCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: <Widget>[
+          const Text(
+            'Para todos',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          SelectorTrayecto(valor: estado.general, onCambio: _notifier.general),
+        ],
+      ),
+    ),
+  );
+
   List<Widget> _listaChoferes(
     PuntosParaRepartir datos,
     List<Chofer> choferes,
     List<Camion> camiones,
     EstadoReparto estado,
   ) {
-    if (choferes.isEmpty) {
-      return const <Widget>[
-        EcoEstadoVacio(mensaje: 'No hay choferes registrados.'),
-      ];
-    }
+    final porChofer = _modo == ModoSeleccion.chofer;
     final lleno = estado.elegidos.length >= datos.puntos.length;
-    String? motivo(Chofer c) {
-      final propio = motivoNoElegible(c, camiones);
+    String? limite(Chofer? c, String? propio) {
       if (propio != null) {
         return propio;
       }
       if (datos.puntos.isEmpty) {
         return 'No hay puntos para repartir';
       }
-      return lleno && !estado.elegidos.any((e) => e.choferId == c.id)
+      return lleno && !estado.elegidos.any((e) => e.choferId == c?.id)
           ? 'No quedan puntos para otro chofer'
           : null;
     }
 
-    final ordenados = <Chofer>[
-      ...choferes.where((c) => motivoNoElegible(c, camiones) == null),
-      ...choferes.where((c) => motivoNoElegible(c, camiones) != null),
+    // Una fila por chofer o por camión, según el modo.
+    final filas = <_Fila>[
+      if (porChofer)
+        for (final Chofer c in choferes)
+          _Fila(
+            chofer: c,
+            camion: camiones.where((m) => m.id == c.camionId).firstOrNull,
+            motivo: motivoNoElegible(c, camiones),
+          )
+      else
+        for (final Camion m in camiones)
+          _Fila(
+            chofer: choferes.where((c) => c.id == m.choferId).firstOrNull,
+            camion: m,
+            motivo: motivoCamionNoElegible(m, choferes, camiones),
+          ),
     ];
+    final ordenadas = <_Fila>[
+      ...filas.where((f) => f.motivo == null),
+      ...filas.where((f) => f.motivo != null),
+    ];
+
     return <Widget>[
-      const Text(
-        'Marca los choferes. Al cambiarlos o cambiar el tope, los puntos se '
-        'reparten de nuevo.',
+      SegmentedButton<ModoSeleccion>(
+        showSelectedIcon: false,
+        segments: const <ButtonSegment<ModoSeleccion>>[
+          ButtonSegment<ModoSeleccion>(
+            value: ModoSeleccion.chofer,
+            icon: Icon(Icons.badge_outlined),
+            label: Text('Elegir por chofer'),
+          ),
+          ButtonSegment<ModoSeleccion>(
+            value: ModoSeleccion.camion,
+            icon: Icon(Icons.local_shipping_outlined),
+            label: Text('Elegir por camión'),
+          ),
+        ],
+        selected: <ModoSeleccion>{_modo},
+        onSelectionChanged: (Set<ModoSeleccion> s) =>
+            setState(() => _modo = s.first),
       ),
       const SizedBox(height: 8),
-      for (final Chofer c in ordenados)
+      Text(
+        'Marca los ${porChofer ? 'choferes' : 'camiones'}. Al cambiarlos o '
+        'cambiar el tope, el origen o el destino, los puntos se reparten de '
+        'nuevo.',
+      ),
+      if (estado.elegidos.isNotEmpty)
+        Wrap(
+          spacing: 8,
+          children: <Widget>[
+            TextButton.icon(
+              onPressed: () => setState(
+                () => _abiertos.addAll(<int>[
+                  for (final e in estado.elegidos) e.choferId,
+                ]),
+              ),
+              icon: const Icon(Icons.unfold_more_rounded),
+              label: const Text('Desplegar todos'),
+            ),
+            TextButton.icon(
+              onPressed: () => setState(_abiertos.clear),
+              icon: const Icon(Icons.unfold_less_rounded),
+              label: const Text('Contraer todos'),
+            ),
+          ],
+        ),
+      const SizedBox(height: 8),
+      if (ordenadas.isEmpty)
+        EcoEstadoVacio(
+          mensaje: porChofer
+              ? 'No hay choferes registrados.'
+              : 'No hay camiones registrados.',
+        ),
+      for (final _Fila f in ordenadas)
         Padding(
-          key: ValueKey<int>(c.id),
+          key: ValueKey<String>('${f.chofer?.id}-${f.camion?.id}'),
           padding: const EdgeInsets.only(bottom: 10),
-          child: _tarjetaChofer(c, camiones, estado, motivo(c)),
+          child: _tarjeta(f, estado, limite(f.chofer, f.motivo)),
         ),
     ];
   }
 
-  Widget _tarjetaChofer(
-    Chofer chofer,
-    List<Camion> camiones,
-    EstadoReparto estado,
-    String? motivo,
-  ) {
-    final camion = camiones.where((c) => c.id == chofer.camionId).firstOrNull;
-    final elegido = estado.elegidos
-        .where((e) => e.choferId == chofer.id)
-        .firstOrNull;
-    final propios = estado.paradas(chofer.id);
+  Widget _tarjeta(_Fila fila, EstadoReparto estado, String? motivo) {
+    final chofer = fila.chofer;
+    final camion = fila.camion;
+    final porChofer = _modo == ModoSeleccion.chofer;
+    final elegido = chofer == null
+        ? null
+        : estado.elegidos.where((e) => e.choferId == chofer.id).firstOrNull;
+    final propios = elegido == null
+        ? const <PuntoPropuesto>[]
+        : estado.paradas(elegido.choferId);
     final llenos = propios.where((p) => p.lleno).length;
-    final detalle =
-        motivo ??
-        <String>[
-          'Camión ${camion?.patente}',
-          if (elegido != null) ...<String>[
-            '${propios.length} puntos ($llenos Lleno, '
-                '${propios.length - llenos} Alto)',
-            _medidas(estado.estimacion(chofer.id)),
-          ],
-        ].join(' · ');
+    final abierto = elegido != null && _abiertos.contains(elegido.choferId);
+    final personalizado =
+        elegido != null && estado.propios.containsKey(elegido.choferId);
+    final titulo = porChofer
+        ? chofer!.nombre
+        : '${camion!.patente} · ${camion.marca} ${camion.modelo}';
+    // Un chofer que no se puede marcar solo muestra el motivo.
+    final soloMotivo = porChofer && motivo != null && elegido == null;
+    final detalle = <String>[
+      if (porChofer && camion != null && !soloMotivo)
+        'Camión ${camion.patente}',
+      if (!porChofer && chofer != null) 'Chofer ${chofer.nombre}',
+      if (elegido != null) ...<String>[
+        '${propios.length} puntos ($llenos Lleno, '
+            '${propios.length - llenos} Alto)',
+        _medidas(estado.estimacion(elegido.choferId)),
+        _extremos(estado.trayecto(elegido.choferId)),
+        if (personalizado) 'Personalizado',
+      ],
+      ?motivo,
+    ].join(' · ');
+    final nombre = chofer?.nombre ?? titulo;
 
     return EcoCard(
       child: Column(
@@ -344,7 +440,7 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             value: elegido != null,
-            onChanged: motivo != null && elegido == null
+            onChanged: chofer == null || (motivo != null && elegido == null)
                 ? null
                 : (_) => _notifier.alternar(
                     choferId: chofer.id,
@@ -352,20 +448,79 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
                     camionId: camion?.id ?? elegido!.camionId,
                     patente: camion?.patente ?? elegido!.patente,
                   ),
-            secondary: EcoChoferAvatar(config: chofer.avatar, size: 44),
+            secondary: chofer == null
+                ? const Icon(Icons.local_shipping_outlined, size: 32)
+                : EcoChoferAvatar(config: chofer.avatar, size: 44),
             title: Row(
               spacing: 8,
               children: <Widget>[
                 if (elegido != null) _numero(elegido.color),
-                Expanded(child: Text(chofer.nombre)),
+                Expanded(child: Text(titulo)),
               ],
             ),
             subtitle: Text(detalle),
           ),
           if (elegido != null)
+            Wrap(
+              alignment: WrapAlignment.end,
+              children: <Widget>[
+                IconButton(
+                  tooltip: 'Cambiar origen o destino de $nombre',
+                  icon: const Icon(Icons.edit_location_alt_outlined),
+                  onPressed: () => _cambiarTrayecto(elegido),
+                ),
+                IconButton(
+                  tooltip:
+                      '${abierto ? 'Contraer' : 'Desplegar'} paradas de $nombre',
+                  icon: Icon(
+                    abierto
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                  ),
+                  onPressed: () => setState(() {
+                    if (!_abiertos.remove(elegido.choferId)) {
+                      _abiertos.add(elegido.choferId);
+                    }
+                  }),
+                ),
+              ],
+            ),
+          if (abierto)
             for (var i = 0; i < propios.length; i++)
               _parada(estado, propios[i], '${i + 1}.', elegido.choferId),
         ],
+      ),
+    );
+  }
+
+  Future<void> _cambiarTrayecto(ChoferElegido elegido) async {
+    final id = elegido.choferId;
+    await showEcoDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => Consumer(
+        builder: (BuildContext ctx, WidgetRef ref, _) {
+          final estado = ref.watch(repartoProvider(_fecha));
+          return AlertDialog(
+            title: Text('Origen y destino de ${elegido.nombre}'),
+            content: SingleChildScrollView(
+              child: SelectorTrayecto(
+                valor: estado.trayecto(id),
+                onCambio: (Trayecto t) => _notifier.personalizar(id, t),
+              ),
+            ),
+            actions: <Widget>[
+              if (estado.propios.containsKey(id))
+                TextButton(
+                  onPressed: () => _notifier.personalizar(id, null),
+                  child: const Text('Usar el de todos'),
+                ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Listo'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -468,24 +623,40 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       expandirAlto: expandir,
       claveEncuadre: estado.elegidos.length,
       capaRuta: PolylineLayer(polylines: lineas),
-      marcadores: estado.elegidos.isEmpty
-          ? <MapaMarcador>[for (final p in datos.puntos) marcador(p, null)]
-          : <MapaMarcador>[
-              for (final ChoferElegido e in estado.elegidos)
-                for (final p in estado.de(e.choferId)) marcador(p, e),
-              for (final p in estado.sinAsignar) marcador(p, null),
-            ],
+      marcadores: <MapaMarcador>[
+        marcadorPlanta(context),
+        for (final ChoferElegido e in estado.elegidos) ...<MapaMarcador>[
+          if (estado.origenConocido(e.choferId) case final GeoPunto o)
+            marcadorExtremo(context, o, destino: false, de: e.nombre),
+          if (estado.trayecto(e.choferId).destino case final GeoPunto d)
+            marcadorExtremo(context, d, destino: true, de: e.nombre),
+        ],
+        if (estado.elegidos.isEmpty)
+          for (final p in datos.puntos) marcador(p, null),
+        for (final ChoferElegido e in estado.elegidos)
+          for (final p in estado.de(e.choferId)) marcador(p, e),
+        if (estado.elegidos.isNotEmpty)
+          for (final p in estado.sinAsignar) marcador(p, null),
+      ],
     );
   }
 
-  /// Por calles si el servidor ya respondió; si no, líneas entre paradas.
+  /// Por calles si el servidor ya respondió; si no, líneas entre paradas. Sin
+  /// origen conocido todavía no hay recorrido.
   List<LatLng> _recorrido(EstadoReparto estado, int choferId) {
-    final codificada = estado.estimacion(choferId).polilinea;
+    final estimacion = estado.estimacion(choferId);
+    final codificada = estimacion.polilinea;
+    final origen = estado.origenConocido(choferId);
     final puntos = codificada != null
         ? decodePolyline(codificada)
         : <GeoPunto>[
-            if (estado.de(choferId).isNotEmpty) plantaTerranova,
-            for (final p in estado.de(choferId)) p.posicion,
+            if (!estimacion.pendiente &&
+                origen != null &&
+                estado.de(choferId).isNotEmpty) ...<GeoPunto>[
+              origen,
+              for (final p in estado.de(choferId)) p.posicion,
+              estado.trayecto(choferId).destino ?? plantaTerranova,
+            ],
           ];
     return <LatLng>[
       for (final GeoPunto p in lineaSegura(puntos))
@@ -569,6 +740,19 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
   }
 }
 
-String _medidas(EstimacionRuta e) =>
-    '${e.km.toStringAsFixed(1).replaceAll('.', ',')} km, ${e.minutos} min '
-    'estimados';
+String _medidas(EstimacionRuta e) => e.pendiente
+    ? 'Pendiente de ubicación'
+    : '${e.km.toStringAsFixed(1).replaceAll('.', ',')} km, ${e.minutos} min '
+          'estimados';
+
+String _extremos(Trayecto t) =>
+    'de ${t.origen == null ? 'GPS del chofer' : 'punto en el mapa'} a '
+    '${t.destino == null ? 'Planta Terranova' : 'punto en el mapa'}';
+
+class _Fila {
+  const _Fila({this.chofer, this.camion, this.motivo});
+
+  final Chofer? chofer;
+  final Camion? camion;
+  final String? motivo;
+}

@@ -19,6 +19,8 @@ import '../application/rutas_notifier.dart';
 import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
+import '../domain/trayecto.dart';
+import 'mapa_extremos.dart';
 import 'ruta_detalle.dart';
 import 'rutas_multiples_screen.dart';
 import 'selector_chofer_camion.dart';
@@ -58,6 +60,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
   ModoSeleccion _modo = ModoSeleccion.chofer;
   int? _principalId;
   int? _secundarioId;
+  Trayecto _trayecto = const Trayecto();
   bool _generando = false;
   String? _error;
   RutaActiva? _generada;
@@ -99,6 +102,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             camionPatente: camion.patente,
             choferId: chofer.id,
             choferNombre: chofer.nombre,
+            trayecto: _trayecto,
           );
       ref.read(rutaResaltadaProvider.notifier).resaltar(r.datos.id);
       if (mounted) {
@@ -107,6 +111,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           _generando = false;
           _principalId = null;
           _secundarioId = null;
+          _trayecto = const Trayecto();
         });
       }
     } on ApiException catch (e) {
@@ -147,10 +152,9 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Sale desde la última posición GPS del chofer o, si no hay, desde '
-            'la $plantaTerranovaNombre. Solo se incluyen puntos con llenado '
-            'Alto y Lleno; el orden y recorrido por calles se optimizan con '
-            'OpenStreetMap (OSRM).',
+            'Solo se incluyen puntos con llenado Alto y Lleno; el orden y el '
+            'recorrido por calles se optimizan con OpenStreetMap (OSRM). Sin '
+            'GPS reciente del chofer, la ruta queda pendiente de ubicación.',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
@@ -198,6 +202,11 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
                 }
               }),
             ),
+          const SizedBox(height: 12),
+          SelectorTrayecto(
+            valor: _trayecto,
+            onCambio: (Trayecto t) => setState(() => _trayecto = t),
+          ),
           const SizedBox(height: 16),
           if (_generando)
             const Padding(
@@ -266,9 +275,13 @@ class _AvisoRutaGenerada extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Ruta #${ruta.id} generada con ${ruta.totalParadas} paradas'
-              '$distancia. Está en la lista de abajo; usa "Ver detalle" '
-              'para ver el mapa.',
+              ruta.estado == EstadoRuta.pendienteUbicacion
+                  ? 'Ruta #${ruta.id} pendiente de ubicación: sus '
+                        '${ruta.totalParadas} puntos quedan reservados y se '
+                        'calculará cuando el chofer active su GPS.'
+                  : 'Ruta #${ruta.id} generada con ${ruta.totalParadas} paradas'
+                        '$distancia. Está en la lista de abajo; usa "Ver '
+                        'detalle" para ver el mapa.',
               style: TextStyle(
                 color: eco.onExitoContenedor,
                 fontWeight: FontWeight.w700,
@@ -472,6 +485,20 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
 
   void _verDetalle(BuildContext context) => mostrarDetalleRuta(context, ruta);
 
+  Future<void> _elegirOrigen(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final punto = await elegirEnMapa(context, titulo: 'Origen de la ruta');
+    if (punto == null) {
+      return;
+    }
+    try {
+      await ref.read(rutasProvider.notifier).elegirOrigen(ruta.id, punto);
+      showEcoSnackBar(messenger, 'Ruta #${ruta.id} calculada.');
+    } on ApiException catch (e) {
+      showEcoSnackBar(messenger, e.message);
+    }
+  }
+
   Future<void> _cancelar(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final motivo = await pedirMotivoDesactivacion(
@@ -575,6 +602,11 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
             ],
             const SizedBox(height: 10),
             ResumenRutaChips(ruta: ruta),
+            const SizedBox(height: 6),
+            Text(
+              textoExtremos(ruta),
+              style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
+            ),
             if (ruta.estado == EstadoRuta.cancelada &&
                 (ruta.motivoCancelacion ?? '').isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),
@@ -593,7 +625,14 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
                   icon: const Icon(Icons.map_outlined),
                   label: const Text('Ver detalle'),
                 ),
-                if (ruta.estado == EstadoRuta.planificada ||
+                if (ruta.estado == EstadoRuta.pendienteUbicacion)
+                  FilledButton.tonalIcon(
+                    onPressed: () => _elegirOrigen(context),
+                    icon: const Icon(Icons.add_location_alt_outlined),
+                    label: const Text('Elegir origen manualmente'),
+                  ),
+                if (ruta.estado == EstadoRuta.pendienteUbicacion ||
+                    ruta.estado == EstadoRuta.planificada ||
                     ruta.estado == EstadoRuta.enCurso)
                   OutlinedButton.icon(
                     onPressed: () => _cancelar(context),

@@ -21,6 +21,7 @@ import '../../puntos/presentation/barra_seleccion.dart';
 import '../../puntos/presentation/punto_detalle_dialog.dart';
 import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../../rutas/presentation/mapa_extremos.dart';
 import '../application/filtro_en_ruta_notifier.dart';
 import '../application/filtro_nivel_mapa_notifier.dart';
 import '../application/filtro_sector_mapa_notifier.dart';
@@ -414,6 +415,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 onMapTap: _porUbicar != null
                     ? _ubicar
                     : (_modoNuevoPunto ? _abrirCrearEn : null),
+                marcadorFijo: marcadorPlanta(context),
                 marcadores: <MapaMarcador>[
                   for (final PuntoReciclaje p in puntos)
                     _marcadorPunto(context, p, enRuta, seleccion),

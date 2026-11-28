@@ -6,10 +6,14 @@ const Map<String, String> estadosOperativos = <String, String>{
   'inactivo': 'Inactivo',
 };
 
-/// Ruta `planificada` o `en_curso` que ocupa a un chofer o a un camión
+/// Ruta pendiente, `planificada` o `en_curso` que ocupa a un chofer o a un camión
 /// (`ruta_activa` en `/choferes` y `/camiones`).
 class RutaQueOcupa {
-  const RutaQueOcupa({required this.id, required this.enCurso});
+  const RutaQueOcupa({
+    required this.id,
+    required this.enCurso,
+    this.pendiente = false,
+  });
 
   /// `null` si [json] no trae una ruta.
   static RutaQueOcupa? fromJson(Object? json) {
@@ -19,15 +23,23 @@ class RutaQueOcupa {
     return RutaQueOcupa(
       id: json['id'] as int,
       enCurso: json['estado'] == 'en_curso',
+      pendiente: json['estado'] == 'pendiente_ubicacion',
     );
   }
 
   final int id;
   final bool enCurso;
 
+  /// Espera el GPS del chofer.
+  final bool pendiente;
+
   /// Por ejemplo "la ruta #12 en curso".
   String get descripcion =>
-      'la ruta #$id ${enCurso ? 'en curso' : 'planificada'}';
+      'la ruta #$id ${enCurso
+          ? 'en curso'
+          : pendiente
+          ? 'pendiente de ubicación'
+          : 'planificada'}';
 }
 
 /// Camión tal como lo devuelve `/api/v1/camiones`.

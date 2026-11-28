@@ -96,6 +96,7 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
           .listar(
             estados: const <EstadoRuta>[
               EstadoRuta.enCurso,
+              EstadoRuta.pendienteUbicacion,
               EstadoRuta.planificada,
             ],
           );

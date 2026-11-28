@@ -144,6 +144,7 @@ class EcoMap extends ConsumerStatefulWidget {
     this.trazadosTenues = const <List<GeoPunto>>[],
     this.capaRuta,
     this.marcadoresRuta = const <Marker>[],
+    this.marcadorFijo,
     this.semanticLabel = 'Mapa de OpenStreetMap',
     this.mostrarFlechas = true,
     this.permitirPantallaCompleta = true,
@@ -177,6 +178,9 @@ class EcoMap extends ConsumerStatefulWidget {
   /// Marcadores ya armados que se dibujan encima de [marcadores] (paradas y
   /// camión con el mismo aspecto que la navegación).
   final List<Marker> marcadoresRuta;
+
+  /// Referencia siempre visible (p. ej. la planta) que no altera el encuadre.
+  final MapaMarcador? marcadorFijo;
   final String semanticLabel;
   final bool mostrarFlechas;
   final bool permitirPantallaCompleta;
@@ -356,6 +360,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               trazadosTenues: widget.trazadosTenues,
               capaRuta: widget.capaRuta,
               marcadoresRuta: widget.marcadoresRuta,
+              marcadorFijo: widget.marcadorFijo,
               semanticLabel: widget.semanticLabel,
               mostrarFlechas: widget.mostrarFlechas,
               permitirPantallaCompleta: false,
@@ -564,6 +569,8 @@ class _EcoMapState extends ConsumerState<EcoMap> {
                         ),
                       MarkerLayer(
                         markers: <Marker>[
+                          if (widget.marcadorFijo case final MapaMarcador f)
+                            _marcador(f),
                           for (final MapaMarcador m in _marcadores)
                             _marcador(m),
                           ..._marcadoresRuta,

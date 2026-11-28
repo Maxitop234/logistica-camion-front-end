@@ -4,6 +4,7 @@ import '../../camiones/application/camiones_notifier.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../data/rutas_repository.dart';
 import '../domain/ruta_activa.dart';
+import '../domain/trayecto.dart';
 import '../../../core/format/zona_horaria.dart';
 
 /// Filtros del listado de rutas y fecha usada al generar. La fecha no
@@ -70,6 +71,7 @@ class ListadoRutasDatos {
 
 const List<EstadoRuta> _estadosActivos = <EstadoRuta>[
   EstadoRuta.enCurso,
+  EstadoRuta.pendienteUbicacion,
   EstadoRuta.planificada,
 ];
 const List<EstadoRuta> _estadosCerrados = <EstadoRuta>[
@@ -131,6 +133,12 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
     _recargar();
   }
 
+  /// Calcula una ruta pendiente desde un punto elegido en el mapa.
+  Future<void> elegirOrigen(int rutaId, GeoPunto origen) async {
+    await ref.read(rutasRepositoryProvider).elegirOrigen(rutaId, origen);
+    _recargar();
+  }
+
   /// Genera la ruta y recarga el listado. Lanza `ApiException` si el backend
   /// la rechaza (p. ej. no hay puntos listos o el camión no está disponible).
   Future<ConOrigen<RutaActiva>> generar({
@@ -138,6 +146,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
     required String camionPatente,
     required int choferId,
     required String choferNombre,
+    Trayecto trayecto = const Trayecto(),
   }) async {
     final ruta = await ref
         .read(rutasRepositoryProvider)
@@ -147,6 +156,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
           choferId: choferId,
           choferNombre: choferNombre,
           fecha: ref.read(filtroRutasProvider).fecha,
+          trayecto: trayecto,
         );
     _recargar();
     return ruta;

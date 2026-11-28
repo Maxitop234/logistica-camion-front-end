@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -14,6 +16,8 @@ import '../../puntos/application/puntos_notifiers.dart';
 import '../../puntos/domain/punto_reciclaje.dart';
 import '../../reactivacion/application/reactivacion_notifiers.dart';
 import '../../reactivacion/domain/estado_cuenta_chofer.dart';
+import '../../rutas/application/avisos_rutas_notifier.dart';
+import '../../rutas/domain/ruta_activa.dart';
 import '../application/licencia_notifiers.dart';
 import '../domain/licencia_chofer.dart';
 import 'licencia_estado_badge.dart';
@@ -34,8 +38,13 @@ class NotificacionesLicenciaButton extends ConsumerWidget {
         0;
     final pendientesPuntos =
         ref.watch(notificacionesPuntosProvider).value?.pendientesCount ?? 0;
+    final rutasNuevas =
+        ref.watch(avisosRutasProvider).value?.nuevas.length ?? 0;
     final total =
-        pendientesLicencia + pendientesReactivacion + pendientesPuntos;
+        pendientesLicencia +
+        pendientesReactivacion +
+        pendientesPuntos +
+        rutasNuevas;
     return IconButton(
       tooltip: total > 0
           ? 'Notificaciones ($total pendientes)'
@@ -47,7 +56,10 @@ class NotificacionesLicenciaButton extends ConsumerWidget {
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
         child: const Icon(Icons.notifications_outlined),
       ),
-      onPressed: () => showNotificacionesLicenciaDialog(context),
+      onPressed: () {
+        unawaited(showNotificacionesLicenciaDialog(context));
+        unawaited(ref.read(avisosRutasProvider.notifier).marcarVistos());
+      },
     );
   }
 }
@@ -281,6 +293,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
         reacAsync.value?.solicitudes ?? const <SolicitudReactivacionChofer>[];
     final solicitudesPunto =
         puntosAsync.value?.solicitudes ?? const <SolicitudPunto>[];
+    final rutasGeneradas =
+        ref.watch(avisosRutasProvider).value?.rutas ?? const <RutaActiva>[];
 
     return Dialog(
       insetPadding: const EdgeInsets.all(16),
@@ -333,7 +347,8 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                   : licencias.isEmpty &&
                         reactivaciones.isEmpty &&
                         pendientesRevision.isEmpty &&
-                        solicitudesPunto.isEmpty
+                        solicitudesPunto.isEmpty &&
+                        rutasGeneradas.isEmpty
                   ? const Padding(
                       padding: EdgeInsets.all(28),
                       child: Center(
@@ -347,6 +362,27 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                       padding: const EdgeInsets.all(20),
                       shrinkWrap: true,
                       children: <Widget>[
+                        if (rutasGeneradas.isNotEmpty) ...<Widget>[
+                          Text(
+                            'Rutas generadas desde el GPS '
+                            '(${rutasGeneradas.length})',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          for (final RutaActiva r in rutasGeneradas)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.alt_route_rounded),
+                              title: Text(
+                                'La ruta #${r.id} ya está planificada',
+                              ),
+                              subtitle: Text(
+                                '${r.choferNombre ?? 'Chofer'} · '
+                                '${r.camionPatente ?? 'Sin camión'}',
+                              ),
+                            ),
+                          const SizedBox(height: 10),
+                        ],
                         if (solicitudesPunto.isNotEmpty) ...<Widget>[
                           Text(
                             'Propuestas de puntos (${solicitudesPunto.length})',

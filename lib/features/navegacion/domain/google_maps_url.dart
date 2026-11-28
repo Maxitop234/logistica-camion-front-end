@@ -8,14 +8,23 @@ String _c(GeoPunto p) =>
 
 /// Enlace de Google Maps con TODAS las paradas pendientes: la última como
 /// destino y las anteriores como paradas intermedias (hasta
-/// [maxWaypointsGoogleMaps]; si hay más, se conservan las más próximas).
-Uri googleMapsUriParadas(List<GeoPunto> pendientes, {GeoPunto? origen}) {
+/// [maxWaypointsGoogleMaps]; si hay más, se conservan las más próximas). El
+/// [fin] de la ruta cierra el recorrido cuando cabe.
+Uri googleMapsUriParadas(
+  List<GeoPunto> pendientes, {
+  GeoPunto? origen,
+  GeoPunto? fin,
+}) {
   if (pendientes.isEmpty) {
     throw ArgumentError('No hay paradas pendientes');
   }
-  final limitadas = pendientes.length > maxWaypointsGoogleMaps + 1
-      ? pendientes.sublist(0, maxWaypointsGoogleMaps + 1)
-      : pendientes;
+  final todas = <GeoPunto>[
+    ...pendientes,
+    if (fin != null && pendientes.length <= maxWaypointsGoogleMaps) fin,
+  ];
+  final limitadas = todas.length > maxWaypointsGoogleMaps + 1
+      ? todas.sublist(0, maxWaypointsGoogleMaps + 1)
+      : todas;
   final destino = limitadas.last;
   final intermedias = limitadas.sublist(0, limitadas.length - 1);
   return Uri.https('www.google.com', '/maps/dir/', <String, String>{

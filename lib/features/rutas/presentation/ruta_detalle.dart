@@ -10,6 +10,8 @@ import '../domain/estado_llenado.dart';
 import '../domain/planta.dart';
 import '../domain/polyline.dart';
 import '../domain/ruta_activa.dart';
+import '../domain/trayecto.dart';
+import 'mapa_extremos.dart';
 
 /// Recorrido a dibujar: la polilínea de la ruta si viene; si no, la
 /// planta, las paradas en orden y el regreso a la planta.
@@ -25,10 +27,13 @@ List<GeoPunto> trazadoDeRuta(RutaActiva ruta, {bool incluirPlanta = true}) {
       // Polilínea inválida: se usan las paradas.
     }
   }
+  if (ruta.estado == EstadoRuta.pendienteUbicacion) {
+    return const <GeoPunto>[];
+  }
   return <GeoPunto>[
-    if (incluirPlanta) plantaTerranova,
+    ?ruta.origen?.punto,
     for (final Parada p in ruta.paradas) p.ubicacion,
-    if (incluirPlanta) plantaTerranova,
+    if (incluirPlanta) ruta.destino?.punto ?? plantaTerranova,
   ];
 }
 
@@ -51,19 +56,6 @@ MapaMarcador marcadorParada(
     borde: c.borde,
     etiqueta: '${p.orden}',
     destacado: destacada,
-  );
-}
-
-/// Marcador de la planta de Terranova.
-MapaMarcador marcadorPlanta(BuildContext context) {
-  final scheme = Theme.of(context).colorScheme;
-  return MapaMarcador(
-    posicion: plantaTerranova,
-    descripcion: plantaTerranovaNombre,
-    fondo: scheme.secondary,
-    texto: scheme.onSecondary,
-    borde: scheme.surface,
-    icono: Icons.factory_rounded,
   );
 }
 
@@ -96,6 +88,8 @@ class RutaDetalle extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         ResumenRutaChips(ruta: ruta),
+        const SizedBox(height: 8),
+        Text(textoExtremos(ruta), style: const TextStyle(fontSize: 14)),
         const SizedBox(height: 16),
         EcoMap(
           semanticLabel: 'Mapa de la ruta ${ruta.id}',
@@ -106,6 +100,10 @@ class RutaDetalle extends ConsumerWidget {
           trazadoReal: comparar ? reales : const <GeoPunto>[],
           marcadores: <MapaMarcador>[
             marcadorPlanta(context),
+            if (ruta.origen?.punto case final GeoPunto o)
+              marcadorExtremo(context, o, destino: false),
+            if (ruta.destino case ExtremoRuta(tipo: 'manual', punto: final d?))
+              marcadorExtremo(context, d, destino: true),
             for (final Parada p in ruta.paradas) marcadorParada(context, p),
             if (comparar && ruta.estado == EstadoRuta.enCurso)
               MapaMarcador(
@@ -126,7 +124,10 @@ class RutaDetalle extends ConsumerWidget {
           comparar
               ? 'Línea azul: recorrido real del camión. Rojo tenue: parte de '
                     'lo planificado que no se recorrió o no se siguió.'
-              : 'Mapa OpenStreetMap. Sale y vuelve a la $plantaTerranovaNombre.',
+              : ruta.estado == EstadoRuta.pendienteUbicacion
+              ? 'El orden y el recorrido se calculan cuando se conozca el '
+                    'origen.'
+              : 'Mapa OpenStreetMap. El recorrido termina en el destino.',
           style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
         ),
         if (seguimiento != null && seguimiento.desvios.isNotEmpty) ...<Widget>[

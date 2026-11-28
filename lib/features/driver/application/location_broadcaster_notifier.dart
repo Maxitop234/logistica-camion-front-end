@@ -89,7 +89,8 @@ final locationBroadcasterProvider =
 
 /// Transmisión GPS real del chofer hacia `POST /api/v1/gps/ping`.
 ///
-/// Solo opera mientras la ruta activa está `en_curso`, respetando el corte
+/// Solo opera mientras la ruta activa está `en_curso` (y, con una ruta
+/// pendiente de ubicación, hasta que el servidor la calcula), respetando el corte
 /// automático fuera de ruta (Ley 21.719). Ante microcortes de señal conserva
 /// los pings con `ping_uuid` en cola y los reintenta automáticamente y antes
 /// de finalizar la ruta.
@@ -137,6 +138,7 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
         (AsyncValue<JornadaChofer> j) => (
           id: j.value?.ruta?.id,
           enCurso: j.value?.ruta?.estado == EstadoRuta.enCurso,
+          pendiente: j.value?.ruta?.estado == EstadoRuta.pendienteUbicacion,
         ),
       ),
     );
@@ -161,6 +163,13 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
       }
     }
 
+    if (datosRuta.pendiente && datosRuta.id != null) {
+      _rutaActivaId = datosRuta.id;
+      final rutaId = datosRuta.id!;
+      unawaited(Future<void>.microtask(() => _ubicarRutaPendiente(rutaId)));
+      return null;
+    }
+
     if (!datosRuta.enCurso || datosRuta.id == null) {
       _rutaActivaId = null;
       _pasoDemo = 0;
@@ -172,6 +181,68 @@ class LocationBroadcasterNotifier extends Notifier<TransmisionGps?> {
     unawaited(Future<void>.microtask(() => _iniciarTransmision(rutaId)));
 
     return const TransmisionGps(estado: EstadoTransmisionGps.iniciando);
+  }
+
+  /// Con el permiso ya otorgado envía la posición hasta que el servidor
+  /// calcula la ruta. Sin permiso espera al botón «Activar GPS».
+  Future<void> _ubicarRutaPendiente(int rutaId) async {
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    final demo =
+        AppConfig.demoMode && ref.read(ubicacionPruebaProvider).usaPuntoMapa;
+    if (!demo && !await ref.read(gpsLocationSourceProvider).tienePermiso()) {
+      return;
+    }
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    await _enviarPosicionPendiente(rutaId);
+    final intervalo = ref.mounted ? ref.read(intervaloGpsChoferProvider) : null;
+    if (intervalo != null && _rutaActivaId == rutaId) {
+      _timer?.cancel();
+      _timer = Timer.periodic(
+        intervalo,
+        (_) => unawaited(_enviarPosicionPendiente(rutaId)),
+      );
+    }
+  }
+
+  Future<void> _enviarPosicionPendiente(int rutaId) async {
+    if (!ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    final prueba = AppConfig.demoMode
+        ? ref.read(ubicacionPruebaProvider)
+        : null;
+    final lectura = prueba != null && prueba.usaPuntoMapa
+        ? _lecturaDePrueba(prueba.punto)
+        : await ref.read(gpsLocationSourceProvider).obtenerActual();
+    if (lectura == null || !ref.mounted || _rutaActivaId != rutaId) {
+      return;
+    }
+    // Pasa por la cola: sin señal se envía más tarde.
+    await _encolarYEnviar(lectura, rutaId: rutaId);
+    if (ref.mounted && _rutaActivaId == rutaId) {
+      await ref.read(rutaActivaProvider.notifier).actualizar();
+    }
+  }
+
+  /// Botón «Activar GPS» de una ruta pendiente: pide el permiso (o abre los
+  /// ajustes) y envía la posición. Devuelve el estado del permiso.
+  Future<EstadoPermisoGps> activarParaRutaPendiente() async {
+    final rutaId = _rutaActivaId;
+    final source = ref.read(gpsLocationSourceProvider);
+    final permiso = await source.verificarYSolicitarPermiso();
+    if (permiso == EstadoPermisoGps.denegadoPermanente ||
+        permiso == EstadoPermisoGps.servicioDesactivado) {
+      await source.abrirAjustes();
+    } else if (permiso == EstadoPermisoGps.permitido &&
+        rutaId != null &&
+        ref.mounted) {
+      await _ubicarRutaPendiente(rutaId);
+    }
+    return permiso;
   }
 
   void _detenerRecursos() {

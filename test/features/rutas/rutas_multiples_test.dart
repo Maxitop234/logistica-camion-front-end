@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/reparto_rutas.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/ruta_activa.dart';
@@ -68,7 +69,7 @@ Future<RequestLog> _abrir(WidgetTester tester, {required int puntos}) async {
       _ => <Object?>[],
     };
     return jsonResponse(<String, Object?>{'data': data});
-  }, size: const Size(1400, 1400));
+  }, size: const Size(1400, 2000));
   await tester.ensureVisible(find.text('Generar rutas para varios choferes'));
   await tester.tap(find.text('Generar rutas para varios choferes'));
   await tester.pumpAndSettle();
@@ -160,6 +161,13 @@ void main() {
     await _marcar(tester, 'Chofer 2');
     expect(find.textContaining('2 puntos (2 Lleno, 0 Alto)'), findsNWidgets(2));
 
+    // Las paradas vienen plegadas: solo el resumen de cada chofer.
+    expect(find.byTooltip('Mover Punto 1'), findsNothing);
+    await tester.ensureVisible(find.text('Desplegar todos'));
+    await tester.tap(find.text('Desplegar todos'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Mover Punto 4'), findsOneWidget);
+
     log.bodies.clear();
     final mover = find.byTooltip('Mover Punto 1');
     await tester.ensureVisible(mover);
@@ -179,7 +187,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 780));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.binding.setSurfaceSize(const Size(1400, 1400));
+    await tester.binding.setSurfaceSize(const Size(1400, 2000));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Confirmar y crear 2 rutas'));
@@ -194,5 +202,84 @@ void main() {
     ];
     expect(ids.toSet(), hasLength(4));
     expect(ids, hasLength(4));
+  });
+
+  testWidgets('elegir por camión, trayecto para todos y uno personalizado', (
+    tester,
+  ) async {
+    final log = await _abrir(tester, puntos: 4);
+    await tester.ensureVisible(find.text('Elegir por camión'));
+    await tester.tap(find.text('Elegir por camión'));
+    await tester.pumpAndSettle();
+    await _marcar(tester, 'AA1111 · M N');
+    await _marcar(tester, 'AA1112 · M N');
+    expect(find.textContaining('Chofer Chofer 1 · 2 puntos'), findsOneWidget);
+    // Sin GPS de los choferes las rutas quedan a la espera.
+    expect(find.textContaining('Pendiente de ubicación'), findsNWidgets(2));
+
+    Future<void> elegirPunto(Finder boton) async {
+      await tester.ensureVisible(boton);
+      await tester.tap(boton);
+      await tester.pumpAndSettle();
+      final dialogo = find.byType(AlertDialog).last;
+      final mapa = find.descendant(
+        of: dialogo,
+        matching: find.byType(FlutterMap),
+      );
+      await tester.tapAt(tester.getCenter(mapa) + const Offset(60, 40));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Usar este punto'));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+    }
+
+    // Destino «para todos» y origen propio para el primero.
+    await elegirPunto(find.text('Elegir en el mapa').last);
+    log.bodies.clear();
+    await tester.ensureVisible(
+      find.byTooltip('Cambiar origen o destino de Chofer 1'),
+    );
+    await tester.tap(find.byTooltip('Cambiar origen o destino de Chofer 1'));
+    await tester.pumpAndSettle();
+    await elegirPunto(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Elegir en el mapa'),
+      ),
+    );
+    await tester.tap(find.text('Listo'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Personalizado'), findsOneWidget);
+    expect(find.textContaining('Pendiente de ubicación'), findsOneWidget);
+
+    await tester.tap(find.text('Confirmar y crear 2 rutas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear rutas'));
+    await tester.pumpAndSettle();
+
+    final enviadas = <int, Map<String, dynamic>>{
+      for (final r in log.bodies.last['rutas'] as List<dynamic>)
+        (r as Map<String, dynamic>)['chofer_id'] as int: r,
+    };
+    expect((enviadas[1]!['origen'] as Map)['tipo'], 'manual');
+    expect(enviadas[2]!.containsKey('origen'), isFalse);
+    expect(enviadas[1]!['destino'], enviadas[2]!['destino']);
+    expect((enviadas[2]!['destino'] as Map)['tipo'], 'manual');
+  });
+
+  test('con orígenes conocidos cada chofer recibe la zona cercana', () {
+    final grupos = repartir(
+      _puntos(8),
+      2,
+      origenes: const <GeoPunto?>[
+        GeoPunto(-38.771, -72.6),
+        GeoPunto(-38.711, -72.6),
+      ],
+    );
+
+    expect(grupos.rutas[0].every((p) => p.id.isOdd), isTrue);
+    expect(grupos.rutas[1].every((p) => p.id.isEven), isTrue);
   });
 }

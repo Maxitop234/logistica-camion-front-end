@@ -67,7 +67,13 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 
 ## Inicio de la ruta
 
-- «Iniciar ruta» envía `{latitud, longitud}` del chofer a `POST /rutas/{id}/iniciar` (el punto de prueba en demostración o una lectura del GPS, con hasta 8 s de espera). El servidor decide ahí el orden de visita: la parada más cercana primero y luego por cercanía. La app reemplaza la ruta guardada por la que devuelve la respuesta (orden, tramos, horas estimadas y trazado). Sin permiso o sin lectura se inicia sin posición y el servidor ordena desde la última posición conocida o la planta.
+- «Iniciar ruta» envía `{latitud, longitud}` del chofer a `POST /rutas/{id}/iniciar` (el punto de prueba en demostración o una lectura del GPS, con hasta 8 s de espera). El servidor decide ahí el orden de visita: la parada más cercana primero y luego por cercanía. La app reemplaza la ruta guardada por la que devuelve la respuesta (orden, tramos, horas estimadas y trazado). Sin permiso o sin lectura se inicia sin posición y el servidor ordena desde la última posición conocida o el origen guardado.
+
+## Origen, destino y rutas pendientes de ubicación
+
+- `POST /rutas/generar` y `/rutas/multiples*` envían `origen` y `destino` solo si se eligieron en el mapa (`{tipo: "manual", latitud, longitud}`); por defecto, GPS del chofer y planta. `GET /rutas/multiples/disponibles` trae `origenes_gps` para repartir según dónde está cada chofer.
+- Estado `pendiente_ubicacion`: el panel ofrece «Elegir origen manualmente» (`POST /rutas/{id}/origen`) y cancelar. La app del chofer muestra «Activa tu GPS para generar tu ruta» y envía su posición por `POST /gps/ping` (en cola si no hay señal) hasta que la ruta pasa a `planificada`.
+- `GET /rutas/avisos` alimenta la campana del administrador.
 
 ## Cola offline del chofer
 

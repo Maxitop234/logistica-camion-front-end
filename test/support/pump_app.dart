@@ -33,6 +33,9 @@ class FakeGpsLocationSource implements GpsLocationSource {
   Future<EstadoPermisoGps> verificarYSolicitarPermiso() async => permiso;
 
   @override
+  Future<bool> tienePermiso() async => permiso == EstadoPermisoGps.permitido;
+
+  @override
   Future<bool> abrirAjustes() async {
     ajustesAbiertos = true;
     return true;

@@ -215,6 +215,8 @@ class _ChoferCard extends StatelessWidget {
         ? (
             ruta.enCurso
                 ? 'En ruta #${ruta.id}'
+                : ruta.pendiente
+                ? 'Ruta #${ruta.id} pendiente de ubicación'
                 : 'Ruta #${ruta.id} planificada',
             eco.pendienteContenedor,
             eco.onPendienteContenedor,
