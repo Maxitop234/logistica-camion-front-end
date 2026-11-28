@@ -20,6 +20,7 @@ import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
 import 'ruta_detalle.dart';
+import 'rutas_multiples_screen.dart';
 import 'selector_chofer_camion.dart';
 import '../../../core/format/zona_horaria.dart';
 
@@ -209,6 +210,22 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
               icon: const Icon(Icons.alt_route_rounded),
               label: const Text('Generar ruta'),
             ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final creadas = await Navigator.of(context).push<int>(
+                MaterialPageRoute<int>(
+                  builder: (_) => RutasMultiplesScreen(fecha: fecha),
+                ),
+              );
+              if (creadas != null) {
+                showEcoSnackBar(messenger, 'Se crearon $creadas ruta(s).');
+              }
+            },
+            icon: const Icon(Icons.groups_rounded),
+            label: const Text('Generar rutas para varios choferes'),
+          ),
           if (_error != null) ...<Widget>[
             const SizedBox(height: 12),
             Text(_error!, style: TextStyle(color: scheme.error)),
