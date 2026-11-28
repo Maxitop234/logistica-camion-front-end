@@ -7,6 +7,7 @@ import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/responsive_shell_scaffold.dart';
 import '../../administradores/presentation/administradores_screen.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../auth/presentation/confirmar_cierre_sesion.dart';
 import '../../camiones/presentation/camiones_screen.dart';
 import '../../choferes/presentation/choferes_screen.dart';
 import '../../flota/presentation/flota_en_vivo_section.dart';
@@ -123,7 +124,11 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
         IconButton(
           icon: const Icon(Icons.logout_rounded),
           tooltip: 'Cerrar sesión',
-          onPressed: () => ref.read(authProvider.notifier).logout(),
+          onPressed: () async {
+            if (await confirmarCierreDeSesion(context)) {
+              await ref.read(authProvider.notifier).logout();
+            }
+          },
         ),
       ],
       body: KeyedSubtree(

@@ -120,6 +120,10 @@ void main() {
 
     await tester.tap(find.byTooltip('Cerrar sesión'));
     await tester.pumpAndSettle();
+    expect(find.text('¿Seguro que quieres cerrar sesión?'), findsOneWidget);
+    expect(logoutLlamado, isFalse);
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+    await tester.pumpAndSettle();
 
     expect(find.byType(LoginScreen), findsOneWidget);
     expect(logoutLlamado, isTrue);

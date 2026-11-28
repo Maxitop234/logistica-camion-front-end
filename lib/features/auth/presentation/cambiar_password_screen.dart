@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/eco_logo.dart';
 import '../application/auth_notifier.dart';
+import 'confirmar_cierre_sesion.dart';
 import 'cambiar_password_form.dart';
 
 /// Pantalla obligatoria tras el login cuando la cuenta debe cambiar su
@@ -46,7 +47,11 @@ class CambiarPasswordScreen extends ConsumerWidget {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => ref.read(authProvider.notifier).logout(),
+                    onPressed: () async {
+                      if (await confirmarCierreDeSesion(context)) {
+                        await ref.read(authProvider.notifier).logout();
+                      }
+                    },
                     child: const Text('Cerrar sesión'),
                   ),
                 ],

@@ -6,6 +6,7 @@ import '../../../core/format/formatos.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../auth/application/auth_notifier.dart';
+import '../../auth/presentation/confirmar_cierre_sesion.dart';
 import '../../rutas/domain/ruta_activa.dart';
 import '../application/ruta_activa_notifier.dart';
 import '../application/sync_outbox_service.dart';
@@ -16,7 +17,9 @@ import '../application/sync_outbox_service.dart';
 Future<void> cerrarSesionChofer(BuildContext context, WidgetRef ref) async {
   final sync = ref.read(syncOutboxProvider);
   if (sync.pendientes == 0 && sync.fallidas.isEmpty) {
-    await ref.read(authProvider.notifier).logout();
+    if (await confirmarCierreDeSesion(context)) {
+      await ref.read(authProvider.notifier).logout();
+    }
     return;
   }
   final confirmar = await showEcoDialog<bool>(
@@ -31,7 +34,7 @@ Future<void> cerrarSesionChofer(BuildContext context, WidgetRef ref) async {
             '${sync.fallidas.length} fue(ron) rechazada(s) y espera(n) tu '
                 'decisión.',
           'Se guardan en este teléfono y se envían cuando vuelvas a iniciar '
-              'sesión con esta misma cuenta. ¿Cerrar sesión de todos modos?',
+              'sesión con esta misma cuenta. ¿Seguro que quieres cerrar sesión?',
         ].join('\n'),
       ),
       actions: <Widget>[

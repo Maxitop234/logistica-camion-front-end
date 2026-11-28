@@ -1,13 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../theme/app_theme.dart';
-import '../zoom/eco_overlays.dart';
 import '../zoom/eco_scale.dart';
-import '../zoom/zoom_controls.dart';
-import '../zoom/zoom_levels.dart';
-import '../zoom/zoom_providers.dart';
-import '../zoom/zoomed_view.dart';
 import 'eco_logo.dart';
 import 'eco_motion.dart';
 
@@ -32,12 +26,7 @@ class ShellDestination {
 /// - Celulares: barra inferior (`NavigationBar`).
 /// La cabecera lleva el logo, el título y las [actions] (configuración,
 /// cerrar sesión). El contenido cambia con un fundido corto.
-///
-/// En pantallas anchas (web/escritorio) incluye zoom con botones − / + en dos
-/// escalas independientes: el menú lateral y el área de contenido (ver
-/// `lib/core/zoom`). Cualquier vista que use este scaffold lo tiene sin hacer
-/// nada. En celular no hay zoom ni botones.
-class ResponsiveShellScaffold extends ConsumerWidget {
+class ResponsiveShellScaffold extends StatelessWidget {
   const ResponsiveShellScaffold({
     super.key,
     required this.title,
@@ -49,7 +38,6 @@ class ResponsiveShellScaffold extends ConsumerWidget {
     this.actions = const <Widget>[],
     this.perfil,
     this.compactTitle,
-    this.contentMinSize = contentMinLogicalSize,
   });
 
   final String title;
@@ -70,15 +58,8 @@ class ResponsiveShellScaffold extends ConsumerWidget {
   /// nombre del usuario). Recibe si el diseño es ancho para adaptarse.
   final Widget Function(bool isWide)? perfil;
 
-  /// Tamaño lógico mínimo que necesita el contenido; limita cuánto se puede
-  /// agrandar con el zoom. Una vista con contenido más ancho lo sube.
-  final Size contentMinSize;
-
-  /// Alto de la franja con los botones de zoom del contenido.
-  static const double _zoomBarHeight = 56;
-
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textos = Theme.of(context).textTheme;
 
@@ -164,17 +145,11 @@ class ResponsiveShellScaffold extends ConsumerWidget {
                   destinations: destinations,
                   selectedIndex: selectedIndex,
                   onDestinationSelected: onDestinationSelected,
-                  windowWidth: constraints.maxWidth,
                 ),
               Expanded(
                 child: SafeArea(
                   top: false,
-                  child: isWide
-                      ? _ZoomableContent(
-                          minSize: contentMinSize,
-                          child: EcoFadeSwitcher(child: body),
-                        )
-                      : EcoFadeSwitcher(child: body),
+                  child: EcoFadeSwitcher(child: body),
                 ),
               ),
             ],
@@ -185,157 +160,54 @@ class ResponsiveShellScaffold extends ConsumerWidget {
   }
 }
 
-/// Panel lateral redondeado con el menú (que se puede agrandar) y, abajo, los
-/// botones de zoom del menú. El ancho del panel crece con el zoom.
-class _MenuPanel extends ConsumerWidget {
+/// Panel lateral redondeado con el menú.
+class _MenuPanel extends StatelessWidget {
   const _MenuPanel({
     required this.destinations,
     required this.selectedIndex,
     required this.onDestinationSelected,
-    required this.windowWidth,
   });
 
   final List<ShellDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
-  final double windowWidth;
 
-  static const double _controlsHeight = 56;
+  static const double _ancho = 256;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final stored = ref.watch(menuZoomProvider);
-    final notifier = ref.read(menuZoomProvider.notifier);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 0, 16),
-      child: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) {
-          // Alto real disponible para las opciones (sin la franja de botones).
-          final railHeight = constraints.maxHeight - _controlsHeight;
-          final zoom = effectiveMenuZoom(
-            stored,
-            items: destinations.length,
-            availableHeight: railHeight,
-            windowWidth: windowWidth,
-          );
-          return SizedBox(
-            width: menuWidthFor(zoom),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainer,
-                borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
-                child: Column(
-                  children: <Widget>[
-                    Expanded(
-                      child: ZoomedView(
-                        scale: zoom / 100,
-                        child: NavigationRail(
-                          selectedIndex: selectedIndex,
-                          onDestinationSelected: onDestinationSelected,
-                          extended: true,
-                          minExtendedWidth: menuBaseWidth,
-                          destinations: <NavigationRailDestination>[
-                            for (final ShellDestination d in destinations)
-                              NavigationRailDestination(
-                                icon: Icon(d.icon),
-                                selectedIcon: Icon(d.selectedIcon),
-                                label: Text(d.label),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    SizedBox(
-                      height: _controlsHeight,
-                      child: ZoomControls(
-                        target: 'menú',
-                        zoom: zoom,
-                        canIncrease: canZoomMenuIn(
-                          zoom,
-                          items: destinations.length,
-                          availableHeight: railHeight,
-                          windowWidth: windowWidth,
-                        ),
-                        onIncrease: notifier.increase,
-                        onDecrease: notifier.decrease,
-                        onReset: notifier.reset,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Área de contenido con su franja de botones de zoom y la vista escalada.
-/// El + se desactiva si el siguiente nivel haría que el contenido no cupiera;
-/// se recalcula en cada cambio de tamaño de la ventana.
-class _ZoomableContent extends ConsumerWidget {
-  const _ZoomableContent({required this.minSize, required this.child});
-
-  final Size minSize;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final stored = ref.watch(contentZoomProvider);
-    final notifier = ref.read(contentZoomProvider.notifier);
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final available = Size(
-          constraints.maxWidth,
-          constraints.maxHeight - ResponsiveShellScaffold._zoomBarHeight,
-        );
-        final zoom = effectiveContentZoom(stored, available, min: minSize);
-        return Column(
-          children: <Widget>[
-            SizedBox(
-              height: ResponsiveShellScaffold._zoomBarHeight,
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 16),
-                  child: ZoomControls(
-                    target: 'vista',
-                    zoom: zoom,
-                    canIncrease: canZoomContentIn(
-                      zoom,
-                      available,
-                      min: minSize,
-                    ),
-                    onIncrease: notifier.increase,
-                    onDecrease: notifier.decrease,
-                    onReset: notifier.reset,
+      child: SizedBox(
+        width: _ancho,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainer,
+            borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(AppTheme.radioTarjeta),
+            child: NavigationRail(
+              selectedIndex: selectedIndex,
+              onDestinationSelected: onDestinationSelected,
+              extended: true,
+              // Con la ventana baja el menú se desplaza en vez de cortarse.
+              scrollable: true,
+              minExtendedWidth: _ancho,
+              destinations: <NavigationRailDestination>[
+                for (final ShellDestination d in destinations)
+                  NavigationRailDestination(
+                    icon: Icon(d.icon),
+                    selectedIcon: Icon(d.selectedIcon),
+                    label: Text(d.label),
                   ),
-                ),
-              ),
+              ],
             ),
-            Expanded(
-              // Lo que se abre desde aquí (diálogos, avisos, tooltips) usa
-              // el mismo zoom.
-              child: EcoZoomScope(
-                zoom: zoom,
-                child: ecoZoomedTooltips(
-                  context,
-                  zoom,
-                  ZoomedView(scale: zoom / 100, child: child),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+          ),
+        ),
+      ),
     );
   }
 }

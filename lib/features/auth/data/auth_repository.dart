@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../core/api/api_client.dart' show mensajeErrorGeneral;
+
 import '../../../core/config/app_config.dart';
 import '../../choferes/domain/avatar_config.dart';
 import '../domain/auth_session.dart';
@@ -68,7 +70,7 @@ class AuthRepository {
           'Demasiados intentos. Espera un minuto e intenta de nuevo.',
         );
       default:
-        throw AuthException('Error del servidor (${response.statusCode}).');
+        throw const AuthException(mensajeErrorGeneral);
     }
   }
 
@@ -108,7 +110,7 @@ class AuthRepository {
           'Demasiados intentos. Espera un minuto e intenta de nuevo.',
         );
       default:
-        throw AuthException('Error del servidor (${response.statusCode}).');
+        throw const AuthException(mensajeErrorGeneral);
     }
   }
 

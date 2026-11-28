@@ -9,6 +9,10 @@ import '../../features/auth/application/auth_notifier.dart';
 import '../config/app_config.dart';
 import '../providers.dart';
 
+/// Mensaje único para fallos internos: nunca se muestran detalles técnicos.
+const String mensajeErrorGeneral =
+    'No pudimos completar la acción. Intenta de nuevo.';
+
 /// Error de la API con un mensaje apto para mostrar al usuario.
 class ApiException implements Exception {
   const ApiException(this.message, {this.statusCode});
@@ -58,7 +62,7 @@ class ApiClient {
     Map<String, Object?>? body,
   }) async {
     final response = await _enviar(method, path, body: body);
-    return response.body.isEmpty ? null : jsonDecode(response.body);
+    return _decodificar(response);
   }
 
   /// Sube un archivo mediante `multipart/form-data` desde bytes en memoria
@@ -82,7 +86,7 @@ class ApiClient {
       http.MultipartFile.fromBytes(field, bytes, filename: filename),
     );
     final response = await _ejecutar(request);
-    return response.body.isEmpty ? null : jsonDecode(response.body);
+    return _decodificar(response);
   }
 
   /// Descarga un archivo binario (p. ej. un reporte PDF o CSV).
@@ -97,6 +101,17 @@ class ApiClient {
       nombre: nombre,
       tipo: response.headers['content-type'] ?? 'application/octet-stream',
     );
+  }
+
+  Object? _decodificar(http.Response response) {
+    if (response.body.isEmpty) {
+      return null;
+    }
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      throw ApiException(mensajeErrorGeneral, statusCode: response.statusCode);
+    }
   }
 
   Future<http.Response> _enviar(
@@ -154,6 +169,9 @@ class ApiClient {
   }
 
   String _messageFrom(Object? decoded, int statusCode) {
+    if (statusCode >= 500) {
+      return mensajeErrorGeneral;
+    }
     if (decoded is Map<String, dynamic>) {
       final errors = decoded['errors'];
       if (errors is Map<String, dynamic> && errors.isNotEmpty) {
@@ -166,7 +184,7 @@ class ApiClient {
         return message;
       }
     }
-    return 'Error del servidor ($statusCode).';
+    return mensajeErrorGeneral;
   }
 }
 

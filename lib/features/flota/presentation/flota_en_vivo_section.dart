@@ -15,11 +15,13 @@ import '../../puntos/domain/sector.dart';
 import '../../puntos/presentation/punto_detalle_dialog.dart';
 import '../../puntos/presentation/punto_form_dialog.dart';
 import '../../rutas/domain/ruta_activa.dart';
+import '../application/filtro_nivel_mapa_notifier.dart';
 import '../application/filtro_sector_mapa_notifier.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../domain/flota_en_vivo.dart';
 import 'camion_flota_detalle_dialog.dart';
+import 'filtro_nivel_chips.dart';
 
 const GeoPunto _centroTemuco = GeoPunto(-38.7359, -72.5904);
 
@@ -92,13 +94,17 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
       ref.watch(filtroSectorMapaProvider),
       sectores,
     );
-    final puntos = filtrarPuntosPorSector(
+    final puntosDelSector = filtrarPuntosPorSector(
       todosLosPuntos,
       filtro,
       sectores: sectores,
       diaIso: diaIso,
     );
-    final puntosActivos = puntos.where((PuntoReciclaje p) => p.activo).toList();
+    final filtroNivel = ref.watch(filtroNivelMapaProvider);
+    final puntos = puntosDelSector.where(filtroNivel.incluye).toList();
+    final puntosActivos = puntosDelSector
+        .where((PuntoReciclaje p) => p.activo)
+        .toList();
     final puntosListos = puntosActivos
         .where((PuntoReciclaje p) => p.listoParaRecolectar)
         .length;
@@ -156,7 +162,10 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
             child: _SelectorSector(
               filtro: filtro,
               sectores: sectores,
-              puntos: todosLosPuntos,
+              puntos: <PuntoReciclaje>[
+                for (final PuntoReciclaje p in todosLosPuntos)
+                  if (p.activo) p,
+              ],
               diaIso: diaIso,
             ),
           ),
@@ -322,7 +331,7 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                 ],
               ),
               const SizedBox(height: 12),
-              LeyendaLlenado(
+              FiltroNivelChips(
                 extras: <Widget>[
                   _LeyendaChip(
                     fondo: scheme.primary,
@@ -389,12 +398,19 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
         onTap: () => showPuntoDetalleDialog(context, punto: p, esAdmin: true),
       );
     }
-    final colores = coloresLlenado(context, p.estadoLlenado);
+    final colores = p.sinMedicion
+        ? (
+            fondo: scheme.surface,
+            texto: scheme.onSurface,
+            borde: scheme.outline,
+          )
+        : coloresLlenado(context, p.estadoLlenado);
+    final nivel = p.sinMedicion
+        ? 'sin medición'
+        : '${p.estadoLlenado.etiqueta} ${p.porcentajeLlenado} %';
     return MapaMarcador(
       posicion: p.posicion,
-      descripcion:
-          '${p.nombre}: ${p.estadoLlenado.etiqueta} ${p.porcentajeLlenado} %'
-          '${p.tieneSensor ? ' · IoT' : ''}',
+      descripcion: '${p.nombre}: $nivel${p.tieneSensor ? ' · IoT' : ''}',
       fondo: colores.fondo,
       texto: colores.texto,
       borde: colores.borde,
@@ -720,8 +736,8 @@ class _ListaPuntos extends StatelessWidget {
       return const EcoCard(
         padding: EdgeInsets.all(20),
         child: Text(
-          'Aún no hay puntos de reciclaje registrados. Usa «Nuevo punto» para '
-          'ubicar uno en el mapa.',
+          'No hay puntos que mostrar con estos filtros. Si aún no registras '
+          'puntos, usa «Nuevo punto» para ubicar uno en el mapa.',
           style: TextStyle(fontSize: 15),
         ),
       );
@@ -811,10 +827,19 @@ class _ListaPuntos extends StatelessWidget {
                           runSpacing: 8,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: <Widget>[
-                            EstadoLlenadoBadge(
-                              estado: p.estadoLlenado,
-                              sufijo: '· ${p.porcentajeLlenado} %',
-                            ),
+                            if (p.sinMedicion)
+                              const Text(
+                                'Sin medición',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              )
+                            else
+                              EstadoLlenadoBadge(
+                                estado: p.estadoLlenado,
+                                sufijo: '· ${p.porcentajeLlenado} %',
+                              ),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,

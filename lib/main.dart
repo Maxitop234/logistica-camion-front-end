@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/api/api_client.dart';
 import 'core/providers.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_notifier.dart';
@@ -18,6 +20,12 @@ import 'features/reactivacion/presentation/cuenta_desactivada_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (kReleaseMode) {
+    // Un error al dibujar muestra un aviso, nunca la excepción ni la traza.
+    ErrorWidget.builder = (FlutterErrorDetails _) => const Center(
+      child: Text(mensajeErrorGeneral, textDirection: TextDirection.ltr),
+    );
+  }
   final prefs = await SharedPreferences.getInstance();
   runApp(
     ProviderScope(
