@@ -27,6 +27,8 @@ Toda la configuración de mapas vive en `lib/core/config/mapa_config.dart` (lím
 flutter build web --release --dart-define=API_BASE_URL=https://<servicio>.onrender.com --dart-define=APP_DEMO_MODE=true
 ```
 
+Para compilar y publicar en un sitio propio de Netlify: copiar `scripts/publicar-web.env.example` a `scripts/publicar-web.env` (ignorado por git), iniciar sesión una vez (`npx netlify-cli@27 login`, requiere Node ≥ 22.13) y ejecutar `scripts/publicar-web.sh` (`--borrador` sube una vista previa). Usa `netlify deploy --no-build --dir=… --site=… --prod`.
+
 `web/_headers` (Cache-Control `no-cache` para `main.dart.js`, `flutter_bootstrap.js`, `version.json`) y `web/_redirects` (fallback SPA) se copian solos a `build/web`.
 
 ## APK release firmado
