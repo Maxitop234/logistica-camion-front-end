@@ -194,6 +194,8 @@ void main() {
         },
       );
 
+      await tester.ensureVisible(find.text('Condominio Los Avellanos'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Condominio Los Avellanos'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Editar punto'));

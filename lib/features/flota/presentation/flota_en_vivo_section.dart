@@ -30,6 +30,7 @@ import '../application/lista_mapa_notifier.dart';
 import '../application/seleccion_puntos_notifier.dart';
 import '../domain/flota_en_vivo.dart';
 import 'camion_flota_detalle_dialog.dart';
+import 'contador_puntos.dart';
 import 'filtro_en_ruta_chips.dart';
 import 'filtro_nivel_chips.dart';
 
@@ -161,6 +162,10 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
         .where(filtroNivel.incluye)
         .where(filtroEnRuta.incluye)
         .toList();
+    // Los desactivados solo cuentan en el total cuando se pide verlos.
+    final totalPuntos = puntosDelSector
+        .where((PuntoReciclaje p) => p.activo || filtroNivel.desactivados)
+        .length;
     final puntosActivos = puntosDelSector
         .where((PuntoReciclaje p) => p.activo)
         .toList();
@@ -401,6 +406,10 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                   visibles: puntos,
                   sectores: sectores,
                 ),
+                const SizedBox(height: 12),
+              ],
+              if (puntosAsync.hasValue) ...<Widget>[
+                ContadorPuntos(visibles: puntos, total: totalPuntos),
                 const SizedBox(height: 12),
               ],
               EcoMap(

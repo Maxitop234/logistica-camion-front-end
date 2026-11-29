@@ -404,4 +404,69 @@ void main() {
       expect(prefs.getString('mapa_filtro_sector'), 'todos');
     },
   );
+
+  testWidgets('el contador sigue a los filtros y coincide con la lista', (
+    tester,
+  ) async {
+    await _abrirMapa(
+      tester,
+      prefs: <String, Object>{'mapa_filtro_sector': 'todos'},
+      handler: (String metodo, String ruta) {
+        if (ruta == '/sectores') {
+          return jsonResponse(<String, Object?>{
+            'data': <Object?>[
+              for (final (int id, String nombre) in <(int, String)>[
+                (10, 'Centro'),
+                (20, 'Labranza'),
+              ])
+                <String, Object?>{
+                  'id': id,
+                  'nombre': nombre,
+                  'dias_recoleccion': <int>[1],
+                  'activo': true,
+                },
+            ],
+          });
+        }
+        if (ruta == '/puntos') {
+          final puntos = _puntosBase();
+          puntos[0]['sector_id'] = 10;
+          puntos[1]['sector_id'] = 10;
+          puntos[2]['sector_id'] = 20;
+          return jsonResponse(<String, Object?>{'data': puntos});
+        }
+        return _handlerMapa(metodo, ruta);
+      },
+    );
+
+    void esperar(int visibles, int total) {
+      final sustantivo = total == 1 ? 'punto' : 'puntos';
+      expect(
+        find.text('Mostrando $visibles de $total $sustantivo'),
+        findsOneWidget,
+      );
+      expect(find.text('Contenedores ($visibles)'), findsOneWidget);
+    }
+
+    esperar(3, 3);
+    expect(find.text('Lleno 1'), findsOneWidget);
+    expect(find.text('Alto 1'), findsOneWidget);
+    expect(find.text('Bajo 1'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Lleno'));
+    await tester.pumpAndSettle();
+    esperar(1, 3);
+    expect(find.text('Alto 1'), findsNothing);
+
+    await tester.tap(find.textContaining('Todos los sectores'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Labranza · 1 punto').last);
+    await tester.pumpAndSettle();
+    esperar(0, 1);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Bajo'));
+    await tester.pumpAndSettle();
+    esperar(1, 1);
+    expect(find.text('Bajo 1'), findsOneWidget);
+  });
 }

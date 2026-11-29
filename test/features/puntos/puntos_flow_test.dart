@@ -120,6 +120,8 @@ void main() {
       expect(find.text('Condominio Altavista'), findsOneWidget);
 
       // 2. Abrir detalle de punto -> Simular lectura IoT.
+      await tester.ensureVisible(find.text('Condominio Los Robles'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Condominio Los Robles'));
       await tester.pumpAndSettle();
       expect(find.text('Ingresar lectura IoT'), findsOneWidget);
