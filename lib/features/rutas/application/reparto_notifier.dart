@@ -219,7 +219,7 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
   /// Personaliza el trayecto de un chofer (null: vuelve al de todos).
   void personalizar(int choferId, Trayecto? trayecto) {
     final propios = <int, Trayecto>{...state.propios}..remove(choferId);
-    if (trayecto != null) {
+    if (trayecto != null && trayecto.clave != state.general.clave) {
       propios[choferId] = trayecto;
     }
     _repartir(state.elegidos, state.tope, propios: propios);

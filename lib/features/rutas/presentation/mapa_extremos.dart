@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/eco_colors.dart';
 import '../../../core/widgets/eco_map.dart';
 import '../../../core/zoom/eco_overlays.dart';
+import '../../puntos/data/geocodificacion_repository.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
+
+/// Nombre (OpenStreetMap, vía el servidor) de un lugar; null si no tiene.
+final nombreLugarProvider = FutureProvider.autoDispose
+    .family<String?, (double, double)>((ref, p) async {
+      final r = await ref
+          .watch(geocodificacionRepositoryProvider)
+          .inversa(p.$1, p.$2);
+      if (!r.tieneDatos) {
+        return null;
+      }
+      return r.nombre?.isNotEmpty ?? false ? r.nombre : r.direccion;
+    });
+
+/// Nombre del lugar o, mientras no se conozca, sus coordenadas.
+String nombreDeLugar(WidgetRef ref, GeoPunto p) =>
+    ref.watch(nombreLugarProvider((p.latitud, p.longitud))).value ??
+    '${p.latitud.toStringAsFixed(4)}, ${p.longitud.toStringAsFixed(4)}';
 
 /// Marcador de la planta de Terranova.
 MapaMarcador marcadorPlanta(BuildContext context) {
@@ -27,13 +46,15 @@ MapaMarcador marcadorExtremo(
   GeoPunto punto, {
   required bool destino,
   String? de,
+  String? lugar,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final eco = context.eco;
   return MapaMarcador(
     posicion: punto,
     descripcion:
-        '${destino ? 'Destino' : 'Origen'}${de == null ? '' : ' de $de'}',
+        '${destino ? 'Destino' : 'Origen'}${de == null ? '' : ' de $de'}'
+        '${lugar == null ? '' : ': $lugar'}',
     fondo: destino ? scheme.primary : eco.info,
     texto: destino ? scheme.onPrimary : scheme.surface,
     borde: scheme.surface,
@@ -54,6 +75,7 @@ Future<GeoPunto?> elegirEnMapa(
   BuildContext context, {
   required String titulo,
   GeoPunto? inicial,
+  bool destino = false,
 }) {
   return showEcoDialog<GeoPunto>(
     context: context,
@@ -77,7 +99,7 @@ Future<GeoPunto?> elegirEnMapa(
                     marcadores: <MapaMarcador>[
                       marcadorPlanta(ctx),
                       if (elegido case final GeoPunto p)
-                        marcadorExtremo(ctx, p, destino: false),
+                        marcadorExtremo(ctx, p, destino: destino),
                     ],
                   ),
                 ],
@@ -104,7 +126,7 @@ Future<GeoPunto?> elegirEnMapa(
 
 /// Los dos selectores de un trayecto: origen (GPS del chofer o mapa) y destino
 /// (planta o mapa).
-class SelectorTrayecto extends StatelessWidget {
+class SelectorTrayecto extends ConsumerWidget {
   const SelectorTrayecto({
     super.key,
     required this.valor,
@@ -138,6 +160,7 @@ class SelectorTrayecto extends StatelessWidget {
       context,
       titulo: 'Destino de la ruta',
       inicial: valor.destino,
+      destino: true,
     );
     if (p != null) {
       onCambio(Trayecto(origen: valor.origen, destino: p));
@@ -145,61 +168,71 @@ class SelectorTrayecto extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
     Widget grupo(
       String titulo,
       String porDefecto,
       IconData icono,
       GeoPunto? punto,
-      void Function(bool manual) elegir,
+      Future<void> Function(BuildContext, bool manual) elegir,
     ) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
       children: <Widget>[
         Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: <Widget>[
-            ChoiceChip(
-              avatar: Icon(icono, size: 18),
+        SegmentedButton<bool>(
+          style: SegmentedButton.styleFrom(
+            selectedBackgroundColor: scheme.primary,
+            selectedForegroundColor: scheme.onPrimary,
+          ),
+          segments: <ButtonSegment<bool>>[
+            ButtonSegment<bool>(
+              value: false,
+              icon: Icon(icono),
               label: Text(porDefecto),
-              selected: punto == null,
-              onSelected: (_) => elegir(false),
             ),
-            ChoiceChip(
-              avatar: const Icon(Icons.add_location_alt_outlined, size: 18),
-              label: Text(
-                punto == null
-                    ? 'Elegir en el mapa'
-                    : 'En el mapa (${punto.latitud.toStringAsFixed(4)}, '
-                          '${punto.longitud.toStringAsFixed(4)})',
-              ),
-              selected: punto != null,
-              onSelected: (_) => elegir(true),
+            const ButtonSegment<bool>(
+              value: true,
+              icon: Icon(Icons.add_location_alt_outlined),
+              label: Text('Elegir en el mapa'),
             ),
           ],
+          selected: <bool>{punto != null},
+          onSelectionChanged: (Set<bool> s) => elegir(context, s.first),
         ),
+        if (punto != null)
+          Row(
+            spacing: 8,
+            children: <Widget>[
+              const Icon(Icons.place_outlined, size: 18),
+              Expanded(child: Text(nombreDeLugar(ref, punto))),
+              TextButton(
+                onPressed: () => elegir(context, true),
+                child: const Text('Cambiar'),
+              ),
+            ],
+          ),
       ],
     );
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: <Widget>[
         grupo(
           'Origen',
-          'Ubicación actual del chofer (GPS)',
+          'GPS del chofer',
           Icons.my_location_rounded,
           valor.origen,
-          (bool m) => _origen(context, m),
+          _origen,
         ),
         grupo(
           'Destino',
           'Planta Terranova',
           Icons.factory_rounded,
           valor.destino,
-          (bool m) => _destino(context, m),
+          _destino,
         ),
       ],
     );

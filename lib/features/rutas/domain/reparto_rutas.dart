@@ -361,6 +361,10 @@ String textoTope({
       '${falta > 0 ? '${falta == 1 ? 'falta' : 'faltan'} $falta por asignar' : 'alcanza'}.';
 }
 
+/// Menor tope por chofer con el que no queda ningún punto sin asignar.
+int topeMinimo({required int puntos, required int choferes}) =>
+    choferes <= 0 ? puntos : (puntos + choferes - 1) ~/ choferes;
+
 /// Impedimentos para confirmar; vacío si todo es válido.
 List<String> impedimentos({
   required int disponibles,

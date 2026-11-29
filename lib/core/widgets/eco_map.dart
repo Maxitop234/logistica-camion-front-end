@@ -92,6 +92,7 @@ class MapaMarcador {
     this.etiqueta,
     this.destacado = false,
     this.seleccionado = false,
+    this.punteado = false,
     this.onTap,
   });
 
@@ -114,6 +115,9 @@ class MapaMarcador {
 
   /// Marcado en una selección múltiple: anillo grueso y un visto bueno.
   final bool seleccionado;
+
+  /// Borde punteado: distingue lo que no está asignado sin depender del color.
+  final bool punteado;
 
   /// Acción opcional al tocar o hacer clic en el marcador.
   final VoidCallback? onTap;
@@ -617,11 +621,13 @@ class _EcoMapState extends ConsumerState<EcoMap> {
 
   Marker _marcador(MapaMarcador m) {
     final lado = m.destacado ? 40.0 : 32.0;
-    final circulo = DecoratedBox(
+    final relleno = DecoratedBox(
       decoration: BoxDecoration(
         color: m.fondo,
         shape: BoxShape.circle,
-        border: Border.all(color: m.borde, width: m.destacado ? 3 : 2),
+        border: m.punteado
+            ? null
+            : Border.all(color: m.borde, width: m.destacado ? 3 : 2),
       ),
       child: Center(
         child: m.icono != null
@@ -639,6 +645,9 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               ),
       ),
     );
+    final circulo = m.punteado
+        ? CustomPaint(foregroundPainter: BordePunteado(m.borde), child: relleno)
+        : relleno;
     // El anillo y el ícono distinguen lo seleccionado sin depender del color.
     final scheme = Theme.of(context).colorScheme;
     final contenido = !m.seleccionado
@@ -696,6 +705,31 @@ class _EcoMapState extends ConsumerState<EcoMap> {
       ),
     );
   }
+}
+
+/// Contorno circular de trazos.
+class BordePunteado extends CustomPainter {
+  const BordePunteado(this.color);
+
+  final Color color;
+
+  static const int _trazos = 10;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pintura = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+    final area = (Offset.zero & size).deflate(1.25);
+    const paso = 2 * math.pi / _trazos;
+    for (var i = 0; i < _trazos; i++) {
+      canvas.drawArc(area, i * paso, paso * 0.55, false, pintura);
+    }
+  }
+
+  @override
+  bool shouldRepaint(BordePunteado oldDelegate) => oldDelegate.color != color;
 }
 
 /// Botones de acercar, alejar, encuadrar y pantalla completa (>= 48×48 px).

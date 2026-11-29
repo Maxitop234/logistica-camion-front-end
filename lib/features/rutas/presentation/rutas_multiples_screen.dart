@@ -17,6 +17,8 @@ import '../../camiones/application/camiones_notifier.dart';
 import '../../camiones/domain/camion.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../../choferes/domain/chofer.dart';
+import '../../flota/data/flota_repository.dart';
+import '../../flota/domain/flota_en_vivo.dart';
 import '../../navegacion/domain/geo.dart';
 import '../application/reparto_notifier.dart';
 import '../domain/pareja_asignacion.dart';
@@ -26,6 +28,21 @@ import '../domain/reparto_rutas.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
 import 'mapa_extremos.dart';
+
+/// Última posición conocida de cada camión, solo como referencia visual
+/// mientras un chofer sin GPS reciente tiene el recorrido pendiente.
+final _ultimasPosicionesProvider =
+    FutureProvider.autoDispose<Map<int, CamionEnMapa>>((ref) async {
+      try {
+        final flota = await ref.watch(flotaRepositoryProvider).listarFlota();
+        return <int, CamionEnMapa>{
+          for (final c in flota)
+            if (c.posicion != null) c.id: c,
+        };
+      } on ApiException {
+        return const <int, CamionEnMapa>{};
+      }
+    });
 
 /// «Rutas para varios choferes»: al elegir choferes los puntos Alto y Lleno se
 /// reparten al instante; la propuesta se puede ajustar y recién entonces crear.
@@ -154,47 +171,85 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final ancho = isWideLayout(context, constraints.maxWidth);
+        final ultimas =
+            estado.elegidos.any((e) => estado.estimacion(e.choferId).pendiente)
+            ? ref.watch(_ultimasPosicionesProvider).value ??
+                  const <int, CamionEnMapa>{}
+            : const <int, CamionEnMapa>{};
+        final referencias = <ChoferElegido, CamionEnMapa>{
+          for (final e in estado.elegidos)
+            if (estado.estimacion(e.choferId).pendiente)
+              if (ultimas[e.camionId] case final CamionEnMapa c) e: c,
+        };
         final lista = <Widget>[
-          _campoTope(datos, estado),
-          _paraTodos(estado),
-          ..._listaChoferes(datos, choferes, camiones, estado),
+          ..._listaChoferes(datos, choferes, camiones, estado, referencias),
+          // Antes de «sin asignar»: así no pierde el foco al escribir el tope.
+          _opcionesAvanzadas(datos, estado),
           if (estado.sinAsignar.isNotEmpty) _sinAsignar(estado),
         ];
+        final pie = _pie(datos, choferes, camiones, estado);
+        final leyenda = _leyenda(datos, estado, referencias);
+        if (ancho) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    _resumen(datos, estado),
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: lista,
+                      ),
+                    ),
+                    pie,
+                  ],
+                ),
+              ),
+              Expanded(
+                flex: 3,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: <Widget>[
+                      leyenda,
+                      Expanded(
+                        child: _mapa(
+                          datos,
+                          estado,
+                          referencias,
+                          expandir: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             _resumen(datos, estado),
             Expanded(
-              child: ancho
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[
-                        Expanded(
-                          flex: 2,
-                          child: ListView(
-                            padding: const EdgeInsets.all(16),
-                            children: lista,
-                          ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(0, 16, 16, 16),
-                            child: _mapa(datos, estado, expandir: true),
-                          ),
-                        ),
-                      ],
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(12),
-                      children: <Widget>[
-                        _mapa(datos, estado, expandir: false),
-                        const SizedBox(height: 12),
-                        ...lista,
-                      ],
-                    ),
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: <Widget>[
+                  _mapa(datos, estado, referencias, expandir: false),
+                  const SizedBox(height: 8),
+                  leyenda,
+                  const SizedBox(height: 12),
+                  ...lista,
+                ],
+              ),
             ),
-            _pie(datos, choferes, camiones, estado),
+            pie,
           ],
         );
       },
@@ -232,7 +287,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
-        alignment: WrapAlignment.center,
         children: <Widget>[
           cifra('Puntos activos', '${datos.activos}'),
           cifra(
@@ -247,6 +301,19 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       ),
     );
   }
+
+  Widget _opcionesAvanzadas(PuntosParaRepartir datos, EstadoReparto estado) =>
+      ExpansionTile(
+        title: const Text('Opciones avanzadas'),
+        subtitle: estado.tope == null
+            ? null
+            : Text('Tope: ${estado.tope} puntos por chofer'),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(top: 8),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        children: <Widget>[_campoTope(datos, estado)],
+      );
 
   Widget _campoTope(PuntosParaRepartir datos, EstadoReparto estado) {
     final tope = estado.tope;
@@ -300,6 +367,7 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
     List<Chofer> choferes,
     List<Camion> camiones,
     EstadoReparto estado,
+    Map<ChoferElegido, CamionEnMapa> referencias,
   ) {
     final porChofer = _modo == ModoSeleccion.chofer;
     final lleno = estado.elegidos.length >= datos.puntos.length;
@@ -362,6 +430,8 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         'cambiar el tope, el origen o el destino, los puntos se reparten de '
         'nuevo.',
       ),
+      const SizedBox(height: 8),
+      _paraTodos(estado),
       if (estado.elegidos.isNotEmpty)
         Wrap(
           spacing: 8,
@@ -393,12 +463,17 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         Padding(
           key: ValueKey<String>('${f.chofer?.id}-${f.camion?.id}'),
           padding: const EdgeInsets.only(bottom: 10),
-          child: _tarjeta(f, estado, limite(f.chofer, f.motivo)),
+          child: _tarjeta(f, estado, limite(f.chofer, f.motivo), referencias),
         ),
     ];
   }
 
-  Widget _tarjeta(_Fila fila, EstadoReparto estado, String? motivo) {
+  Widget _tarjeta(
+    _Fila fila,
+    EstadoReparto estado,
+    String? motivo,
+    Map<ChoferElegido, CamionEnMapa> referencias,
+  ) {
     final chofer = fila.chofer;
     final camion = fila.camion;
     final porChofer = _modo == ModoSeleccion.chofer;
@@ -424,9 +499,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       if (elegido != null) ...<String>[
         '${propios.length} puntos ($llenos Lleno, '
             '${propios.length - llenos} Alto)',
-        _medidas(estado.estimacion(elegido.choferId)),
-        _extremos(estado.trayecto(elegido.choferId)),
-        if (personalizado) 'Personalizado',
       ],
       ?motivo,
     ].join(' · ');
@@ -460,14 +532,36 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
             ),
             subtitle: Text(detalle),
           ),
-          if (elegido != null)
+          if (elegido != null) ...<Widget>[
+            Text(_medidas(estado.estimacion(elegido.choferId))),
+            if (referencias[elegido] case final CamionEnMapa c)
+              Text(
+                'En el mapa: última posición conocida del camión '
+                '(${c.descripcionAntiguedad.toLowerCase()}), solo como '
+                'referencia.',
+              ),
+            Text(
+              _lineaExtremos(estado.trayecto(elegido.choferId)),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             Wrap(
               alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: <Widget>[
-                IconButton(
-                  tooltip: 'Cambiar origen o destino de $nombre',
-                  icon: const Icon(Icons.edit_location_alt_outlined),
-                  onPressed: () => _cambiarTrayecto(elegido),
+                if (personalizado)
+                  const Chip(
+                    avatar: Icon(Icons.tune_rounded, size: 18),
+                    label: Text('Personalizado'),
+                  ),
+                Tooltip(
+                  message: 'Cambiar origen o destino de $nombre',
+                  child: TextButton.icon(
+                    onPressed: () => _cambiarTrayecto(elegido),
+                    icon: const Icon(Icons.edit_location_alt_outlined),
+                    label: const Text('Origen y destino'),
+                  ),
                 ),
                 IconButton(
                   tooltip:
@@ -485,6 +579,7 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
                 ),
               ],
             ),
+          ],
           if (abierto)
             for (var i = 0; i < propios.length; i++)
               _parada(estado, propios[i], '${i + 1}.', elegido.choferId),
@@ -502,10 +597,13 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
           final estado = ref.watch(repartoProvider(_fecha));
           return AlertDialog(
             title: Text('Origen y destino de ${elegido.nombre}'),
-            content: SingleChildScrollView(
-              child: SelectorTrayecto(
-                valor: estado.trayecto(id),
-                onCambio: (Trayecto t) => _notifier.personalizar(id, t),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: SelectorTrayecto(
+                  valor: estado.trayecto(id),
+                  onCambio: (Trayecto t) => _notifier.personalizar(id, t),
+                ),
               ),
             ),
             actions: <Widget>[
@@ -594,20 +692,111 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
     ),
   );
 
+  String _lineaExtremos(Trayecto t) {
+    final origen = t.origen;
+    final destino = t.destino;
+    return 'Origen: '
+        '${origen == null ? 'GPS del chofer' : nombreDeLugar(ref, origen)}'
+        ' · Destino: '
+        '${destino == null ? 'Planta Terranova' : nombreDeLugar(ref, destino)}';
+  }
+
+  Widget _leyenda(
+    PuntosParaRepartir datos,
+    EstadoReparto estado,
+    Map<ChoferElegido, CamionEnMapa> referencias,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final sinAsignar = estado.elegidos.isEmpty
+        ? datos.puntos.length
+        : estado.sinAsignar.length;
+    Widget item(Widget marca, String texto) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 6,
+      children: <Widget>[
+        marca,
+        Flexible(child: Text(texto, style: const TextStyle(fontSize: 14))),
+      ],
+    );
+    return Semantics(
+      container: true,
+      label: 'Leyenda del mapa',
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 6,
+        children: <Widget>[
+          for (final ChoferElegido e in estado.elegidos)
+            item(_numero(e.color), e.nombre),
+          item(
+            SizedBox.square(
+              dimension: 22,
+              child: CustomPaint(
+                painter: BordePunteado(scheme.outline),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            ),
+            'Sin asignar ($sinAsignar)',
+          ),
+          item(
+            Icon(Icons.factory_rounded, size: 20, color: scheme.secondary),
+            'Planta Terranova',
+          ),
+          item(
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  Icons.trip_origin_rounded,
+                  size: 20,
+                  color: context.eco.info,
+                ),
+                Icon(Icons.flag_rounded, size: 20, color: scheme.primary),
+              ],
+            ),
+            'Origen/Destino elegido',
+          ),
+          if (referencias.isNotEmpty)
+            item(
+              const Icon(Icons.location_searching_rounded, size: 20),
+              'Última posición conocida (referencia)',
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _mapa(
     PuntosParaRepartir datos,
-    EstadoReparto estado, {
+    EstadoReparto estado,
+    Map<ChoferElegido, CamionEnMapa> referencias, {
     required bool expandir,
   }) {
     final scheme = Theme.of(context).colorScheme;
     MapaMarcador marcador(PuntoPropuesto p, ChoferElegido? e) => MapaMarcador(
       posicion: p.posicion,
       descripcion: '${p.nombre}: ${e?.nombre ?? 'sin asignar'}',
-      fondo: e == null ? scheme.surface : colorDeChofer(e.color),
+      fondo: e == null
+          ? scheme.surfaceContainerHighest
+          : colorDeChofer(e.color),
       texto: e == null ? scheme.onSurface : Colors.white,
       borde: e == null ? scheme.outline : Colors.white,
+      punteado: e == null,
       etiqueta: e == null ? '–' : '${e.color + 1}',
     );
+    MapaMarcador extremo(GeoPunto p, {required bool destino, String? de}) =>
+        marcadorExtremo(
+          context,
+          p,
+          destino: destino,
+          de: de,
+          lugar: nombreDeLugar(ref, p),
+        );
+    final general = estado.general;
     final lineas = <Polyline>[
       for (final ChoferElegido e in estado.elegidos)
         if (_recorrido(estado, e.choferId) case final List<LatLng> linea
@@ -625,12 +814,28 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       capaRuta: PolylineLayer(polylines: lineas),
       marcadores: <MapaMarcador>[
         marcadorPlanta(context),
+        if (general.origen case final GeoPunto o) extremo(o, destino: false),
+        if (general.destino case final GeoPunto d) extremo(d, destino: true),
         for (final ChoferElegido e in estado.elegidos) ...<MapaMarcador>[
-          if (estado.origenConocido(e.choferId) case final GeoPunto o)
-            marcadorExtremo(context, o, destino: false, de: e.nombre),
-          if (estado.trayecto(e.choferId).destino case final GeoPunto d)
-            marcadorExtremo(context, d, destino: true, de: e.nombre),
+          if (estado.origenConocido(e.choferId) case final GeoPunto o
+              when o != general.origen)
+            extremo(o, destino: false, de: e.nombre),
+          if (estado.trayecto(e.choferId).destino case final GeoPunto d
+              when d != general.destino)
+            extremo(d, destino: true, de: e.nombre),
         ],
+        for (final MapEntry<ChoferElegido, CamionEnMapa> r
+            in referencias.entries)
+          MapaMarcador(
+            posicion: r.value.posicion!,
+            descripcion:
+                'Última posición conocida de ${r.key.nombre} (referencia)',
+            fondo: scheme.surface,
+            texto: colorDeChofer(r.key.color),
+            borde: colorDeChofer(r.key.color),
+            punteado: true,
+            icono: Icons.location_searching_rounded,
+          ),
         if (estado.elegidos.isEmpty)
           for (final p in datos.puntos) marcador(p, null),
         for (final ChoferElegido e in estado.elegidos)
@@ -645,14 +850,15 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
   /// origen conocido todavía no hay recorrido.
   List<LatLng> _recorrido(EstadoReparto estado, int choferId) {
     final estimacion = estado.estimacion(choferId);
+    if (estimacion.pendiente) {
+      return const <LatLng>[];
+    }
     final codificada = estimacion.polilinea;
     final origen = estado.origenConocido(choferId);
     final puntos = codificada != null
         ? decodePolyline(codificada)
         : <GeoPunto>[
-            if (!estimacion.pendiente &&
-                origen != null &&
-                estado.de(choferId).isNotEmpty) ...<GeoPunto>[
+            if (origen != null && estado.de(choferId).isNotEmpty) ...<GeoPunto>[
               origen,
               for (final p in estado.de(choferId)) p.posicion,
               estado.trayecto(choferId).destino ?? plantaTerranova,
@@ -690,6 +896,12 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       for (final String m in errores) (m, scheme.error),
       if (aviso != null) (aviso, context.eco.pendiente),
     ];
+    final minimo = estado.sinAsignar.isEmpty || estado.elegidos.isEmpty
+        ? null
+        : topeMinimo(
+            puntos: datos.puntos.length,
+            choferes: estado.elegidos.length,
+          );
     return Material(
       elevation: 3,
       child: Padding(
@@ -721,6 +933,15 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
                   ),
                 ),
               ),
+            if (minimo != null)
+              OutlinedButton.icon(
+                onPressed: () {
+                  _tope.text = '$minimo';
+                  _notifier.tope(minimo);
+                },
+                icon: const Icon(Icons.tune_rounded),
+                label: Text('Ajustar tope a $minimo'),
+              ),
             FilledButton.icon(
               onPressed: _creando || errores.isNotEmpty
                   ? null
@@ -741,7 +962,7 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
 }
 
 String _medidas(EstimacionRuta e) => e.pendiente
-    ? 'Pendiente de ubicación'
+    ? 'Recorrido pendiente: se calculará cuando active el GPS · — km, — min'
     : '${e.km.toStringAsFixed(1).replaceAll('.', ',')} km, ${e.minutos} min '
           'estimados';
 

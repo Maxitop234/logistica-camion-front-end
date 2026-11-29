@@ -141,6 +141,9 @@ void main() {
     await _marcar(tester, 'Chofer 1');
     expect(_puedeConfirmar(tester), isTrue);
 
+    expect(find.byType(TextField), findsNothing);
+    await tester.tap(find.text('Opciones avanzadas'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '3');
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
@@ -215,7 +218,7 @@ void main() {
     await _marcar(tester, 'AA1112 · M N');
     expect(find.textContaining('Chofer Chofer 1 · 2 puntos'), findsOneWidget);
     // Sin GPS de los choferes las rutas quedan a la espera.
-    expect(find.textContaining('Pendiente de ubicación'), findsNWidgets(2));
+    expect(find.textContaining('— km, — min'), findsNWidgets(2));
 
     Future<void> elegirPunto(Finder boton) async {
       await tester.ensureVisible(boton);
@@ -235,6 +238,7 @@ void main() {
     }
 
     // Destino «para todos» y origen propio para el primero.
+    expect(find.text('Personalizado'), findsNothing);
     await elegirPunto(find.text('Elegir en el mapa').last);
     log.bodies.clear();
     await tester.ensureVisible(
@@ -243,16 +247,18 @@ void main() {
     await tester.tap(find.byTooltip('Cambiar origen o destino de Chofer 1'));
     await tester.pumpAndSettle();
     await elegirPunto(
-      find.descendant(
-        of: find.byType(AlertDialog),
-        matching: find.text('Elegir en el mapa'),
-      ),
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Elegir en el mapa'),
+          )
+          .first,
     );
     await tester.tap(find.text('Listo'));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Personalizado'), findsOneWidget);
-    expect(find.textContaining('Pendiente de ubicación'), findsOneWidget);
+    expect(find.text('Personalizado'), findsOneWidget);
+    expect(find.textContaining('— km, — min'), findsOneWidget);
 
     await tester.tap(find.text('Confirmar y crear 2 rutas'));
     await tester.pumpAndSettle();
@@ -267,6 +273,43 @@ void main() {
     expect(enviadas[2]!.containsKey('origen'), isFalse);
     expect(enviadas[1]!['destino'], enviadas[2]!['destino']);
     expect((enviadas[2]!['destino'] as Map)['tipo'], 'manual');
+  });
+
+  testWidgets('leyenda con «Sin asignar», recorrido pendiente y ajustar tope', (
+    tester,
+  ) async {
+    await _abrir(tester, puntos: 5);
+    expect(find.text('Sin asignar (5)'), findsOneWidget);
+    expect(find.text('Origen/Destino elegido'), findsOneWidget);
+
+    await _marcar(tester, 'Chofer 1');
+    await _marcar(tester, 'Chofer 2');
+    expect(find.text('Sin asignar (0)'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Recorrido pendiente: se calculará cuando active el GPS · — km, — min',
+      ),
+      findsNWidgets(2),
+    );
+
+    await tester.tap(find.text('Opciones avanzadas'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '2');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin asignar (1)'), findsOneWidget);
+
+    await tester.tap(find.text('Ajustar tope a 3'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Sin asignar (0)'), findsOneWidget);
+    expect(find.textContaining('Ajustar tope'), findsNothing);
+    expect(_puedeConfirmar(tester), isTrue);
+  });
+
+  test('el tope mínimo alcanza para todos los puntos', () {
+    expect(topeMinimo(puntos: 13, choferes: 2), 7);
+    expect(topeMinimo(puntos: 12, choferes: 3), 4);
   });
 
   test('con orígenes conocidos cada chofer recibe la zona cercana', () {
