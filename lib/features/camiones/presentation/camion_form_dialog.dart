@@ -5,7 +5,9 @@ import '../../../core/api/api_client.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../application/camiones_notifier.dart';
+import '../domain/arriendo.dart';
 import '../domain/camion.dart';
+import 'campos_arriendo.dart';
 
 /// Abre el formulario para crear un camión o editar [camion].
 Future<void> showCamionFormDialog(BuildContext context, {Camion? camion}) =>
@@ -33,9 +35,10 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
   late final TextEditingController _anio;
   late final TextEditingController _capacidad;
   late final TextEditingController _rendimiento;
-  late final TextEditingController _arriendoDiario;
+  late final TextEditingController _montoArriendo;
   int? _choferId;
   bool _arrendado = true;
+  PeriodoArriendo _periodo = PeriodoArriendo.dia;
   bool _saving = false;
   String? _error;
 
@@ -53,11 +56,12 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
     _rendimiento = TextEditingController(
       text: c?.rendimientoKmL?.toString() ?? '',
     );
-    _arriendoDiario = TextEditingController(
-      text: c?.costoArriendoDiario?.toString() ?? '',
+    _montoArriendo = TextEditingController(
+      text: c?.arriendoMonto?.toString() ?? '',
     );
     _choferId = c?.choferId;
     _arrendado = c?.arrendado ?? true;
+    _periodo = c?.arriendoPeriodo ?? PeriodoArriendo.dia;
   }
 
   @override
@@ -68,7 +72,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
     _anio.dispose();
     _capacidad.dispose();
     _rendimiento.dispose();
-    _arriendoDiario.dispose();
+    _montoArriendo.dispose();
     super.dispose();
   }
 
@@ -81,7 +85,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
       _error = null;
     });
     final rendTexto = _rendimiento.text.trim().replaceAll(',', '.');
-    final arrTexto = _arriendoDiario.text.trim();
+    final arrTexto = _montoArriendo.text.trim();
     final datos = <String, Object?>{
       'patente': _patente.text.trim(),
       'marca': _marca.text.trim(),
@@ -90,9 +94,10 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
       'capacidad_kg': double.parse(_capacidad.text.trim().replaceAll(',', '.')),
       'rendimiento_km_l': rendTexto.isEmpty ? null : double.parse(rendTexto),
       'arrendado': _arrendado,
-      'costo_arriendo_diario': !_arrendado || arrTexto.isEmpty
+      'arriendo_monto': !_arrendado || arrTexto.isEmpty
           ? null
           : int.parse(arrTexto),
+      'arriendo_periodo': _periodo.name,
       if (_esEdicion) 'chofer_actual_id': _choferId,
     };
     try {
@@ -217,7 +222,7 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                   title: const Text('Arrendado'),
                   subtitle: Text(
                     _arrendado
-                        ? 'Sí: tiene costo de arriendo diario'
+                        ? 'Sí: tiene costo de arriendo'
                         : 'No: camión propio, sin costo de arriendo',
                   ),
                   value: _arrendado,
@@ -225,23 +230,11 @@ class _CamionFormDialogState extends ConsumerState<_CamionFormDialog> {
                       setState(() => _arrendado = v ?? true),
                 ),
                 if (_arrendado)
-                  TextFormField(
-                    controller: _arriendoDiario,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: r'Arriendo diario ($/día)',
-                      hintText: 'Ej. 95000',
-                    ),
-                    validator: (String? v) {
-                      final t = (v ?? '').trim();
-                      if (t.isEmpty) {
-                        return null;
-                      }
-                      final n = int.tryParse(t);
-                      return (n == null || n < 0)
-                          ? 'Ingresa un monto entero mayor o igual a 0'
-                          : null;
-                    },
+                  CamposArriendo(
+                    monto: _montoArriendo,
+                    periodo: _periodo,
+                    onPeriodo: (PeriodoArriendo v) =>
+                        setState(() => _periodo = v),
                   ),
                 if (_esEdicion) ...<Widget>[
                   Divider(height: 12, color: scheme.outlineVariant),

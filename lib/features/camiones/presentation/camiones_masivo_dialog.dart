@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../application/camiones_notifier.dart';
+import '../domain/arriendo.dart';
 import '../domain/camion.dart';
+import 'campos_arriendo.dart';
 
 /// «Capacidad y arriendo»: aplica los mismos valores a varios camiones.
 Future<void> showCamionesMasivoDialog(
@@ -34,6 +36,7 @@ class _MasivoDialogState extends ConsumerState<_MasivoDialog> {
 
   /// `null` = no cambiar.
   bool? _arrendado;
+  PeriodoArriendo _periodo = PeriodoArriendo.dia;
   bool _saving = false;
   String? _error;
 
@@ -52,8 +55,10 @@ class _MasivoDialogState extends ConsumerState<_MasivoDialog> {
     final arriendo = _arriendo.text.trim();
     final datos = <String, Object?>{
       if (capacidad.isNotEmpty) 'capacidad_kg': double.parse(capacidad),
-      if (arriendo.isNotEmpty && _arrendado != false)
-        'costo_arriendo_diario': int.parse(arriendo),
+      if (arriendo.isNotEmpty && _arrendado != false) ...<String, Object?>{
+        'arriendo_monto': int.parse(arriendo),
+        'arriendo_periodo': _periodo.name,
+      },
       'arrendado': ?_arrendado,
     };
     if (datos.isEmpty) {
@@ -100,7 +105,8 @@ class _MasivoDialogState extends ConsumerState<_MasivoDialog> {
               children: <Widget>[
                 const Text(
                   'Los datos que dejes vacíos no se modifican. El cambio de '
-                  'arriendo rige desde hoy y no altera períodos anteriores.',
+                  'arriendo rige desde hoy y no altera períodos anteriores. El '
+                  'periodo se aplica junto con el monto.',
                 ),
                 TextFormField(
                   controller: _capacidad,
@@ -129,19 +135,11 @@ class _MasivoDialogState extends ConsumerState<_MasivoDialog> {
                   onChanged: (bool? v) => setState(() => _arrendado = v),
                 ),
                 if (_arrendado != false)
-                  TextFormField(
-                    controller: _arriendo,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: r'Arriendo diario ($/día)',
-                    ),
-                    validator: (String? v) {
-                      final t = (v ?? '').trim();
-                      final n = int.tryParse(t);
-                      return t.isNotEmpty && (n == null || n < 0)
-                          ? 'Ingresa un monto entero mayor o igual a 0'
-                          : null;
-                    },
+                  CamposArriendo(
+                    monto: _arriendo,
+                    periodo: _periodo,
+                    onPeriodo: (PeriodoArriendo v) =>
+                        setState(() => _periodo = v),
                   ),
                 Text(
                   'Camiones (${_elegidos.length} de ${widget.camiones.length})',

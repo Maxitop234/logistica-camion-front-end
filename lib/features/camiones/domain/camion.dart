@@ -1,3 +1,5 @@
+import 'arriendo.dart';
+
 /// Estados operativos válidos de un camión y su etiqueta.
 const Map<String, String> estadosOperativos = <String, String>{
   'disponible': 'Disponible',
@@ -52,7 +54,8 @@ class Camion {
     required this.anio,
     required this.capacidadKg,
     this.rendimientoKmL,
-    this.costoArriendoDiario,
+    this.arriendoMonto,
+    this.arriendoPeriodo = PeriodoArriendo.dia,
     this.arrendado = true,
     required this.estadoOperativo,
     this.choferId,
@@ -75,7 +78,8 @@ class Camion {
       rendimientoKmL: json['rendimiento_km_l'] == null
           ? null
           : double.tryParse(json['rendimiento_km_l'].toString()),
-      costoArriendoDiario: (json['costo_arriendo_diario'] as num?)?.toInt(),
+      arriendoMonto: (json['arriendo_monto'] as num?)?.toInt(),
+      arriendoPeriodo: PeriodoArriendo.desdeApi(json['arriendo_periodo']),
       arrendado: json['arrendado'] as bool? ?? true,
       estadoOperativo: json['estado_operativo'] as String,
       choferId: chofer?['id'] as int?,
@@ -95,7 +99,8 @@ class Camion {
   final int anio;
   final double capacidadKg;
   final double? rendimientoKmL;
-  final int? costoArriendoDiario;
+  final int? arriendoMonto;
+  final PeriodoArriendo arriendoPeriodo;
 
   /// Un camión propio no tiene costo de arriendo.
   final bool arrendado;

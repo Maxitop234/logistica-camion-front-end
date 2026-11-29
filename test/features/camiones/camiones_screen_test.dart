@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_camion_icon.dart';
 import 'package:logistica_camion_front_end/core/widgets/eco_card_grid.dart';
+import 'package:logistica_camion_front_end/features/camiones/domain/arriendo.dart';
 
 import '../../support/admin_harness.dart';
 
@@ -11,7 +12,8 @@ Map<String, Object?> _camion({
   String estado = 'disponible',
   String? motivoDesactivacion,
   double? rendimientoKmL,
-  int? costoArriendoDiario,
+  int? arriendoMonto,
+  String arriendoPeriodo = 'dia',
 }) => <String, Object?>{
   'id': id,
   'patente': patente,
@@ -20,13 +22,26 @@ Map<String, Object?> _camion({
   'anio': 2021,
   'capacidad_kg': '8000.00',
   'rendimiento_km_l': rendimientoKmL,
-  'costo_arriendo_diario': costoArriendoDiario,
+  'arriendo_monto': arriendoMonto,
+  'arriendo_periodo': arriendoPeriodo,
   'estado_operativo': estado,
   'motivo_desactivacion': motivoDesactivacion,
   'chofer_actual': <String, Object?>{'id': 5, 'nombre': 'Pedro Soto'},
 };
 
 void main() {
+  test('el equivalente diario usa los días del mes', () {
+    final febrero = DateTime(2026, 2, 10);
+    expect(PeriodoArriendo.dia.costoDiario(95000, febrero), 95000);
+    expect(PeriodoArriendo.semana.costoDiario(700000, febrero), 100000);
+    expect(PeriodoArriendo.mes.costoDiario(2800000, febrero), 100000);
+    expect(
+      PeriodoArriendo.mes.costoDiario(3100000, DateTime(2026, 12, 5)),
+      100000,
+    );
+    expect(pesos(1900000), '\$1.900.000');
+  });
+
   test('la grilla responsiva cambia de columnas en 680 y 1100 px', () {
     expect(EcoCardGrid.columnasPara(360), 1);
     expect(EcoCardGrid.columnasPara(679), 1);
@@ -99,7 +114,7 @@ void main() {
           'data': _camion(
             patente: 'ZZ9999',
             rendimientoKmL: 4.5,
-            costoArriendoDiario: 95000,
+            arriendoMonto: 95000,
           ),
         }, 201);
       }
@@ -109,7 +124,7 @@ void main() {
                 _camion(
                   patente: 'ZZ9999',
                   rendimientoKmL: 4.5,
-                  costoArriendoDiario: 95000,
+                  arriendoMonto: 95000,
                 ),
               ]
             : <Object?>[],
@@ -138,11 +153,12 @@ void main() {
       'capacidad_kg': 5500.5,
       'rendimiento_km_l': 4.5,
       'arrendado': true,
-      'costo_arriendo_diario': 95000,
+      'arriendo_monto': 95000,
+      'arriendo_periodo': 'dia',
     });
     expect(find.text('Guardar'), findsNothing);
     expect(find.text('4.5 km/L'), findsOneWidget);
-    expect(find.text('Sí · \$95000/día'), findsOneWidget);
+    expect(find.text('Sí · \$95.000/día'), findsOneWidget);
   });
 
   testWidgets('«Capacidad y arriendo» aplica solo a los camiones marcados', (

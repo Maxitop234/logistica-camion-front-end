@@ -13,6 +13,7 @@ import '../../../core/zoom/eco_scale.dart';
 import '../../combustible/presentation/cargas_camion_dialog.dart';
 import '../../licencia/domain/licencia_chofer.dart';
 import '../application/camiones_notifier.dart';
+import '../domain/arriendo.dart';
 import '../domain/camion.dart';
 import 'camion_form_dialog.dart';
 import '../../importaciones/data/importaciones_repository.dart';
@@ -438,9 +439,10 @@ class _CamionCard extends StatelessWidget {
                   etiqueta: 'Arrendado',
                   valor: !camion.arrendado
                       ? 'No (propio)'
-                      : camion.costoArriendoDiario == null
+                      : camion.arriendoMonto == null
                       ? 'Sí'
-                      : 'Sí · \$${camion.costoArriendoDiario}/día',
+                      : 'Sí · ${pesos(camion.arriendoMonto!)}/'
+                            '${camion.arriendoPeriodo.unidad}',
                 ),
                 if (camion.rendimientoKmL != null) ...<Widget>[
                   const SizedBox(height: 8),
