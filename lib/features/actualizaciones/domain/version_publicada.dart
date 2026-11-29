@@ -1,12 +1,19 @@
 /// Versión de la app publicada para instalar.
 class VersionPublicada {
-  const VersionPublicada({required this.version, required this.enlaceApk});
+  const VersionPublicada({
+    required this.version,
+    required this.enlaceApk,
+    this.notas = '',
+  });
 
   /// Número `X.Y.Z`.
   final String version;
 
   /// Enlace directo de descarga del APK.
   final Uri enlaceApk;
+
+  /// Notas de la versión en texto plano; vacío si no trae.
+  final String notas;
 }
 
 /// Convierte `X.Y.Z` o `vX.Y.Z` en sus tres números; `null` si no cumple.

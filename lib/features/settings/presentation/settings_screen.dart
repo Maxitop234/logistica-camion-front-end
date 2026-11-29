@@ -10,6 +10,7 @@ import '../../../core/widgets/eco_logo.dart';
 import '../../../core/widgets/eco_map.dart';
 import '../../../core/zoom/eco_scale.dart';
 import '../../../core/zoom/zoomed_view.dart';
+import '../../actualizaciones/presentation/seccion_acerca_de.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../auth/domain/auth_session.dart';
 import '../../driver/application/ubicacion_prueba_notifier.dart';
@@ -118,6 +119,8 @@ class SettingsScreen extends ConsumerWidget {
                     const SeccionSeguridad(),
                     if (session?.role == UserRole.chofer)
                       const SeccionNotificaciones(),
+                    if (session?.role == UserRole.chofer)
+                      const SeccionAcercaDe(),
                     if (AppConfig.demoMode &&
                         session?.role == UserRole.chofer) ...<Widget>[
                       const SizedBox(height: 20),

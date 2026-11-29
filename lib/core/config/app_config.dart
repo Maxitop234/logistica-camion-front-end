@@ -20,6 +20,9 @@ class AppConfig {
   /// demás compilaciones, que así no consultan versiones nuevas.
   static const String appVersion = String.fromEnvironment('APP_VERSION');
 
+  /// Número de compilación del APK (lo pasa el mismo script).
+  static const String appBuild = String.fromEnvironment('APP_BUILD');
+
   /// Prefijo versionado de la API.
   static const String apiPrefix = '/api/v1';
 

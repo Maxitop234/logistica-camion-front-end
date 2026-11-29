@@ -17,33 +17,49 @@ final versionInstaladaProvider = Provider<String?>(
       : null,
 );
 
+/// Número de compilación del APK (el que va tras `+`); vacío si no se conoce.
+final numeroCompilacionProvider = Provider<String>(
+  (Ref ref) => AppConfig.appBuild,
+);
+
 const String claveUltimaConsultaVersion = 'actualizacion_ultima_consulta';
 
 typedef BuscarVersionNueva = Future<VersionPublicada?> Function();
 
-/// Busca una versión posterior a la instalada, como máximo una vez cada 24 h.
-/// Nunca lanza: sin internet o si GitHub falla devuelve `null`.
-final buscarVersionNuevaProvider = Provider<BuscarVersionNueva>((Ref ref) {
+/// Consulta al instante si hay una versión posterior a la instalada; `null` si
+/// no la hay. Lanza una excepción si no se pudo comprobar.
+final comprobarVersionProvider = Provider<BuscarVersionNueva>((Ref ref) {
   return () async {
     final instalada = ref.read(versionInstaladaProvider);
     if (instalada == null) {
       return null;
     }
+    final prefs = ref.read(sharedPreferencesProvider);
+    final ultima = await RepositorioVersiones(ref.read(httpClientProvider))
+        .ultima();
+    // Solo se anota tras una respuesta válida: un fallo no gasta el día.
+    await prefs.setInt(
+      claveUltimaConsultaVersion,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+    return esVersionMayor(ultima.version, instalada) ? ultima : null;
+  };
+});
+
+/// Revisión automática: como máximo una vez cada 24 h. Nunca lanza: sin
+/// internet o si GitHub falla devuelve `null`.
+final buscarVersionNuevaProvider = Provider<BuscarVersionNueva>((Ref ref) {
+  return () async {
     try {
-      final prefs = ref.read(sharedPreferencesProvider);
+      final antes = ref
+          .read(sharedPreferencesProvider)
+          .getInt(claveUltimaConsultaVersion);
       final ahora = DateTime.now().millisecondsSinceEpoch;
-      final antes = prefs.getInt(claveUltimaConsultaVersion);
       if (antes != null &&
           (ahora - antes).abs() < const Duration(days: 1).inMilliseconds) {
         return null;
       }
-      final ultima = await RepositorioVersiones(ref.read(httpClientProvider))
-          .ultima();
-      // Sin red la excepción salta antes: se reintenta al abrir otra vez.
-      await prefs.setInt(claveUltimaConsultaVersion, ahora);
-      return ultima != null && esVersionMayor(ultima.version, instalada)
-          ? ultima
-          : null;
+      return await ref.read(comprobarVersionProvider)();
     } on Exception {
       return null;
     }

@@ -45,7 +45,8 @@ flutter build apk --release \
     --obfuscate --split-debug-info="$simbolos" \
     --dart-define=API_BASE_URL="$API_BASE_URL" \
     --dart-define=APP_DEMO_MODE="$APP_DEMO_MODE" \
-    --dart-define=APP_VERSION="$version"
+    --dart-define=APP_VERSION="$version" \
+    --dart-define=APP_BUILD="$numero"
 
 apk="build/apk/ecoruta-chofer-$version.apk"
 cp build/app/outputs/flutter-apk/app-release.apk "$apk"

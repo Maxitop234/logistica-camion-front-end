@@ -18,9 +18,9 @@ class RepositorioVersiones {
 
   final http.Client _cliente;
 
-  /// `null` si GitHub respondió sin una versión utilizable. Un fallo de red o
-  /// el tiempo agotado se propagan como excepción.
-  Future<VersionPublicada?> ultima() async {
+  /// Lanza una excepción ante un fallo de red, el tiempo agotado o una
+  /// respuesta de GitHub sin una versión utilizable.
+  Future<VersionPublicada> ultima() async {
     final respuesta = await _cliente
         .get(
           _ultimoRelease,
@@ -30,14 +30,9 @@ class RepositorioVersiones {
         )
         .timeout(const Duration(seconds: 8));
     if (respuesta.statusCode != 200) {
-      return null;
+      throw http.ClientException('GitHub respondió ${respuesta.statusCode}');
     }
-    final Object? cuerpo;
-    try {
-      cuerpo = jsonDecode(utf8.decode(respuesta.bodyBytes));
-    } on FormatException {
-      return null;
-    }
+    final Object? cuerpo = jsonDecode(utf8.decode(respuesta.bodyBytes));
     if (cuerpo
         case {
           'tag_name': final String etiqueta,
@@ -52,14 +47,17 @@ class RepositorioVersiones {
               enlace.host == 'github.com' &&
               enlace.path.startsWith('/$repositorio/releases/download/') &&
               enlace.path.endsWith('.apk')) {
+            final notas = cuerpo['body'];
             return VersionPublicada(
               version: etiqueta.replaceFirst('v', ''),
               enlaceApk: enlace,
+              // Sin las marcas de negrita: el diálogo muestra texto plano.
+              notas: notas is String ? notas.replaceAll('**', '').trim() : '',
             );
           }
         }
       }
     }
-    return null;
+    throw const FormatException('Release sin un APK utilizable');
   }
 }
