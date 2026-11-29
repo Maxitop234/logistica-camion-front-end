@@ -174,8 +174,8 @@ class _SeccionUbicacionPrueba extends ConsumerWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Elige si deseas transmitir tu GPS real o fijar un punto de '
-            'demostración en el mapa de Temuco.',
+            'Elige si deseas transmitir tu GPS real o fijar un punto en el '
+            'mapa de Temuco.',
             style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: 12),
@@ -217,7 +217,7 @@ class _SeccionUbicacionPrueba extends ConsumerWidget {
             const SizedBox(height: 14),
             Text(
               'Toca cualquier punto del mapa para actualizar tu ubicación '
-              'simulada en ruta:',
+              'en ruta:',
               style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 8),
@@ -251,7 +251,7 @@ class _SeccionUbicacionPrueba extends ConsumerWidget {
               child: Text(
                 'Punto elegido: ${estado.punto.latitud.toStringAsFixed(5)}, '
                 '${estado.punto.longitud.toStringAsFixed(5)} · Se enviará como '
-                'posición simulada de demostración.',
+                'tu posición.',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,

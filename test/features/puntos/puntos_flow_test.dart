@@ -122,11 +122,11 @@ void main() {
       // 2. Abrir detalle de punto -> Simular lectura IoT.
       await tester.tap(find.text('Condominio Los Robles'));
       await tester.pumpAndSettle();
-      expect(find.text('Simular lectura IoT'), findsOneWidget);
+      expect(find.text('Ingresar lectura IoT'), findsOneWidget);
 
-      await tester.tap(find.text('Simular lectura IoT'));
+      await tester.tap(find.text('Ingresar lectura IoT'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Enviar simulación'));
+      await tester.tap(find.text('Enviar lectura'));
       await tester.pumpAndSettle();
 
       expect(log.lines, contains('POST /puntos/1/simular-lectura'));
@@ -207,7 +207,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Punto Plaza Sur'), findsOneWidget);
-      expect(find.text('Simular lectura IoT'), findsNothing);
+      expect(find.text('Ingresar lectura IoT'), findsNothing);
       expect(find.text('Editar punto'), findsNothing);
       expect(find.text('Generar token IoT'), findsNothing);
     },

@@ -84,7 +84,7 @@ void main() {
     expect(find.byType(EstadoSensorChip), findsNWidgets(3));
     expect(find.text('Hace 12 min'), findsWidgets);
     // Fuera de la demo no hay botón del simulador.
-    expect(find.text('Completar lecturas simuladas'), findsNothing);
+    expect(find.text('Completar lecturas'), findsNothing);
   });
 
   testWidgets('un sensor sin lecturas propias muestra "Sin lecturas aún"', (
@@ -125,11 +125,11 @@ void main() {
       });
     }, overrides: <Override>[modoDemoProvider.overrideWithValue(true)]);
 
-    await tester.tap(find.text('Completar lecturas simuladas'));
+    await tester.tap(find.text('Completar lecturas'));
     await tester.pumpAndSettle();
 
     expect(log.lines, contains('POST /dispositivos/simulador/completar'));
-    expect(find.text('Simulador: 14 lecturas enviadas.'), findsOneWidget);
+    expect(find.text('14 lecturas enviadas.'), findsOneWidget);
   });
 
   testWidgets('sin sensores muestra un estado vacío', (tester) async {

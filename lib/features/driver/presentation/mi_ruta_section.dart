@@ -1179,7 +1179,7 @@ class _TransmisionGpsCard extends ConsumerWidget {
                     .read(simuladorUbicacionProvider.notifier)
                     .colocarEnPlanta(),
                 icon: const Icon(Icons.factory_rounded),
-                label: const Text('Ubicar el camión en la Planta (Demo)'),
+                label: const Text('Ubicar el camión en la Planta'),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -1187,7 +1187,7 @@ class _TransmisionGpsCard extends ConsumerWidget {
                     .read(locationBroadcasterProvider.notifier)
                     .emitirPasoSimuladoDemo(),
                 icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Simular avance GPS (Demo)'),
+                label: const Text('Avanzar posición'),
               ),
             ],
           ],

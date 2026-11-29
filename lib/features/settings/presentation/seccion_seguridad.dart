@@ -44,7 +44,7 @@ class SeccionSeguridad extends ConsumerWidget {
           ),
           if (bloqueada)
             Text(
-              'No disponible en la demostración.',
+              'No disponible para esta cuenta.',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
           ListTile(

@@ -64,7 +64,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Seguridad'), 200);
 
-      expect(find.text('No disponible en la demostración.'), findsOneWidget);
+      expect(find.text('No disponible para esta cuenta.'), findsOneWidget);
       expect(find.text('Verificación en dos pasos'), findsOneWidget);
     },
   );

@@ -199,7 +199,7 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
         });
         showEcoSnackBar(
           messenger,
-          'Lectura IoT simulada: ${actualizado.porcentajeLlenado} % '
+          'Lectura IoT registrada: ${actualizado.porcentajeLlenado} % '
           '(${actualizado.estadoLlenado.etiqueta}).',
           zoom: zoom,
         );
@@ -542,7 +542,7 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
                             OutlinedButton.icon(
                               onPressed: bloqueado ? null : _simularLecturaIot,
                               icon: const Icon(Icons.sensors_rounded),
-                              label: const Text('Simular lectura IoT'),
+                              label: const Text('Ingresar lectura IoT'),
                             ),
                           OutlinedButton.icon(
                             onPressed: bloqueado ? null : _alternarActivo,
@@ -795,7 +795,7 @@ class _SimularLecturaIotDialogState extends State<_SimularLecturaIotDialog> {
     return AlertDialog(
       actionsAlignment: MainAxisAlignment.center,
       actionsOverflowAlignment: OverflowBarAlignment.center,
-      title: const Text('Simular lectura IoT'),
+      title: const Text('Ingresar lectura IoT'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
         child: Form(
@@ -924,7 +924,7 @@ class _SimularLecturaIotDialogState extends State<_SimularLecturaIotDialog> {
             };
             Navigator.of(context).pop(body);
           },
-          child: const Text('Enviar simulación'),
+          child: const Text('Enviar lectura'),
         ),
       ],
     );

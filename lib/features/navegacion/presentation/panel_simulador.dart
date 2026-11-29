@@ -40,7 +40,7 @@ class PanelSimulador extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              'Simular ubicación (demostración)',
+              'Control de ubicación',
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
@@ -106,7 +106,7 @@ class PanelSimulador extends ConsumerWidget {
                         : Icons.play_arrow_rounded,
                   ),
                   label: Text(
-                    sim.recorriendo ? 'Pausar recorrido' : 'Simular recorrido',
+                    sim.recorriendo ? 'Pausar recorrido' : 'Iniciar recorrido',
                   ),
                 ),
                 SegmentedButton<int>(

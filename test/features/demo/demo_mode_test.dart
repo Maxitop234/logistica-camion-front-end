@@ -61,29 +61,23 @@ void main() {
     expect(franja, findsNothing);
   });
 
-  for (final demo in <bool>[true, false]) {
-    testWidgets('la marca de datos de ejemplo ${demo ? '' : 'no '}aparece', (
+  testWidgets('el modo demo no se anuncia en la cabecera', (tester) async {
+    await pumpApp(
       tester,
-    ) async {
-      await pumpApp(
-        tester,
-        overrides: [modoDemoProvider.overrideWithValue(demo)],
-        client: clientReturning(
-          (_) => jsonResponse(<String, Object?>{'data': <Object?>[]}),
-        ),
-        prefs: const <String, Object>{
-          'auth_token': '1|abc',
-          'auth_role': 'administrador',
-          'auth_email': 'admin@ecoruta.test',
-        },
-      );
+      overrides: [modoDemoProvider.overrideWithValue(true)],
+      client: clientReturning(
+        (_) => jsonResponse(<String, Object?>{'data': <Object?>[]}),
+      ),
+      prefs: const <String, Object>{
+        'auth_token': '1|abc',
+        'auth_role': 'administrador',
+        'auth_email': 'admin@ecoruta.test',
+      },
+    );
 
-      expect(
-        find.byTooltip('Datos de ejemplo'),
-        demo ? findsOneWidget : findsNothing,
-      );
-    });
-  }
+    expect(find.byTooltip('Datos de ejemplo'), findsNothing);
+    expect(find.text('Datos de ejemplo'), findsNothing);
+  });
 
   testWidgets(
     'Ubicación de prueba en Configuración del chofer respeta estrictamente APP_DEMO_MODE',

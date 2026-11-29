@@ -410,8 +410,8 @@ class _NavegacionScreenState extends ConsumerState<NavegacionScreen> {
                           avatar: const Icon(Icons.science_outlined, size: 20),
                           label: Text(
                             _simuladorAbierto
-                                ? 'Ocultar simulador'
-                                : 'Simular ubicación',
+                                ? 'Ocultar control'
+                                : 'Control de ubicación',
                           ),
                           onPressed: () => setState(
                             () => _simuladorAbierto = !_simuladorAbierto,

@@ -35,11 +35,7 @@ class _SensoresScreenState extends ConsumerState<SensoresScreen> {
       final n = await ref
           .read(dispositivosProvider.notifier)
           .completarSimulador();
-      showEcoSnackBar(
-        messenger,
-        'Simulador: $n lecturas enviadas.',
-        zoom: zoom,
-      );
+      showEcoSnackBar(messenger, '$n lecturas enviadas.', zoom: zoom);
     } on ApiException catch (e) {
       showEcoSnackBar(messenger, e.message, zoom: zoom);
     } finally {
@@ -71,7 +67,7 @@ class _SensoresScreenState extends ConsumerState<SensoresScreen> {
               OutlinedButton.icon(
                 onPressed: _simulando ? null : _completarSimulador,
                 icon: const Icon(Icons.science_outlined),
-                label: const Text('Completar lecturas simuladas'),
+                label: const Text('Completar lecturas'),
               ),
           ],
         ),

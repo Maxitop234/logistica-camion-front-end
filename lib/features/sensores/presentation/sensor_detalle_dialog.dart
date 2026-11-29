@@ -260,11 +260,6 @@ class _SensorDetalleDialogState extends ConsumerState<_SensorDetalleDialog> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
-                if (d.esSimulado)
-                  Text(
-                    'Sensor simulado (demostración)',
-                    style: TextStyle(fontSize: 14, color: scheme.primary),
-                  ),
                 const SizedBox(height: 16),
                 _EnVivo(sensor: d),
                 if (d.lecturasInvalidasSeguidas >= 3) ...<Widget>[

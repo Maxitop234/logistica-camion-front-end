@@ -72,7 +72,7 @@ void main() {
         'GPS y dispositivo',
         visible: 'Simular avance',
       );
-      expect(find.text('Simular avance GPS (Demo)'), findsNothing);
+      expect(find.text('Avanzar posición'), findsNothing);
     },
   );
 
