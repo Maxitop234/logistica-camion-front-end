@@ -28,6 +28,7 @@ import '../../rutas/domain/ruta_activa.dart';
 import '../../rutas/domain/trayecto.dart';
 import '../../rutas/presentation/mapa_extremos.dart';
 import '../../navegacion/application/simulador_notifier.dart';
+import 'permiso_notificaciones_dialogo.dart';
 import '../application/location_broadcaster_notifier.dart';
 import '../application/ruta_activa_notifier.dart';
 import '../data/gps_location_source.dart';
@@ -892,6 +893,10 @@ class _AccionPrincipalRutaState extends ConsumerState<_AccionPrincipalRuta> {
     }
     setState(() => _iniciando = true);
     try {
+      await asegurarPermisoNotificaciones(context, ref);
+      if (!mounted) {
+        return;
+      }
       await _ejecutar(
         context,
         ref.read(rutaActivaProvider.notifier).iniciar,

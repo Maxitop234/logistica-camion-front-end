@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:logistica_camion_front_end/features/driver/data/permiso_notificaciones.dart';
 import 'package:logistica_camion_front_end/core/database/app_database.dart';
 import 'package:logistica_camion_front_end/core/providers.dart';
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
@@ -89,6 +90,16 @@ AppDatabase memoryDatabase() {
   return AppDatabase(NativeDatabase.memory());
 }
 
+/// Como en web o escritorio: el permiso no aplica (el canal nativo no responde
+/// en los tests).
+class _SinPermisoDeNotificaciones implements PermisoNotificaciones {
+  @override
+  Future<bool?> activas() async => null;
+
+  @override
+  Future<bool?> solicitar() async => null;
+}
+
 /// Monta [EcoRutaApp] con preferencias, cliente HTTP y base local simulados.
 /// Sin [database] se usa una base en memoria nueva; pasar una permite
 /// conservar la cola offline o la ruta guardada entre dos montajes.
@@ -103,6 +114,7 @@ Future<void> pumpApp(
   Duration? intervaloGpsChofer,
   GpsLocationSource? gpsLocationSource,
   AbrirGpsExterno? abrirGpsExterno,
+  PermisoNotificaciones? notificaciones,
   List<Override> overrides = const <Override>[],
 }) async {
   // Toda sesión guardada trae el id de su usuario (lo usa la cola offline).
@@ -132,6 +144,9 @@ Future<void> pumpApp(
         intervaloGpsChoferProvider.overrideWithValue(intervaloGpsChofer),
         gpsLocationSourceProvider.overrideWithValue(
           gpsLocationSource ?? FakeGpsLocationSource(),
+        ),
+        permisoNotificacionesProvider.overrideWithValue(
+          notificaciones ?? _SinPermisoDeNotificaciones(),
         ),
         abrirGpsExternoProvider.overrideWithValue(
           abrirGpsExterno ?? (_, _, _) async => true,

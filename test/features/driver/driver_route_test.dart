@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:logistica_camion_front_end/core/database/app_database.dart';
 import 'package:logistica_camion_front_end/features/driver/data/gps_location_source.dart';
+import 'package:logistica_camion_front_end/features/driver/data/permiso_notificaciones.dart';
 import 'package:logistica_camion_front_end/features/navegacion/presentation/capa_ruta_navegacion.dart';
 
 import '../../support/admin_harness.dart';
@@ -88,9 +89,11 @@ Future<void> _pumpChofer(
   _Backend backend, {
   AppDatabase? database,
   GpsLocationSource? gps,
+  PermisoNotificaciones? notificaciones,
 }) {
   return pumpApp(
     tester,
+    notificaciones: notificaciones,
     client: backend.client,
     database: database,
     gpsLocationSource: gps,
@@ -100,6 +103,19 @@ Future<void> _pumpChofer(
       'auth_email': 'chofer@ecoruta.test',
     },
   );
+}
+
+class _NotificacionesRechazadas implements PermisoNotificaciones {
+  int solicitudes = 0;
+
+  @override
+  Future<bool?> activas() async => false;
+
+  @override
+  Future<bool?> solicitar() async {
+    solicitudes++;
+    return false;
+  }
 }
 
 /// La ruta como la devuelve `iniciar` con el chofer junto a la Universidad de
@@ -203,6 +219,30 @@ void main() {
     expect(find.textContaining('GPS activo'), findsWidgets);
     expect(find.widgetWithText(FilledButton, 'Recolectado'), findsOneWidget);
   });
+
+  testWidgets(
+    'sin permiso de notificaciones explica dónde activarlo e inicia la ruta',
+    (tester) async {
+      final backend = _Backend();
+      final notificaciones = _NotificacionesRechazadas();
+      await _pumpChofer(tester, backend, notificaciones: notificaciones);
+
+      await tester.ensureVisible(find.text('Iniciar ruta'));
+      await tester.tap(find.text('Iniciar ruta'));
+      // El botón sigue girando tras el diálogo: no se puede esperar al reposo.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Permitir'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(notificaciones.solicitudes, 1);
+      expect(find.textContaining('Ajustes → Aplicaciones'), findsOneWidget);
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      expect(backend.log.lines, contains('POST /rutas/7/iniciar'));
+    },
+  );
 
   testWidgets(
     'al iniciar envía la posición del chofer y sigue el orden que decide el servidor',

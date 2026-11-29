@@ -13,6 +13,7 @@ import '../../../core/zoom/zoomed_view.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../auth/domain/auth_session.dart';
 import '../../driver/application/ubicacion_prueba_notifier.dart';
+import '../../driver/presentation/permiso_notificaciones_dialogo.dart';
 import 'seccion_seguridad.dart';
 
 /// Botón de la cabecera que abre la pantalla de Configuración.
@@ -115,6 +116,8 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 20),
                     const SeccionSeguridad(),
+                    if (session?.role == UserRole.chofer)
+                      const SeccionNotificaciones(),
                     if (AppConfig.demoMode &&
                         session?.role == UserRole.chofer) ...<Widget>[
                       const SizedBox(height: 20),
