@@ -374,11 +374,14 @@ class _NotificacionesDialogState extends ConsumerState<_NotificacionesDialog> {
                               contentPadding: EdgeInsets.zero,
                               leading: const Icon(Icons.alt_route_rounded),
                               title: Text(
-                                'La ruta #${r.id} ya está planificada',
+                                r.estado == EstadoRuta.pendienteUbicacion
+                                    ? 'La ruta #${r.id} quedó sin paradas'
+                                    : 'La ruta #${r.id} ya está planificada',
                               ),
                               subtitle: Text(
                                 '${r.choferNombre ?? 'Chofer'} · '
-                                '${r.camionPatente ?? 'Sin camión'}',
+                                '${r.camionPatente ?? 'Sin camión'}'
+                                '${r.avisoSeleccion == null ? '' : '\n${r.avisoSeleccion}'}',
                               ),
                             ),
                           const SizedBox(height: 10),

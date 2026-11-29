@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:logistica_camion_front_end/core/format/zona_horaria.dart';
-import 'package:logistica_camion_front_end/features/rutas/domain/planta.dart';
+import 'package:logistica_camion_front_end/features/rutas/presentation/planificador_rutas_screen.dart';
 
 import '../../support/admin_harness.dart';
 import '../../support/ruta_fixture.dart';
@@ -72,18 +71,6 @@ http.Response Function(String, String) _backend(
   };
 }
 
-/// El campo de selección (zona tocable) que muestra [texto].
-Finder _campo(String texto) =>
-    find.ancestor(of: find.text(texto), matching: find.byType(InkWell)).first;
-
-Future<void> _elegir(WidgetTester tester, String campo, String opcion) async {
-  await tester.ensureVisible(_campo(campo));
-  await tester.tap(_campo(campo));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(opcion).last);
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('lista las rutas activas de cualquier fecha', (tester) async {
     final log = await pumpAdminSection(
@@ -132,119 +119,38 @@ void main() {
     expect(find.text('No hay rutas.'), findsOneWidget);
   });
 
-  testWidgets(
-    'elegir un chofer con camión lo deja autoseleccionado y bloqueado',
-    (tester) async {
-      final log = await pumpAdminSection(
-        tester,
-        'Rutas',
-        _backend((metodo, _) {
-          if (metodo == 'POST') {
-            return jsonResponse(rutaActivaJson(), 201);
-          }
-          return jsonResponse(<String, Object?>{'data': <Object?>[]});
+  testWidgets('los dos botones abren el mismo planificador', (tester) async {
+    await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend(
+        (_, ruta) => jsonResponse(<String, Object?>{
+          'data': ruta == '/rutas/multiples/disponibles'
+              ? <String, Object?>{
+                  'activos': 0,
+                  'alto': 0,
+                  'lleno': 0,
+                  'en_otra_ruta': 0,
+                  'puntos': <Object?>[],
+                }
+              : <Object?>[],
         }),
-        size: _alto,
-      );
-
-      // Nunca aparecen inactivos ni camiones fuera de servicio.
-      await tester.tap(_campo('Selecciona un chofer'));
-      await tester.pumpAndSettle();
-      expect(find.text('Pedro Soto'), findsOneWidget);
-      expect(find.text('Camila Rojas'), findsOneWidget);
-      expect(find.text('Chofer Inactivo'), findsNothing);
-      await tester.tap(find.text('Pedro Soto'));
-      await tester.pumpAndSettle();
-
-      // El camión del chofer queda fijo y no se puede abrir.
-      expect(find.text('AA1111 · Hino 500'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
-      await tester.tap(find.text('AA1111 · Hino 500'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SimpleDialog), findsNothing);
-
-      await tester.tap(find.text('Generar ruta'));
-      await tester.pumpAndSettle();
-
-      expect(log.lines, contains('POST /rutas/generar'));
-      final cuerpo = log.bodies.single;
-      expect(cuerpo['camion_id'], 1);
-      expect(cuerpo['chofer_id'], 5);
-      expect(cuerpo['fecha_programada'], fechaApi(hoyNegocio()));
-      // El origen lo decide el backend (último GPS válido o planta).
-      expect(cuerpo.containsKey('origen'), isFalse);
-      // Solo aviso de éxito: sin mapa ni paradas bajo el formulario.
-      expect(
-        find.textContaining('Ruta #7 generada con 3 paradas'),
-        findsOneWidget,
-      );
-      expect(find.text('Paradas en orden'), findsNothing);
-    },
-  );
-
-  testWidgets('un chofer sin camión solo ofrece camiones libres', (
-    tester,
-  ) async {
-    await pumpAdminSection(
-      tester,
-      'Rutas',
-      _backend((_, _) => jsonResponse(<String, Object?>{'data': <Object?>[]})),
+      ),
       size: _alto,
     );
-    await _elegir(tester, 'Selecciona un chofer', 'Camila Rojas');
-
-    await tester.tap(_campo('Selecciona un camión'));
-    await tester.pumpAndSettle();
-    expect(find.text('BB2222 · Hino 500'), findsOneWidget);
-    expect(find.textContaining('AA1111'), findsNothing);
-    expect(find.textContaining('CC3333'), findsNothing);
-  });
-
-  testWidgets('por camión: cambiar la selección recalcula el chofer', (
-    tester,
-  ) async {
-    await pumpAdminSection(
-      tester,
-      'Rutas',
-      _backend((_, _) => jsonResponse(<String, Object?>{'data': <Object?>[]})),
-      size: _alto,
-    );
-    await tester.tap(find.text('Elegir por camión'));
-    await tester.pumpAndSettle();
-
-    await _elegir(tester, 'Selecciona un camión', 'AA1111 · Hino 500');
-    expect(find.text('Pedro Soto'), findsOneWidget);
-    expect(find.byIcon(Icons.lock_outline_rounded), findsOneWidget);
-
-    // Un camión libre desbloquea el chofer y ofrece solo choferes sin camión.
-    await _elegir(tester, 'AA1111 · Hino 500', 'BB2222 · Hino 500');
-    expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
-    expect(find.text('Pedro Soto'), findsNothing);
-    await tester.tap(_campo('Selecciona un chofer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Camila Rojas'), findsOneWidget);
-    expect(find.text('Pedro Soto'), findsNothing);
-  });
-
-  testWidgets('muestra el rechazo del backend al generar', (tester) async {
-    await pumpAdminSection(
-      tester,
-      'Rutas',
-      _backend((metodo, _) {
-        if (metodo == 'POST') {
-          return jsonResponse(<String, Object?>{
-            'message': 'No hay puntos en estado alto o lleno.',
-          }, 422);
-        }
-        return jsonResponse(<String, Object?>{'data': <Object?>[]});
-      }),
-      size: _alto,
-    );
-    await _elegir(tester, 'Selecciona un chofer', 'Pedro Soto');
-    await tester.tap(find.text('Generar ruta'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('No hay puntos en estado alto o lleno.'), findsOneWidget);
+    for (final boton in <String>[
+      'Generar ruta',
+      'Generar rutas para varios choferes',
+    ]) {
+      await tester.ensureVisible(find.text(boton));
+      await tester.tap(find.text(boton));
+      await tester.pumpAndSettle();
+      expect(find.byType(PlanificadorRutasScreen), findsOneWidget);
+      // Un chofer sin camión toma uno libre; el inactivo no se puede marcar.
+      expect(find.text('Camión BB2222'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('sin endpoint en el backend usa datos de ejemplo', (
@@ -265,13 +171,5 @@ void main() {
     expect(find.textContaining('Datos de ejemplo'), findsNothing);
     expect(find.text('Ruta #101'), findsOneWidget);
     expect(find.text('Ruta #102'), findsOneWidget);
-
-    await _elegir(tester, 'Selecciona un chofer', 'Pedro Soto');
-    await tester.tap(find.text('Generar ruta'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Ruta #103 generada'), findsOneWidget);
-    // Y aparece en el listado.
-    expect(find.text('Ruta #103'), findsOneWidget);
   });
 }

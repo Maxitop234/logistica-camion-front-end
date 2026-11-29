@@ -5,6 +5,30 @@ import '../../choferes/domain/chofer.dart';
 import 'planta.dart';
 import 'ruta_activa.dart';
 
+/// Paradas por ruta que admite el servidor de rutas, si la API no lo informa.
+const int maxParadasPorRuta = 98;
+
+/// Qué se marca para armar cada ruta: el chofer o el camión.
+enum ElegirPor { chofer, camion }
+
+/// Cómo se eligen los puntos de las rutas.
+enum ModoPuntos { automatico, manual }
+
+/// Criterio de la selección automática (`seleccion.criterio` en la API).
+enum Criterio {
+  cercanos('cercanos', 'Más cercanos'),
+  zonaLejana('zona_lejana', 'Zona más lejana'),
+  enCamino('en_camino', 'En el camino');
+
+  const Criterio(this.api, this.etiqueta);
+
+  final String api;
+  final String etiqueta;
+
+  static Criterio? fromApi(String? valor) =>
+      values.where((c) => c.api == valor).firstOrNull;
+}
+
 /// Punto Alto o Lleno que se puede repartir entre choferes.
 class PuntoPropuesto {
   const PuntoPropuesto({
@@ -13,6 +37,7 @@ class PuntoPropuesto {
     required this.posicion,
     required this.porcentaje,
     required this.lleno,
+    this.sector = '',
   });
 
   factory PuntoPropuesto.fromJson(Map<String, dynamic> json) => PuntoPropuesto(
@@ -24,6 +49,7 @@ class PuntoPropuesto {
     ),
     porcentaje: (json['porcentaje_llenado'] as num?)?.toInt() ?? 0,
     lleno: json['estado_llenado'] == 'lleno',
+    sector: json['sector'] as String? ?? '',
   );
 
   final int id;
@@ -31,6 +57,7 @@ class PuntoPropuesto {
   final GeoPunto posicion;
   final int porcentaje;
   final bool lleno;
+  final String sector;
 }
 
 /// Cifras y puntos de `/rutas/multiples/disponibles` para una fecha.
@@ -42,6 +69,8 @@ class PuntosParaRepartir {
     required this.enOtraRuta,
     required this.puntos,
     this.origenesGps = const <int, GeoPunto>{},
+    this.paradasSugeridas = 30,
+    this.maxParadas = maxParadasPorRuta,
   });
 
   factory PuntosParaRepartir.fromJson(Map<String, dynamic> json) =>
@@ -50,6 +79,8 @@ class PuntosParaRepartir {
         alto: json['alto'] as int,
         lleno: json['lleno'] as int,
         enOtraRuta: json['en_otra_ruta'] as int,
+        paradasSugeridas: json['paradas_sugeridas'] as int? ?? 30,
+        maxParadas: json['max_paradas'] as int? ?? maxParadasPorRuta,
         puntos: <PuntoPropuesto>[
           for (final Object? p in json['puntos'] as List<dynamic>)
             PuntoPropuesto.fromJson(p! as Map<String, dynamic>),
@@ -74,7 +105,17 @@ class PuntosParaRepartir {
 
   /// Choferes con una posición GPS reciente.
   final Map<int, GeoPunto> origenesGps;
+  final int paradasSugeridas;
+  final int maxParadas;
 }
+
+bool camionLibre(Camion c) =>
+    c.estadoOperativo == 'disponible' &&
+    c.rutaActiva == null &&
+    c.choferId == null;
+
+bool choferLibre(Chofer c) =>
+    c.isActive && c.disponible && c.rutaActiva == null && c.camionId == null;
 
 /// Por qué un camión (con su chofer) no puede entrar en el reparto.
 String? motivoCamionNoElegible(
@@ -91,7 +132,9 @@ String? motivoCamionNoElegible(
     return 'Figura ${(estado ?? camion.estadoOperativo).toLowerCase()}';
   }
   if (chofer == null) {
-    return 'Sin chofer asignado';
+    return camion.choferId == null && choferes.any(choferLibre)
+        ? null
+        : 'Sin chofer asignado';
   }
   if (chofer.camionId != camion.id) {
     return 'Su chofer figura con otro camión';
@@ -112,7 +155,9 @@ String? motivoNoElegible(Chofer chofer, List<Camion> camiones) {
   }
   final camion = camiones.where((c) => c.id == chofer.camionId).firstOrNull;
   if (camion == null) {
-    return 'Sin camión asignado';
+    return chofer.camionId == null && camiones.any(camionLibre)
+        ? null
+        : 'Sin camión asignado';
   }
   if (camion.rutaActiva case final RutaQueOcupa r) {
     return 'Su camión ${camion.patente} tiene ${r.descripcion}';
@@ -125,25 +170,17 @@ String? motivoNoElegible(Chofer chofer, List<Camion> camiones) {
   return null;
 }
 
-/// Puntos de cada chofer y los que quedaron fuera por el tope.
-typedef Grupos = ({
-  List<List<PuntoPropuesto>> rutas,
-  List<PuntoPropuesto> sinAsignar,
-});
-
 /// Reparte [puntos] entre [choferes] en partes iguales (como mucho 1 de
-/// diferencia), cada grupo en una zona compacta y ya en orden de visita. Con
-/// [tope] nadie supera esa cantidad y quedan fuera primero los menos llenos.
+/// diferencia), cada grupo en una zona compacta y ya en orden de visita.
 /// [origenes] (uno por chofer, null si no se conoce) acerca cada zona a quien
 /// parte cerca de ella.
-Grupos repartir(
+List<List<PuntoPropuesto>> repartir(
   List<PuntoPropuesto> puntos,
   int choferes, {
-  int? tope,
   List<GeoPunto?> origenes = const <GeoPunto?>[],
 }) {
   if (choferes <= 0) {
-    return (rutas: const <List<PuntoPropuesto>>[], sinAsignar: puntos);
+    return const <List<PuntoPropuesto>>[];
   }
   final porPrioridad = <PuntoPropuesto>[...puntos]
     ..sort((a, b) {
@@ -153,21 +190,92 @@ Grupos repartir(
       final c = b.porcentaje.compareTo(a.porcentaje);
       return c != 0 ? c : a.id.compareTo(b.id);
     });
-  final caben = tope == null
-      ? porPrioridad.length
-      : math.min(porPrioridad.length, choferes * tope);
-  final elegidos = porPrioridad.sublist(0, caben);
   GeoPunto? origen(int i) => i < origenes.length ? origenes[i] : null;
-  final zonas = _zonas(elegidos, <GeoPunto?>[
+  final zonas = _zonas(porPrioridad, <GeoPunto?>[
     for (var i = 0; i < choferes; i++) origen(i),
   ]);
-  return (
-    rutas: <List<PuntoPropuesto>>[
-      for (var i = 0; i < zonas.length; i++)
-        ordenarVisita(zonas[i], origen(i) ?? plantaTerranova),
-    ],
-    sinAsignar: porPrioridad.sublist(caben),
-  );
+  return <List<PuntoPropuesto>>[
+    for (var i = 0; i < zonas.length; i++)
+      ordenarVisita(zonas[i], origen(i) ?? plantaTerranova),
+  ];
+}
+
+/// Lo que un chofer pide en la selección automática. [semilla] es el primer
+/// punto que ya tenía, para completar la misma zona.
+class Turno {
+  const Turno({
+    required this.origen,
+    required this.cantidad,
+    this.destino = plantaTerranova,
+    this.semilla,
+  });
+
+  final GeoPunto origen;
+  final GeoPunto destino;
+  final int cantidad;
+  final PuntoPropuesto? semilla;
+}
+
+/// Elige puntos por turnos: cada chofer toma su siguiente mejor punto según el
+/// [criterio] y su propio origen, sin repetir, hasta completar su cantidad.
+/// Devuelve los puntos de cada turno en el orden en que se eligieron. Usa
+/// distancias en línea recta, igual que el servidor al llegar el GPS.
+///
+/// - Más cercanos: los más cercanos al origen.
+/// - Zona más lejana: el más lejano del origen y sus vecinos más cercanos.
+/// - En el camino: los de menor desvío en el trayecto origen → destino.
+List<List<PuntoPropuesto>> seleccionar(
+  List<PuntoPropuesto> puntos,
+  List<Turno> turnos, {
+  required Criterio criterio,
+  required bool priorizarLleno,
+}) {
+  final libres = <PuntoPropuesto>[...puntos]
+    ..sort((a, b) => a.id.compareTo(b.id));
+  final elegidos = <List<PuntoPropuesto>>[
+    for (var i = 0; i < turnos.length; i++) <PuntoPropuesto>[],
+  ];
+  final semillas = <PuntoPropuesto?>[for (final t in turnos) t.semilla];
+
+  var avanzo = true;
+  while (avanzo && libres.isNotEmpty) {
+    avanzo = false;
+    for (var i = 0; i < turnos.length && libres.isNotEmpty; i++) {
+      final turno = turnos[i];
+      if (elegidos[i].length >= turno.cantidad) {
+        continue;
+      }
+      double puntaje(PuntoPropuesto p) => switch (criterio) {
+        Criterio.cercanos => _km(turno.origen, p.posicion),
+        Criterio.enCamino =>
+          _km(turno.origen, p.posicion) + _km(p.posicion, turno.destino),
+        Criterio.zonaLejana => switch (semillas[i]) {
+          null => -_km(turno.origen, p.posicion),
+          final s => _km(s.posicion, p.posicion),
+        },
+      };
+      var mejor = libres.first;
+      var menor = double.infinity;
+      var conLleno = false;
+      for (final p in libres) {
+        final lleno = priorizarLleno && p.lleno;
+        if (conLleno && !lleno) {
+          continue;
+        }
+        final valor = puntaje(p);
+        if (lleno != conLleno || valor < menor) {
+          mejor = p;
+          menor = valor;
+          conLleno = lleno;
+        }
+      }
+      semillas[i] ??= mejor;
+      elegidos[i].add(mejor);
+      libres.remove(mejor);
+      avanzo = true;
+    }
+  }
+  return elegidos;
 }
 
 double _km(GeoPunto a, GeoPunto b) => distanciaKm(a, b);
@@ -347,46 +455,6 @@ class EstimacionRuta {
   /// Se calculará cuando se conozca el GPS del chofer.
   final bool pendiente;
 }
-
-/// Texto en vivo del tope por chofer: dice si alcanza.
-String textoTope({
-  required int choferes,
-  required int tope,
-  required int puntos,
-}) {
-  final capacidad = choferes * tope;
-  final falta = puntos - capacidad;
-  return '$choferes ${choferes == 1 ? 'chofer' : 'choferes'} × $tope = '
-      '$capacidad; hay $puntos ${puntos == 1 ? 'punto' : 'puntos'}: '
-      '${falta > 0 ? '${falta == 1 ? 'falta' : 'faltan'} $falta por asignar' : 'alcanza'}.';
-}
-
-/// Menor tope por chofer con el que no queda ningún punto sin asignar.
-int topeMinimo({required int puntos, required int choferes}) =>
-    choferes <= 0 ? puntos : (puntos + choferes - 1) ~/ choferes;
-
-/// Impedimentos para confirmar; vacío si todo es válido.
-List<String> impedimentos({
-  required int disponibles,
-  required Map<String, int> porChofer,
-  required int sinAsignar,
-  int? tope,
-}) => <String>[
-  if (disponibles == 0)
-    'No hay puntos Alto ni Lleno disponibles para esta fecha.'
-  else if (porChofer.isEmpty)
-    'Elige al menos un chofer.'
-  else ...<String>[
-    if (sinAsignar > 0)
-      '$sinAsignar ${sinAsignar == 1 ? 'punto queda' : 'puntos quedan'} sin '
-          'asignar: sube el tope o elige más choferes.',
-    for (final MapEntry<String, int> e in porChofer.entries)
-      if (e.value == 0)
-        '${e.key} no tiene puntos: asígnale uno o desmárcalo.'
-      else if (tope != null && e.value > tope)
-        '${e.key} tiene ${e.value} puntos y el tope es $tope.',
-  ],
-];
 
 /// Aviso (no bloquea) si algún chofer tiene 2 o más puntos más que otro.
 String? avisoDesbalance(Map<String, int> porChofer) {

@@ -4,7 +4,6 @@ import '../../camiones/application/camiones_notifier.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../data/rutas_repository.dart';
 import '../domain/ruta_activa.dart';
-import '../domain/trayecto.dart';
 import '../../../core/format/zona_horaria.dart';
 
 /// Filtros del listado de rutas y fecha usada al generar. La fecha no
@@ -84,7 +83,7 @@ final rutasProvider =
       RutasNotifier.new,
     );
 
-/// Listado de rutas del administrador y generación de rutas nuevas.
+/// Listado de rutas del administrador.
 class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
   @override
   Future<ListadoRutasDatos> build() async {
@@ -137,29 +136,6 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
   Future<void> elegirOrigen(int rutaId, GeoPunto origen) async {
     await ref.read(rutasRepositoryProvider).elegirOrigen(rutaId, origen);
     _recargar();
-  }
-
-  /// Genera la ruta y recarga el listado. Lanza `ApiException` si el backend
-  /// la rechaza (p. ej. no hay puntos listos o el camión no está disponible).
-  Future<ConOrigen<RutaActiva>> generar({
-    required int camionId,
-    required String camionPatente,
-    required int choferId,
-    required String choferNombre,
-    Trayecto trayecto = const Trayecto(),
-  }) async {
-    final ruta = await ref
-        .read(rutasRepositoryProvider)
-        .generar(
-          camionId: camionId,
-          camionPatente: camionPatente,
-          choferId: choferId,
-          choferNombre: choferNombre,
-          fecha: ref.read(filtroRutasProvider).fecha,
-          trayecto: trayecto,
-        );
-    _recargar();
-    return ruta;
   }
 
   /// Recarga el listado y los choferes y camiones, cuya ruta activa cambió.
