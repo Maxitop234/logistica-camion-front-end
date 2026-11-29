@@ -50,7 +50,12 @@ void main() {
       }),
     );
 
-    expect(find.text('Activa tu GPS para generar tu ruta'), findsOneWidget);
+    expect(find.text('Activa tu GPS para ordenar tu ruta'), findsOneWidget);
+    expect(find.textContaining('Puntos reservados (3)'), findsOneWidget);
+    expect(
+      find.textContaining('se calculará con tu ubicación GPS'),
+      findsOneWidget,
+    );
     expect(find.text('Iniciar ruta'), findsNothing);
     // Sin permiso no se envía nada por su cuenta.
     expect(pings, isEmpty);
@@ -60,8 +65,50 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(pings.single['ruta_id'], 7);
-    expect(find.text('Activa tu GPS para generar tu ruta'), findsNothing);
+    expect(find.text('Activa tu GPS para ordenar tu ruta'), findsNothing);
     await tester.ensureVisible(find.text('Iniciar ruta'));
     expect(find.text('Iniciar ruta'), findsOneWidget);
+  });
+
+  testWidgets('una ruta automática espera el GPS y se refresca sola al quedar '
+      'planificada', (tester) async {
+    var estado = 'pendiente_ubicacion';
+    await pumpApp(
+      tester,
+      prefs: _prefsChofer,
+      gpsLocationSource: FakeGpsLocationSource(
+        permiso: EstadoPermisoGps.denegado,
+      ),
+      intervaloPollingRuta: const Duration(seconds: 15),
+      client: clientReturning((http.Request r) {
+        if (r.url.path.endsWith('/chofer/ruta-activa')) {
+          return jsonResponse(
+            rutaActivaJson(
+              estado: estado,
+              sinParadas: estado == 'pendiente_ubicacion',
+            ),
+          );
+        }
+        return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      }),
+    );
+
+    expect(
+      find.text('Tu ruta se armará cuando actives el GPS'),
+      findsOneWidget,
+    );
+    expect(find.text('Activar GPS'), findsOneWidget);
+    expect(find.textContaining('Puntos reservados'), findsNothing);
+
+    estado = 'planificada';
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tu ruta se armará cuando actives el GPS'), findsNothing);
+    await tester.ensureVisible(find.text('Todas las paradas'));
+    await tester.tap(find.text('Todas las paradas'));
+    await tester.pumpAndSettle();
+    // En la siguiente parada y en la lista desplegada.
+    expect(find.text('1. Condominio Los Pablos'), findsNWidgets(2));
   });
 }

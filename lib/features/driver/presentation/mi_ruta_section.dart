@@ -69,13 +69,17 @@ class MiRutaSection extends ConsumerWidget {
                 const AvisoSinConexion(),
                 const SizedBox(height: 12),
               ],
-              const _RutaPendienteCard(),
-              const SizedBox(height: 12),
-              _SeccionDesplegable(
-                icono: Icons.format_list_numbered_rounded,
-                titulo: 'Puntos reservados (${ruta.paradas.length})',
-                child: _TodasLasParadas(ruta: ruta, sinOrden: true),
-              ),
+              // Sin puntos reservados la ruta es automática: se eligen al
+              // llegar la primera ubicación.
+              _RutaPendienteCard(automatica: ruta.paradas.isEmpty),
+              if (ruta.paradas.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 12),
+                _SeccionDesplegable(
+                  icono: Icons.format_list_numbered_rounded,
+                  titulo: 'Puntos reservados (${ruta.paradas.length})',
+                  child: _TodasLasParadas(ruta: ruta, sinOrden: true),
+                ),
+              ],
             ],
           );
         }
@@ -131,7 +135,10 @@ class MiRutaSection extends ConsumerWidget {
 
 /// Ruta a la espera de la posición del chofer para calcular el recorrido.
 class _RutaPendienteCard extends ConsumerWidget {
-  const _RutaPendienteCard();
+  const _RutaPendienteCard({required this.automatica});
+
+  /// La ruta aún no tiene puntos.
+  final bool automatica;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -141,14 +148,16 @@ class _RutaPendienteCard extends ConsumerWidget {
         children: <Widget>[
           const Icon(Icons.location_searching_rounded, size: 40),
           Text(
-            'Activa tu GPS para generar tu ruta',
+            automatica
+                ? 'Tu ruta se armará cuando actives el GPS'
+                : 'Activa tu GPS para ordenar tu ruta',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
-          const Text(
-            'Se usa tu ubicación una vez, como punto de partida, para ordenar '
-            'las paradas. El seguimiento comienza recién al iniciar la ruta.',
+          Text(
+            '${automatica ? 'Se usa tu ubicación una vez, como punto de partida, para elegir y ordenar las paradas.' : 'El orden de los puntos reservados se calculará con tu ubicación GPS, que se usa una vez como punto de partida.'} '
+            'El seguimiento comienza recién al iniciar la ruta.',
             textAlign: TextAlign.center,
           ),
           FilledButton.icon(

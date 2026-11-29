@@ -83,7 +83,7 @@ class RecoleccionSection extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Text(
                       ruta.estado == EstadoRuta.pendienteUbicacion
-                          ? 'Activa tu GPS en "Mi ruta" para generar tu ruta.'
+                          ? 'Activa tu GPS en "Mi ruta" para preparar tu ruta.'
                           : ruta.estado == EstadoRuta.planificada
                           ? 'Inicia la ruta en "Mi ruta" para registrar recolecciones.'
                           : 'La ruta está ${ruta.estado.etiqueta.toLowerCase()}.',

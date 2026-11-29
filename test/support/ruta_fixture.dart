@@ -2,6 +2,7 @@
 Map<String, Object?> rutaActivaJson({
   String estado = 'planificada',
   String paradaDosEstado = 'pendiente',
+  bool sinParadas = false,
 }) => <String, Object?>{
   'data': <String, Object?>{
     'id': 7,
@@ -14,39 +15,41 @@ Map<String, Object?> rutaActivaJson({
     'puntos_incluidos_count': 3,
     'puntos_excluidos_count': 9,
     'encoded_polyline': null,
-    'paradas': <Object?>[
-      // Desordenadas a propósito: la app las ordena por `orden_parada`.
-      _parada(
-        id: 32,
-        orden: 2,
-        puntoId: 12,
-        nombre: 'Contenedor Feria Pinto · Sector Centro de Temuco',
-        lat: '-38.7400000',
-        lng: '-72.5850000',
-        llenado: 'alto',
-        estado: paradaDosEstado,
-      ),
-      _parada(
-        id: 31,
-        orden: 1,
-        puntoId: 11,
-        nombre: 'Condominio Los Pablos',
-        lat: '-38.7180000',
-        lng: '-72.6050000',
-        llenado: 'lleno',
-        estado: 'pendiente',
-      ),
-      _parada(
-        id: 33,
-        orden: 3,
-        puntoId: 13,
-        nombre: 'Universidad de La Frontera',
-        lat: '-38.7480000',
-        lng: '-72.6170000',
-        llenado: 'lleno',
-        estado: 'pendiente',
-      ),
-    ],
+    'paradas': sinParadas
+        ? <Object?>[]
+        : <Object?>[
+            // Desordenadas a propósito: la app las ordena por `orden_parada`.
+            _parada(
+              id: 32,
+              orden: 2,
+              puntoId: 12,
+              nombre: 'Contenedor Feria Pinto · Sector Centro de Temuco',
+              lat: '-38.7400000',
+              lng: '-72.5850000',
+              llenado: 'alto',
+              estado: paradaDosEstado,
+            ),
+            _parada(
+              id: 31,
+              orden: 1,
+              puntoId: 11,
+              nombre: 'Condominio Los Pablos',
+              lat: '-38.7180000',
+              lng: '-72.6050000',
+              llenado: 'lleno',
+              estado: 'pendiente',
+            ),
+            _parada(
+              id: 33,
+              orden: 3,
+              puntoId: 13,
+              nombre: 'Universidad de La Frontera',
+              lat: '-38.7480000',
+              lng: '-72.6170000',
+              llenado: 'lleno',
+              estado: 'pendiente',
+            ),
+          ],
   },
 };
 
