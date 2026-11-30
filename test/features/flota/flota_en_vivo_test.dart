@@ -469,4 +469,88 @@ void main() {
     esperar(1, 1);
     expect(find.text('Bajo 1'), findsOneWidget);
   });
+
+  testWidgets('el tipo de punto se combina con el sector y el nivel', (
+    tester,
+  ) async {
+    await _abrirMapa(
+      tester,
+      prefs: <String, Object>{'mapa_filtro_sector': 'todos'},
+      handler: (String metodo, String ruta) {
+        if (ruta == '/sectores') {
+          return jsonResponse(<String, Object?>{
+            'data': <Object?>[
+              for (final (int id, String nombre) in <(int, String)>[
+                (10, 'Centro'),
+                (20, 'Labranza'),
+              ])
+                <String, Object?>{
+                  'id': id,
+                  'nombre': nombre,
+                  'dias_recoleccion': <int>[1],
+                  'activo': true,
+                },
+            ],
+          });
+        }
+        if (ruta == '/puntos') {
+          final puntos = _puntosBase();
+          puntos[0]['sector_id'] = 10;
+          puntos[1]['sector_id'] = 10;
+          puntos[2]['sector_id'] = 20;
+          return jsonResponse(<String, Object?>{'data': puntos});
+        }
+        return _handlerMapa(metodo, ruta);
+      },
+    );
+
+    List<MapaMarcador> marcadores() =>
+        tester.widget<EcoMap>(find.byType(EcoMap)).marcadores;
+
+    Future<void> elegir(String actual, String opcion) async {
+      await tester.tap(find.text(actual));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(opcion).last);
+      await tester.pumpAndSettle();
+    }
+
+    void esperar(int visibles, int total) {
+      final sustantivo = total == 1 ? 'punto' : 'puntos';
+      expect(
+        find.text('Mostrando $visibles de $total $sustantivo'),
+        findsOneWidget,
+      );
+      expect(find.text('Contenedores ($visibles)'), findsOneWidget);
+      // Más los 2 camiones.
+      expect(marcadores(), hasLength(visibles + 2));
+      expect(find.text('Listos para recolectar: 2 / 3'), findsOneWidget);
+    }
+
+    esperar(3, 3);
+
+    await elegir('Todos los tipos', 'Solo condominios');
+    esperar(2, 2);
+    expect(find.text('Lleno 1'), findsOneWidget);
+    expect(find.text('Bajo 1'), findsOneWidget);
+    expect(find.text('Alto 1'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilterChip, 'Lleno'));
+    await tester.pumpAndSettle();
+    esperar(1, 2);
+
+    await elegir('Todos los sectores · 3 puntos', 'Labranza · 1 punto');
+    expect(find.text('Mostrando 0 de 1 punto'), findsOneWidget);
+    expect(find.text('Contenedores (0)'), findsOneWidget);
+    expect(
+      find.text('No hay condominios con este nivel en el sector elegido.'),
+      findsOneWidget,
+    );
+
+    await elegir('Solo condominios', 'Todos los tipos');
+    await tester.tap(find.widgetWithText(FilterChip, 'Todos'));
+    await tester.pumpAndSettle();
+    await elegir('Labranza · 1 punto', 'Todos los sectores · 3 puntos');
+    esperar(3, 3);
+    expect(find.text('Alto 1'), findsOneWidget);
+  });
 }

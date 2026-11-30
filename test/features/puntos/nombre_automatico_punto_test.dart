@@ -184,6 +184,8 @@ void main() {
         prefs: const <String, Object>{'mapa_lista': 'contenedores'},
       );
 
+      await tester.ensureVisible(find.text('Punto Antiguo'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Punto Antiguo'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Editar punto'));

@@ -25,6 +25,7 @@ import '../../rutas/presentation/mapa_extremos.dart';
 import '../application/filtro_en_ruta_notifier.dart';
 import '../application/filtro_nivel_mapa_notifier.dart';
 import '../application/filtro_sector_mapa_notifier.dart';
+import '../application/filtro_tipo_mapa_notifier.dart';
 import '../application/fleet_map_polling_notifier.dart';
 import '../application/lista_mapa_notifier.dart';
 import '../application/seleccion_puntos_notifier.dart';
@@ -157,13 +158,15 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     );
     final filtroNivel = ref.watch(filtroNivelMapaProvider);
     final filtroEnRuta = ref.watch(filtroEnRutaProvider);
+    final filtroTipo = ref.watch(filtroTipoMapaProvider);
+    final puntosDelTipo = puntosDelSector.where(filtroTipo.incluye).toList();
     final enRuta = choferesEnRuta(todosLosPuntos);
-    final puntos = puntosDelSector
+    final puntos = puntosDelTipo
         .where(filtroNivel.incluye)
         .where(filtroEnRuta.incluye)
         .toList();
     // Los desactivados solo cuentan en el total cuando se pide verlos.
-    final totalPuntos = puntosDelSector
+    final totalPuntos = puntosDelTipo
         .where((PuntoReciclaje p) => p.activo || filtroNivel.desactivados)
         .length;
     final puntosActivos = puntosDelSector
@@ -245,20 +248,27 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               ),
           ],
         ),
-        if (sectores.isNotEmpty) ...<Widget>[
-          const SizedBox(height: 12),
-          Center(
-            child: _SelectorSector(
-              filtro: filtro,
-              sectores: sectores,
-              puntos: <PuntoReciclaje>[
-                for (final PuntoReciclaje p in todosLosPuntos)
-                  if (p.activo) p,
-              ],
-              diaIso: diaIso,
-            ),
+        const SizedBox(height: 12),
+        Center(
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
+            children: <Widget>[
+              if (sectores.isNotEmpty)
+                _SelectorSector(
+                  filtro: filtro,
+                  sectores: sectores,
+                  puntos: <PuntoReciclaje>[
+                    for (final PuntoReciclaje p in todosLosPuntos)
+                      if (p.activo) p,
+                  ],
+                  diaIso: diaIso,
+                ),
+              const _SelectorTipo(),
+            ],
           ),
-        ],
+        ),
         FiltroEnRutaChips(choferes: enRuta),
         const SizedBox(height: 16),
         EcoCard(
@@ -377,11 +387,13 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Text(
-                    filtro is FiltroHoy
-                        ? 'Hoy (${nombreDiaIso(diaIso)}) no hay sectores con '
-                              'recolección programada. Elige un sector o '
-                              '«Todos los sectores».'
-                        : 'Este filtro no tiene puntos de reciclaje.',
+                    _mensajeSinPuntos(
+                      filtro: filtro,
+                      diaIso: diaIso,
+                      tipo: filtroTipo,
+                      nivel: filtroNivel,
+                      puntosDelSector: puntosDelSector,
+                    ),
                     style: TextStyle(
                       color: eco.onInfoContenedor,
                       fontWeight: FontWeight.w700,
@@ -520,6 +532,29 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
       return const FiltroHoy();
     }
     return guardado;
+  }
+
+  /// Explica por qué el mapa quedó sin puntos con los filtros elegidos.
+  String _mensajeSinPuntos({
+    required FiltroSectorMapa filtro,
+    required int diaIso,
+    required FiltroTipoMapa tipo,
+    required FiltroNivelMapa nivel,
+    required List<PuntoReciclaje> puntosDelSector,
+  }) {
+    final sinCondominios =
+        tipo == FiltroTipoMapa.condominios &&
+        puntosDelSector.isNotEmpty &&
+        !puntosDelSector.where(tipo.incluye).any(nivel.incluye);
+    if (sinCondominios) {
+      final conNivel = nivel.esTodos ? '' : ' con este nivel';
+      final enSector = filtro is FiltroTodos ? '' : ' en el sector elegido';
+      return 'No hay condominios$conNivel$enSector.';
+    }
+    return filtro is FiltroHoy
+        ? 'Hoy (${nombreDiaIso(diaIso)}) no hay sectores con recolección '
+              'programada. Elige un sector o «Todos los sectores».'
+        : 'Este filtro no tiene puntos de reciclaje.';
   }
 
   MapaMarcador _marcadorPunto(
@@ -707,6 +742,42 @@ class _SelectorSector extends ConsumerWidget {
             ref
                 .read(filtroSectorMapaProvider.notifier)
                 .elegir(FiltroSectorMapa.desdeClave(clave));
+          }
+        },
+      ),
+    );
+  }
+}
+
+/// Selector del tipo de punto que se ve en el mapa y en la lista.
+class _SelectorTipo extends ConsumerWidget {
+  const _SelectorTipo();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 260),
+      child: DropdownButtonFormField<FiltroTipoMapa>(
+        initialValue: ref.watch(filtroTipoMapaProvider),
+        isExpanded: true,
+        itemHeight: null,
+        decoration: const InputDecoration(
+          labelText: 'Tipo de punto',
+          prefixIcon: Icon(Icons.apartment_rounded),
+        ),
+        items: <DropdownMenuItem<FiltroTipoMapa>>[
+          for (final FiltroTipoMapa f in FiltroTipoMapa.values)
+            DropdownMenuItem<FiltroTipoMapa>(
+              value: f,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(f.etiqueta),
+              ),
+            ),
+        ],
+        onChanged: (FiltroTipoMapa? f) {
+          if (f != null) {
+            ref.read(filtroTipoMapaProvider.notifier).elegir(f);
           }
         },
       ),
