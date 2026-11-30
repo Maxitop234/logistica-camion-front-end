@@ -5,6 +5,7 @@ import '../../choferes/application/choferes_notifier.dart';
 import '../data/rutas_repository.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
+import 'reparto_notifier.dart';
 import '../../../core/format/zona_horaria.dart';
 
 /// Filtros del listado de rutas y fecha usada al generar. La fecha no
@@ -147,6 +148,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
     required int choferId,
     required String choferNombre,
     Trayecto trayecto = const Trayecto(),
+    int? cantidad,
   }) async {
     final ruta = await ref
         .read(rutasRepositoryProvider)
@@ -157,6 +159,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
           choferNombre: choferNombre,
           fecha: ref.read(filtroRutasProvider).fecha,
           trayecto: trayecto,
+          cantidad: cantidad,
         );
     _recargar();
     return ruta;
@@ -167,6 +170,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
     ref
       ..invalidateSelf()
       ..invalidate(choferesProvider)
-      ..invalidate(camionesProvider);
+      ..invalidate(camionesProvider)
+      ..invalidate(puntosParaRepartirProvider);
   }
 }

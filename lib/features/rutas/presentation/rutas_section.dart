@@ -14,12 +14,15 @@ import '../../camiones/domain/camion.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../../choferes/domain/chofer.dart';
 import '../../desvios/presentation/calles_problematicas_card.dart';
+import '../application/reparto_notifier.dart';
 import '../application/ruta_resaltada_notifier.dart';
 import '../application/rutas_notifier.dart';
 import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
+import '../domain/reparto_rutas.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
+import 'control_cantidad.dart';
 import 'mapa_extremos.dart';
 import 'ruta_detalle.dart';
 import 'rutas_multiples_screen.dart';
@@ -61,6 +64,9 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
   int? _principalId;
   int? _secundarioId;
   Trayecto _trayecto = const Trayecto();
+
+  /// Puntos pedidos; null son todos los disponibles.
+  int? _cantidad;
   bool _generando = false;
   String? _error;
   RutaActiva? _generada;
@@ -86,6 +92,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
     ParejaAsignacion pareja,
     List<Camion> camiones,
     List<Chofer> choferes,
+    int cantidad,
   ) async {
     final camion = camiones.firstWhere((Camion c) => c.id == pareja.camionId);
     final chofer = choferes.firstWhere((Chofer c) => c.id == pareja.choferId);
@@ -103,6 +110,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             choferId: chofer.id,
             choferNombre: chofer.nombre,
             trayecto: _trayecto,
+            cantidad: cantidad,
           );
       ref.read(rutaResaltadaProvider.notifier).resaltar(r.datos.id);
       if (mounted) {
@@ -112,16 +120,68 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           _principalId = null;
           _secundarioId = null;
           _trayecto = const Trayecto();
+          _cantidad = null;
         });
       }
     } on ApiException catch (e) {
       if (mounted) {
+        // Pudieron cambiar los puntos: se actualiza lo disponible.
+        ref.invalidate(puntosParaRepartirProvider);
         setState(() {
           _error = e.message;
           _generando = false;
         });
       }
     }
+  }
+
+  Widget _puntosDeLaRuta(
+    AsyncValue<PuntosParaRepartir> disponibles,
+    List<PuntoPropuesto> puntos,
+    int cantidad,
+    String dia,
+  ) {
+    if (disponibles.error case final Object e when !disponibles.isLoading) {
+      return ErrorRetry(
+        message: e is ApiException ? e.message : 'No se pudo cargar.',
+        onRetry: () => ref.invalidate(puntosParaRepartirProvider(dia)),
+      );
+    }
+    if (!disponibles.hasValue) {
+      return const LinearProgressIndicator(
+        semanticsLabel: 'Cargando puntos disponibles',
+      );
+    }
+    final total = puntos.length;
+    final llenos = puntos.where((p) => p.lleno).length;
+    final entran = porPrioridad(puntos).take(cantidad);
+    final entranLlenos = entran.where((p) => p.lleno).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 4,
+      children: <Widget>[
+        const Text(
+          'Puntos para esta ruta',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        ),
+        ControlCantidad(
+          etiqueta: 'Cantidad',
+          valor: cantidad,
+          maximo: total,
+          onCambio: (int n) => setState(() => _cantidad = n),
+        ),
+        if (total == 0)
+          const Text('No hay puntos Alto ni Lleno disponibles para esta fecha.')
+        else ...<Widget>[
+          Text(
+            '$cantidad de $total puntos disponibles ($llenos Lleno, '
+            '${total - llenos} Alto)',
+          ),
+          Text('Entran $entranLlenos Lleno y ${cantidad - entranLlenos} Alto.'),
+          const Text(ayudaCantidad, style: TextStyle(fontSize: 14)),
+        ],
+      ],
+    );
   }
 
   @override
@@ -140,6 +200,11 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
       secundarioId: _secundarioId,
     );
     final errorCarga = camionesAsync.error ?? choferesAsync.error;
+    final dia = fechaApi(fecha);
+    final disponibles = ref.watch(puntosParaRepartirProvider(dia));
+    final puntos = disponibles.value?.puntos ?? const <PuntoPropuesto>[];
+    final total = puntos.length;
+    final cantidad = (_cantidad ?? total) > total ? total : _cantidad ?? total;
 
     return EcoCard(
       child: Column(
@@ -208,6 +273,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             onCambio: (Trayecto t) => setState(() => _trayecto = t),
           ),
           const SizedBox(height: 16),
+          _puntosDeLaRuta(disponibles, puntos, cantidad, dia),
+          const SizedBox(height: 16),
           if (_generando)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
@@ -215,8 +282,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             )
           else
             FilledButton.icon(
-              onPressed: pareja.completa
-                  ? () => _generar(pareja, camiones, choferes)
+              onPressed: pareja.completa && cantidad > 0
+                  ? () => _generar(pareja, camiones, choferes, cantidad)
                   : null,
               icon: const Icon(Icons.alt_route_rounded),
               label: const Text('Generar ruta'),

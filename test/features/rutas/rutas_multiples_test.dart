@@ -69,7 +69,7 @@ Future<RequestLog> _abrir(WidgetTester tester, {required int puntos}) async {
       _ => <Object?>[],
     };
     return jsonResponse(<String, Object?>{'data': data});
-  }, size: const Size(1400, 2000));
+  }, size: const Size(1400, 3200));
   await tester.ensureVisible(find.text('Generar rutas para varios choferes'));
   await tester.tap(find.text('Generar rutas para varios choferes'));
   await tester.pumpAndSettle();
@@ -84,6 +84,20 @@ Future<void> _marcar(WidgetTester tester, String nombre) async {
   await tester.pumpAndSettle();
 }
 
+/// Texto de los campos «Puntos asignados», en orden de pantalla.
+List<String> _cantidades(WidgetTester tester) => <String>[
+  for (final TextField campo in tester.widgetList<TextField>(
+    find.byType(TextField),
+  ))
+    campo.controller!.text,
+];
+
+Future<void> _escribir(WidgetTester tester, int campo, String valor) async {
+  await tester.enterText(find.byType(TextField).at(campo), valor);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pumpAndSettle();
+}
+
 bool _puedeConfirmar(WidgetTester tester) {
   final boton = find.ancestor(
     of: find.textContaining('Confirmar y crear'),
@@ -94,36 +108,43 @@ bool _puedeConfirmar(WidgetTester tester) {
 
 void main() {
   test('reparte en partes iguales y con zonas compactas', () {
-    List<int> tamanos(int choferes) =>
-        repartir(_puntos(13), choferes).rutas.map((g) => g.length).toList()
-          ..sort((a, b) => b.compareTo(a));
-
-    expect(tamanos(2), <int>[7, 6]);
-    expect(tamanos(3), <int>[5, 4, 4]);
-    for (final grupo in repartir(_puntos(12), 2).rutas) {
+    expect(partesIguales(195, 2), <int>[98, 97]);
+    expect(partesIguales(194, 3), <int>[65, 65, 64]);
+    expect(
+      repartir(_puntos(13), <int>[5, 4, 4]).rutas.map((g) => g.length),
+      <int>[5, 4, 4],
+    );
+    for (final grupo in repartir(_puntos(12), <int>[6, 6]).rutas) {
       expect(grupo.map((p) => p.id.isEven).toSet(), hasLength(1));
     }
   });
 
-  test('un tope insuficiente deja puntos fuera y bloquea', () {
-    final grupos = repartir(_puntos(13), 2, tope: 5);
+  test('con menos cupos entran primero los más llenos', () {
+    PuntoPropuesto punto(int id, bool lleno, int porcentaje, [int dia = 20]) =>
+        PuntoPropuesto(
+          id: id,
+          nombre: 'P$id',
+          posicion: const GeoPunto(-38.73, -72.6),
+          porcentaje: porcentaje,
+          lleno: lleno,
+          lectura: DateTime.utc(2026, 11, dia),
+        );
+    final puntos = <PuntoPropuesto>[
+      punto(1, false, 89),
+      punto(2, true, 90),
+      punto(3, true, 98, 21),
+      punto(4, true, 98, 19),
+    ];
 
-    expect(grupos.sinAsignar, hasLength(3));
+    expect(porPrioridad(puntos).map((p) => p.id), <int>[4, 3, 2, 1]);
+    final grupos = repartir(puntos, <int>[1, 1]);
+    expect(grupos.rutas.expand((g) => g).map((p) => p.id).toSet(), <int>{4, 3});
+    expect(grupos.sinAsignar.map((p) => p.id), <int>[2, 1]);
+    expect(cantidadesQueCaben(<int>[5, 2], 6), <int>[4, 2]);
     expect(
-      textoTope(choferes: 2, tope: 5, puntos: 13),
-      '2 choferes × 5 = 10; hay 13 puntos: faltan 3 por asignar.',
+      impedimentos(disponibles: 4, porChofer: <String, int>{'A': 1}),
+      isEmpty,
     );
-    expect(
-      impedimentos(
-        disponibles: 13,
-        porChofer: <String, int>{'A': 5, 'B': 5},
-        sinAsignar: 3,
-        tope: 5,
-      ),
-      isNotEmpty,
-    );
-    expect(avisoDesbalance(<String, int>{'A': 7, 'B': 6}), isNull);
-    expect(avisoDesbalance(<String, int>{'A': 8, 'B': 5}), isNotNull);
   });
 
   testWidgets('no permite más choferes que puntos', (tester) async {
@@ -136,23 +157,53 @@ void main() {
     expect(find.text('Confirmar y crear 2 rutas'), findsOneWidget);
   });
 
-  testWidgets('el tope insuficiente impide confirmar', (tester) async {
-    await _abrir(tester, puntos: 5);
+  testWidgets('editar una cantidad no cambia las demás y deja sin asignar', (
+    tester,
+  ) async {
+    final log = await _abrir(tester, puntos: 5);
     await _marcar(tester, 'Chofer 1');
+    await _marcar(tester, 'Chofer 2');
+    expect(_cantidades(tester), <String>['3', '2']);
+    expect(find.textContaining('Opciones avanzadas'), findsNothing);
+
+    await _escribir(tester, 0, '1');
+    expect(_cantidades(tester), <String>['1', '2']);
+    expect(find.text('Sin asignar (2)'), findsOneWidget);
+    expect(find.textContaining('Sin asignar: 2'), findsOneWidget);
     expect(_puedeConfirmar(tester), isTrue);
 
-    expect(find.byType(TextField), findsNothing);
-    await tester.tap(find.text('Opciones avanzadas'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '3');
+    // El máximo es lo que dejan libre los demás.
+    await _escribir(tester, 0, '9');
+    expect(_cantidades(tester), <String>['3', '2']);
+    await _escribir(tester, 0, '1');
+    expect(tester.widgetList<Slider>(find.byType(Slider)).last.max, 4);
+
+    await tester.tap(find.text('Repartir en partes iguales'));
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
+    expect(_cantidades(tester), <String>['3', '2']);
 
+    // Marcar otro chofer reparte de nuevo y avisa si había cambios.
+    await _escribir(tester, 0, '1');
+    await _marcar(tester, 'Chofer 3');
+    expect(_cantidades(tester), <String>['2', '2', '1']);
+    expect(find.textContaining('Las cantidades editadas'), findsOneWidget);
+
+    await _escribir(tester, 0, '1');
+    // El aviso inferior tapa el botón hasta que se va.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar y crear 3 rutas'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Crear rutas'));
+    await tester.pumpAndSettle();
     expect(
-      find.text('1 chofer × 3 = 3; hay 5 puntos: faltan 2 por asignar.'),
-      findsOneWidget,
+      <Object?>[
+        for (final r in log.bodies.last['rutas'] as List<dynamic>)
+          (r as Map)['cantidad'],
+      ],
+      <int>[1, 2, 1],
     );
-    expect(_puedeConfirmar(tester), isFalse);
   });
 
   testWidgets('mover recalcula ambos choferes y confirmar crea las rutas', (
@@ -190,7 +241,7 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(360, 780));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    await tester.binding.setSurfaceSize(const Size(1400, 2000));
+    await tester.binding.setSurfaceSize(const Size(1400, 3200));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Confirmar y crear 2 rutas'));
@@ -275,7 +326,7 @@ void main() {
     expect((enviadas[2]!['destino'] as Map)['tipo'], 'manual');
   });
 
-  testWidgets('leyenda con «Sin asignar», recorrido pendiente y ajustar tope', (
+  testWidgets('leyenda con «Sin asignar» y recorrido pendiente', (
     tester,
   ) async {
     await _abrir(tester, puntos: 5);
@@ -291,31 +342,12 @@ void main() {
       ),
       findsNWidgets(2),
     );
-
-    await tester.tap(find.text('Opciones avanzadas'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), '2');
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(find.text('Sin asignar (1)'), findsOneWidget);
-
-    await tester.tap(find.text('Ajustar tope a 3'));
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
-    expect(find.text('Sin asignar (0)'), findsOneWidget);
-    expect(find.textContaining('Ajustar tope'), findsNothing);
-    expect(_puedeConfirmar(tester), isTrue);
-  });
-
-  test('el tope mínimo alcanza para todos los puntos', () {
-    expect(topeMinimo(puntos: 13, choferes: 2), 7);
-    expect(topeMinimo(puntos: 12, choferes: 3), 4);
   });
 
   test('con orígenes conocidos cada chofer recibe la zona cercana', () {
     final grupos = repartir(
       _puntos(8),
-      2,
+      <int>[4, 4],
       origenes: const <GeoPunto?>[
         GeoPunto(-38.771, -72.6),
         GeoPunto(-38.711, -72.6),

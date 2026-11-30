@@ -72,6 +72,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 ## Origen, destino y rutas pendientes de ubicación
 
 - `POST /rutas/generar` y `/rutas/multiples*` envían `origen` y `destino` solo si se eligieron en el mapa (`{tipo: "manual", latitud, longitud}`); por defecto, GPS del chofer y planta. `GET /rutas/multiples/disponibles` trae `origenes_gps` para repartir según dónde está cada chofer.
+- Cantidad de puntos: `/rutas/generar` envía `cantidad`; `POST /rutas/multiples` envía `cantidad` y `punto_ids` por chofer. El servidor exige que sean los más llenos (Lleno antes que Alto, porcentaje, lectura más antigua con `lectura_en`); ante un `409` el panel actualiza los disponibles y conserva las cantidades.
 - Estado `pendiente_ubicacion`: el panel ofrece «Elegir origen manualmente» (`POST /rutas/{id}/origen`) y cancelar. La app del chofer muestra «Activa tu GPS para generar tu ruta» y envía su posición por `POST /gps/ping` (en cola si no hay señal) hasta que la ruta pasa a `planificada`.
 - `GET /rutas/avisos` alimenta la campana del administrador.
 

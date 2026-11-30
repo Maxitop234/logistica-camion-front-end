@@ -99,6 +99,7 @@ class RutasRepository {
     required String choferNombre,
     required DateTime fecha,
     Trayecto trayecto = const Trayecto(),
+    int? cantidad,
   }) async {
     try {
       final json = await _api.send(
@@ -108,6 +109,7 @@ class RutasRepository {
           'camion_id': camionId,
           'chofer_id': choferId,
           'fecha_programada': fechaApi(fecha),
+          'cantidad': ?cantidad,
           ...trayecto.toJson(),
         },
       );

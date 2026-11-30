@@ -48,7 +48,7 @@ class ChoferElegido {
 class EstadoReparto {
   const EstadoReparto({
     this.elegidos = const <ChoferElegido>[],
-    this.tope,
+    this.editadas = false,
     this.puntos = const <int, List<PuntoPropuesto>>{},
     this.sinAsignar = const <PuntoPropuesto>[],
     this.calles = const <String, EstimacionRuta>{},
@@ -58,7 +58,9 @@ class EstadoReparto {
   });
 
   final List<ChoferElegido> elegidos;
-  final int? tope;
+
+  /// El usuario cambió cantidades o movió puntos.
+  final bool editadas;
 
   /// Chofer → puntos en orden de visita.
   final Map<int, List<PuntoPropuesto>> puntos;
@@ -112,6 +114,14 @@ class EstadoReparto {
     return <PuntoPropuesto>[for (final int id in orden) ?porId[id]];
   }
 
+  /// Cuántos puntos puede tener el chofer sin quitar a los demás.
+  int maximo(int choferId, int total) =>
+      total -
+      <int>[
+        for (final e in elegidos)
+          if (e.choferId != choferId) de(e.choferId).length,
+      ].fold(0, (s, n) => s + n);
+
   Map<String, int> get porChofer => <String, int>{
     for (final e in elegidos) e.nombre: de(e.choferId).length,
   };
@@ -124,6 +134,7 @@ class EstadoReparto {
             <String, Object?>{
               'chofer_id': e.choferId,
               'camion_id': e.camionId,
+              'cantidad': paradas(e.choferId).length,
               'punto_ids': <int>[for (final p in paradas(e.choferId)) p.id],
               ...trayecto(e.choferId).toJson(),
             },
@@ -131,12 +142,13 @@ class EstadoReparto {
       };
 
   EstadoReparto copiar({
+    bool? editadas,
     Map<int, List<PuntoPropuesto>>? puntos,
     List<PuntoPropuesto>? sinAsignar,
     Map<String, EstimacionRuta>? calles,
   }) => EstadoReparto(
     elegidos: elegidos,
-    tope: tope,
+    editadas: editadas ?? this.editadas,
     puntos: puntos ?? this.puntos,
     sinAsignar: sinAsignar ?? this.sinAsignar,
     calles: calles ?? this.calles,
@@ -168,10 +180,19 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
     ref
       ..onDispose(() => _espera?.cancel())
       ..listen(puntosParaRepartirProvider(fecha), (_, next) {
-        // Cambiaron los puntos: se reparte de nuevo.
+        // Cambiaron los puntos: se reparte de nuevo sin perder las cantidades
+        // que haya puesto el usuario.
         if (next.hasValue && !next.isLoading) {
           final maximo = next.value!.puntos.length;
-          _repartir(state.elegidos.take(maximo).toList(), state.tope);
+          final elegidos = state.elegidos.take(maximo).toList();
+          if (state.editadas) {
+            _repartir(
+              elegidos,
+              cantidades: cantidadesQueCaben(_cantidades(elegidos), maximo),
+            );
+          } else {
+            _repartir(elegidos);
+          }
         }
       });
     return const EstadoReparto();
@@ -188,7 +209,7 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
       _repartir(<ChoferElegido>[
         for (final e in actuales)
           if (e.choferId != choferId) e,
-      ], state.tope);
+      ]);
       return;
     }
     if (actuales.length >= _disponibles.length) {
@@ -207,14 +228,37 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
         patente: patente,
         color: color,
       ),
-    ], state.tope);
+    ]);
   }
 
-  void tope(int? tope) => _repartir(state.elegidos, tope);
+  /// Fija los puntos de un chofer; los demás conservan su cantidad.
+  void cantidad(int choferId, int cantidad) {
+    final maximo = state.maximo(choferId, _disponibles.length);
+    if (maximo < 1) {
+      return;
+    }
+    final nueva = cantidad.clamp(1, maximo);
+    if (nueva == state.de(choferId).length) {
+      return;
+    }
+    _repartir(
+      state.elegidos,
+      cantidades: <int>[
+        for (final e in state.elegidos)
+          e.choferId == choferId ? nueva : state.de(e.choferId).length,
+      ],
+    );
+  }
+
+  /// Vuelve al reparto automático de todos los puntos.
+  void repartirIguales() => _repartir(state.elegidos);
 
   /// Origen y destino para todos; reparte y calcula de nuevo.
-  void general(Trayecto trayecto) =>
-      _repartir(state.elegidos, state.tope, general: trayecto);
+  void general(Trayecto trayecto) => _repartir(
+    state.elegidos,
+    cantidades: _cantidadesEditadas,
+    general: trayecto,
+  );
 
   /// Personaliza el trayecto de un chofer (null: vuelve al de todos).
   void personalizar(int choferId, Trayecto? trayecto) {
@@ -222,7 +266,11 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
     if (trayecto != null && trayecto.clave != state.general.clave) {
       propios[choferId] = trayecto;
     }
-    _repartir(state.elegidos, state.tope, propios: propios);
+    _repartir(
+      state.elegidos,
+      cantidades: _cantidadesEditadas,
+      propios: propios,
+    );
   }
 
   /// Pasa el punto al chofer [destino] y reordena ambas rutas.
@@ -244,6 +292,7 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
       }
     }
     state = state.copiar(
+      editadas: true,
       puntos: puntos,
       sinAsignar: <PuntoPropuesto>[
         for (final p in state.sinAsignar)
@@ -253,15 +302,23 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
     _programarCalculo();
   }
 
+  List<int> _cantidades(List<ChoferElegido> elegidos) => <int>[
+    for (final e in elegidos) state.de(e.choferId).length,
+  ];
+
+  List<int>? get _cantidadesEditadas =>
+      state.editadas ? _cantidades(state.elegidos) : null;
+
+  /// Sin [cantidades] reparte todos los puntos en partes iguales.
   void _repartir(
-    List<ChoferElegido> elegidos,
-    int? tope, {
+    List<ChoferElegido> elegidos, {
+    List<int>? cantidades,
     Trayecto? general,
     Map<int, Trayecto>? propios,
   }) {
     final base = EstadoReparto(
       elegidos: elegidos,
-      tope: tope,
+      editadas: cantidades != null,
       calles: state.calles,
       general: general ?? state.general,
       propios: propios ?? state.propios,
@@ -271,8 +328,7 @@ class RepartoNotifier extends Notifier<EstadoReparto> {
     );
     final grupos = repartir(
       _disponibles,
-      elegidos.length,
-      tope: tope,
+      cantidades ?? partesIguales(_disponibles.length, elegidos.length),
       origenes: <GeoPunto?>[
         for (final e in elegidos) base.origenConocido(e.choferId),
       ],

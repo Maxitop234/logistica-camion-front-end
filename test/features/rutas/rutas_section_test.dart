@@ -68,6 +68,31 @@ http.Response Function(String, String) _backend(
         ],
       });
     }
+    if (ruta.startsWith('/rutas/multiples/disponibles')) {
+      return jsonResponse(<String, Object?>{
+        'data': <String, Object?>{
+          'activos': 3,
+          'alto': 2,
+          'lleno': 1,
+          'en_otra_ruta': 0,
+          'puntos': <Object?>[
+            for (final (int id, String nivel) in <(int, String)>[
+              (1, 'alto'),
+              (2, 'lleno'),
+              (3, 'alto'),
+            ])
+              <String, Object?>{
+                'id': id,
+                'nombre': 'Punto $id',
+                'latitud': -38.73,
+                'longitud': -72.6,
+                'estado_llenado': nivel,
+                'porcentaje_llenado': 80,
+              },
+          ],
+        },
+      });
+    }
     return rutas(metodo, ruta);
   };
 }
@@ -224,6 +249,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Camila Rojas'), findsOneWidget);
     expect(find.text('Pedro Soto'), findsNothing);
+  });
+
+  testWidgets('la cantidad de puntos sincroniza barra y campo y se envía', (
+    tester,
+  ) async {
+    final log = await pumpAdminSection(
+      tester,
+      'Rutas',
+      _backend((metodo, _) {
+        if (metodo == 'POST') {
+          return jsonResponse(<String, Object?>{
+            'message': 'Solo quedan 2 puntos disponibles para esa fecha.',
+          }, 409);
+        }
+        return jsonResponse(<String, Object?>{'data': <Object?>[]});
+      }),
+      size: _alto,
+    );
+    expect(
+      find.text('3 de 3 puntos disponibles (1 Lleno, 2 Alto)'),
+      findsOneWidget,
+    );
+    expect(find.text('Entran 1 Lleno y 2 Alto.'), findsOneWidget);
+
+    final campo = find.widgetWithText(TextField, 'Cantidad');
+    await tester.enterText(campo, '1');
+    await tester.pump();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1);
+    expect(find.text('Entran 1 Lleno y 0 Alto.'), findsOneWidget);
+
+    // Sobre el máximo se recorta; el cero no se acepta.
+    await tester.enterText(campo, '8');
+    await tester.pump();
+    expect(tester.widget<TextField>(campo).controller!.text, '3');
+    await tester.enterText(campo, '0');
+    await tester.pump();
+    expect(find.text('Mínimo 1'), findsOneWidget);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 3);
+
+    tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(campo).controller!.text, '2');
+
+    await _elegir(tester, 'Selecciona un chofer', 'Pedro Soto');
+    await tester.tap(find.text('Generar ruta'));
+    await tester.pumpAndSettle();
+
+    expect(log.bodies.single['cantidad'], 2);
+    // Tras el rechazo se conserva la cantidad elegida.
+    expect(tester.widget<TextField>(campo).controller!.text, '2');
+
+    // En un celular tampoco se desborda.
+    await tester.binding.setSurfaceSize(const Size(360, 780));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('muestra el rechazo del backend al generar', (tester) async {

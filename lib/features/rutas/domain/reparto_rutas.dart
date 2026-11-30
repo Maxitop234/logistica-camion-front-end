@@ -13,6 +13,7 @@ class PuntoPropuesto {
     required this.posicion,
     required this.porcentaje,
     required this.lleno,
+    this.lectura,
   });
 
   factory PuntoPropuesto.fromJson(Map<String, dynamic> json) => PuntoPropuesto(
@@ -24,6 +25,7 @@ class PuntoPropuesto {
     ),
     porcentaje: (json['porcentaje_llenado'] as num?)?.toInt() ?? 0,
     lleno: json['estado_llenado'] == 'lleno',
+    lectura: DateTime.tryParse(json['lectura_en'] as String? ?? ''),
   );
 
   final int id;
@@ -31,6 +33,9 @@ class PuntoPropuesto {
   final GeoPunto posicion;
   final int porcentaje;
   final bool lleno;
+
+  /// Cuándo se leyó el nivel.
+  final DateTime? lectura;
 }
 
 /// Cifras y puntos de `/rutas/multiples/disponibles` para una fecha.
@@ -125,48 +130,68 @@ String? motivoNoElegible(Chofer chofer, List<Camion> camiones) {
   return null;
 }
 
-/// Puntos de cada chofer y los que quedaron fuera por el tope.
+/// Los más llenos primero: Lleno antes que Alto, dentro del mismo nivel el
+/// mayor porcentaje y, en empate, la lectura más antigua. El servidor aplica la
+/// misma regla.
+List<PuntoPropuesto> porPrioridad(Iterable<PuntoPropuesto> puntos) =>
+    <PuntoPropuesto>[...puntos]..sort((a, b) {
+      if (a.lleno != b.lleno) {
+        return a.lleno ? -1 : 1;
+      }
+      final porcentaje = b.porcentaje.compareTo(a.porcentaje);
+      if (porcentaje != 0) {
+        return porcentaje;
+      }
+      final lectura = (a.lectura?.millisecondsSinceEpoch ?? 0).compareTo(
+        b.lectura?.millisecondsSinceEpoch ?? 0,
+      );
+      return lectura != 0 ? lectura : a.id.compareTo(b.id);
+    });
+
+/// [total] puntos en [choferes] partes iguales; los primeros reciben el resto.
+List<int> partesIguales(int total, int choferes) => <int>[
+  for (var i = 0; i < choferes; i++)
+    total ~/ choferes + (i < total % choferes ? 1 : 0),
+];
+
+/// Las cantidades pedidas sin superar [total]: se recorta de la mayor.
+List<int> cantidadesQueCaben(List<int> pedidas, int total) {
+  final cantidades = <int>[...pedidas];
+  var sobra = cantidades.fold(0, (s, n) => s + n) - total;
+  while (sobra > 0) {
+    cantidades[cantidades.indexOf(cantidades.reduce(math.max))]--;
+    sobra--;
+  }
+  return cantidades;
+}
+
+/// Puntos de cada chofer y los que quedaron sin asignar.
 typedef Grupos = ({
   List<List<PuntoPropuesto>> rutas,
   List<PuntoPropuesto> sinAsignar,
 });
 
-/// Reparte [puntos] entre [choferes] en partes iguales (como mucho 1 de
-/// diferencia), cada grupo en una zona compacta y ya en orden de visita. Con
-/// [tope] nadie supera esa cantidad y quedan fuera primero los menos llenos.
+/// Toma los puntos más llenos (tantos como sume [cupos]) y los reparte por
+/// cercanía, cada chofer con exactamente su cupo y ya en orden de visita.
 /// [origenes] (uno por chofer, null si no se conoce) acerca cada zona a quien
 /// parte cerca de ella.
 Grupos repartir(
   List<PuntoPropuesto> puntos,
-  int choferes, {
-  int? tope,
+  List<int> cupos, {
   List<GeoPunto?> origenes = const <GeoPunto?>[],
 }) {
-  if (choferes <= 0) {
-    return (rutas: const <List<PuntoPropuesto>>[], sinAsignar: puntos);
-  }
-  final porPrioridad = <PuntoPropuesto>[...puntos]
-    ..sort((a, b) {
-      if (a.lleno != b.lleno) {
-        return a.lleno ? -1 : 1;
-      }
-      final c = b.porcentaje.compareTo(a.porcentaje);
-      return c != 0 ? c : a.id.compareTo(b.id);
-    });
-  final caben = tope == null
-      ? porPrioridad.length
-      : math.min(porPrioridad.length, choferes * tope);
-  final elegidos = porPrioridad.sublist(0, caben);
+  final ordenados = porPrioridad(puntos);
+  final caben = math.min(ordenados.length, cupos.fold(0, (s, n) => s + n));
   GeoPunto? origen(int i) => i < origenes.length ? origenes[i] : null;
-  final zonas = _zonas(elegidos, <GeoPunto?>[
-    for (var i = 0; i < choferes; i++) origen(i),
-  ]);
+  final zonas = _zonas(ordenados.sublist(0, caben), <GeoPunto?>[
+    for (var i = 0; i < cupos.length; i++) origen(i),
+  ], cupos);
   return (
     rutas: <List<PuntoPropuesto>>[
       for (var i = 0; i < zonas.length; i++)
         ordenarVisita(zonas[i], origen(i) ?? plantaTerranova),
     ],
-    sinAsignar: porPrioridad.sublist(caben),
+    sinAsignar: ordenados.sublist(caben),
   );
 }
 
@@ -182,13 +207,13 @@ GeoPunto _centro(List<PuntoPropuesto> g) => GeoPunto(
 List<List<PuntoPropuesto>> _zonas(
   List<PuntoPropuesto> puntos,
   List<GeoPunto?> origenes,
+  List<int> cupos,
 ) {
   final k = origenes.length;
   final sinOrigenes = origenes.every((GeoPunto? o) => o == null);
-  if (puntos.isEmpty || (sinOrigenes && puntos.length <= k)) {
+  if (puntos.isEmpty) {
     return <List<PuntoPropuesto>>[
-      for (var i = 0; i < k; i++)
-        <PuntoPropuesto>[if (i < puntos.length) puntos[i]],
+      for (var i = 0; i < k; i++) <PuntoPropuesto>[],
     ];
   }
   // Centros iniciales: los orígenes y, para el resto, lo más separado posible.
@@ -222,11 +247,9 @@ List<List<PuntoPropuesto>> _zonas(
     centros.add(mejor);
   }
 
-  final base = puntos.length ~/ k;
   var grupos = <List<PuntoPropuesto>>[];
   for (var vuelta = 0; vuelta < 12; vuelta++) {
     grupos = List<List<PuntoPropuesto>>.generate(k, (_) => <PuntoPropuesto>[]);
-    var extras = puntos.length % k;
     // Primero los que más pierden si no entran en su zona más cercana.
     double urgencia(PuntoPropuesto p) {
       final d = <double>[for (final c in centros) _km(p.posicion, c)]..sort();
@@ -247,13 +270,8 @@ List<List<PuntoPropuesto>> _zonas(
           ).compareTo(_km(p.posicion, centros[b])),
         );
       for (final z in zonas) {
-        if (grupos[z].length < base) {
+        if (grupos[z].length < cupos[z]) {
           grupos[z].add(p);
-          break;
-        }
-        if (grupos[z].length == base && extras > 0) {
-          grupos[z].add(p);
-          extras--;
           break;
         }
       }
@@ -348,44 +366,19 @@ class EstimacionRuta {
   final bool pendiente;
 }
 
-/// Texto en vivo del tope por chofer: dice si alcanza.
-String textoTope({
-  required int choferes,
-  required int tope,
-  required int puntos,
-}) {
-  final capacidad = choferes * tope;
-  final falta = puntos - capacidad;
-  return '$choferes ${choferes == 1 ? 'chofer' : 'choferes'} × $tope = '
-      '$capacidad; hay $puntos ${puntos == 1 ? 'punto' : 'puntos'}: '
-      '${falta > 0 ? '${falta == 1 ? 'falta' : 'faltan'} $falta por asignar' : 'alcanza'}.';
-}
-
-/// Menor tope por chofer con el que no queda ningún punto sin asignar.
-int topeMinimo({required int puntos, required int choferes}) =>
-    choferes <= 0 ? puntos : (puntos + choferes - 1) ~/ choferes;
-
-/// Impedimentos para confirmar; vacío si todo es válido.
+/// Impedimentos para confirmar; vacío si todo es válido. Que queden puntos sin
+/// asignar no impide crear.
 List<String> impedimentos({
   required int disponibles,
   required Map<String, int> porChofer,
-  required int sinAsignar,
-  int? tope,
 }) => <String>[
   if (disponibles == 0)
     'No hay puntos Alto ni Lleno disponibles para esta fecha.'
   else if (porChofer.isEmpty)
     'Elige al menos un chofer.'
-  else ...<String>[
-    if (sinAsignar > 0)
-      '$sinAsignar ${sinAsignar == 1 ? 'punto queda' : 'puntos quedan'} sin '
-          'asignar: sube el tope o elige más choferes.',
+  else
     for (final MapEntry<String, int> e in porChofer.entries)
-      if (e.value == 0)
-        '${e.key} no tiene puntos: asígnale uno o desmárcalo.'
-      else if (tope != null && e.value > tope)
-        '${e.key} tiene ${e.value} puntos y el tope es $tope.',
-  ],
+      if (e.value == 0) '${e.key} no tiene puntos: asígnale uno o desmárcalo.',
 ];
 
 /// Aviso (no bloquea) si algún chofer tiene 2 o más puntos más que otro.

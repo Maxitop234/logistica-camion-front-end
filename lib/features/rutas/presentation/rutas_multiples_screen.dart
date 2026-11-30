@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:latlong2/latlong.dart';
@@ -27,6 +26,7 @@ import '../domain/polyline.dart';
 import '../domain/reparto_rutas.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
+import 'control_cantidad.dart';
 import 'mapa_extremos.dart';
 
 /// Última posición conocida de cada camión, solo como referencia visual
@@ -57,7 +57,6 @@ class RutasMultiplesScreen extends ConsumerStatefulWidget {
 }
 
 class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
-  final _tope = TextEditingController();
   bool _creando = false;
   String? _error;
   ModoSeleccion _modo = ModoSeleccion.chofer;
@@ -66,12 +65,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
   final Set<int> _abiertos = <int>{};
 
   late final String _fecha = fechaApi(widget.fecha);
-
-  @override
-  void dispose() {
-    _tope.dispose();
-    super.dispose();
-  }
 
   RepartoNotifier get _notifier => ref.read(repartoProvider(_fecha).notifier);
 
@@ -87,6 +80,8 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
             spacing: 8,
             children: <Widget>[
               Text('Fecha: $_fecha'),
+              if (estado.sinAsignar.isNotEmpty)
+                Text('Sin asignar: ${estado.sinAsignar.length}'),
               for (final ChoferElegido e in estado.elegidos)
                 Text(
                   '${e.nombre} (${e.patente}): '
@@ -183,8 +178,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         };
         final lista = <Widget>[
           ..._listaChoferes(datos, choferes, camiones, estado, referencias),
-          // Antes de «sin asignar»: así no pierde el foco al escribir el tope.
-          _opcionesAvanzadas(datos, estado),
           if (estado.sinAsignar.isNotEmpty) _sinAsignar(estado),
         ];
         final pie = _pie(datos, choferes, camiones, estado);
@@ -297,50 +290,9 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
           cifra('En otra ruta', '${datos.enOtraRuta}'),
           cifra('Por repartir', '${datos.puntos.length}'),
           cifra('Choferes elegidos', '${estado.elegidos.length}'),
+          if (estado.elegidos.isNotEmpty)
+            cifra('Sin asignar', '${estado.sinAsignar.length}'),
         ],
-      ),
-    );
-  }
-
-  Widget _opcionesAvanzadas(PuntosParaRepartir datos, EstadoReparto estado) =>
-      ExpansionTile(
-        title: const Text('Opciones avanzadas'),
-        subtitle: estado.tope == null
-            ? null
-            : Text('Tope: ${estado.tope} puntos por chofer'),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(top: 8),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        children: <Widget>[_campoTope(datos, estado)],
-      );
-
-  Widget _campoTope(PuntosParaRepartir datos, EstadoReparto estado) {
-    final tope = estado.tope;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
-        controller: _tope,
-        keyboardType: TextInputType.number,
-        inputFormatters: <TextInputFormatter>[
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(3),
-        ],
-        onChanged: (String v) {
-          final n = int.tryParse(v);
-          _notifier.tope(n == null || n < 1 ? null : n);
-        },
-        decoration: InputDecoration(
-          labelText: 'Tope de puntos por chofer (opcional)',
-          helperMaxLines: 3,
-          helperText: tope == null || estado.elegidos.isEmpty
-              ? 'Sin tope se reparten todos en partes iguales.'
-              : textoTope(
-                  choferes: estado.elegidos.length,
-                  tope: tope,
-                  puntos: datos.puntos.length,
-                ),
-        ),
       ),
     );
   }
@@ -426,9 +378,9 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       ),
       const SizedBox(height: 8),
       Text(
-        'Marca los ${porChofer ? 'choferes' : 'camiones'}. Al cambiarlos o '
-        'cambiar el tope, el origen o el destino, los puntos se reparten de '
-        'nuevo.',
+        'Marca los ${porChofer ? 'choferes' : 'camiones'}: los puntos se '
+        'reparten en partes iguales y puedes cambiar la cantidad de cada uno. '
+        '$ayudaCantidad',
       ),
       const SizedBox(height: 8),
       _paraTodos(estado),
@@ -436,6 +388,11 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         Wrap(
           spacing: 8,
           children: <Widget>[
+            TextButton.icon(
+              onPressed: _notifier.repartirIguales,
+              icon: const Icon(Icons.balance_rounded),
+              label: const Text('Repartir en partes iguales'),
+            ),
             TextButton.icon(
               onPressed: () => setState(
                 () => _abiertos.addAll(<int>[
@@ -463,7 +420,13 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         Padding(
           key: ValueKey<String>('${f.chofer?.id}-${f.camion?.id}'),
           padding: const EdgeInsets.only(bottom: 10),
-          child: _tarjeta(f, estado, limite(f.chofer, f.motivo), referencias),
+          child: _tarjeta(
+            f,
+            estado,
+            limite(f.chofer, f.motivo),
+            referencias,
+            datos.puntos.length,
+          ),
         ),
     ];
   }
@@ -473,6 +436,7 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
     EstadoReparto estado,
     String? motivo,
     Map<ChoferElegido, CamionEnMapa> referencias,
+    int total,
   ) {
     final chofer = fila.chofer;
     final camion = fila.camion;
@@ -514,9 +478,9 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
             value: elegido != null,
             onChanged: chofer == null || (motivo != null && elegido == null)
                 ? null
-                : (_) => _notifier.alternar(
-                    choferId: chofer.id,
-                    nombre: chofer.nombre,
+                : (_) => _alternar(
+                    estado,
+                    chofer,
                     camionId: camion?.id ?? elegido!.camionId,
                     patente: camion?.patente ?? elegido!.patente,
                   ),
@@ -533,6 +497,13 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
             subtitle: Text(detalle),
           ),
           if (elegido != null) ...<Widget>[
+            ControlCantidad(
+              key: ValueKey<String>('cantidad-${elegido.choferId}'),
+              etiqueta: 'Puntos asignados',
+              valor: estado.de(elegido.choferId).length,
+              maximo: estado.maximo(elegido.choferId, total),
+              onCambio: (int n) => _notifier.cantidad(elegido.choferId, n),
+            ),
             Text(_medidas(estado.estimacion(elegido.choferId))),
             if (referencias[elegido] case final CamionEnMapa c)
               Text(
@@ -586,6 +557,27 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
         ],
       ),
     );
+  }
+
+  /// Marcar o desmarcar reparte de nuevo en partes iguales.
+  void _alternar(
+    EstadoReparto estado,
+    Chofer chofer, {
+    required int camionId,
+    required String patente,
+  }) {
+    _notifier.alternar(
+      choferId: chofer.id,
+      nombre: chofer.nombre,
+      camionId: camionId,
+      patente: patente,
+    );
+    if (estado.editadas) {
+      showEcoSnackBar(
+        ScaffoldMessenger.of(context),
+        'Las cantidades editadas se reemplazaron por partes iguales.',
+      );
+    }
   }
 
   Future<void> _cambiarTrayecto(ChoferElegido elegido) async {
@@ -647,9 +639,11 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
     String orden,
     int? actual,
   ) {
+    // Un punto sin asignar entra al subir la cantidad de un chofer.
     final destinos = <ChoferElegido>[
-      for (final e in estado.elegidos)
-        if (e.choferId != actual) e,
+      if (actual != null)
+        for (final e in estado.elegidos)
+          if (e.choferId != actual) e,
     ];
     return ListTile(
       key: ValueKey<int>(p.id),
@@ -881,8 +875,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       ...impedimentos(
         disponibles: datos.puntos.length,
         porChofer: estado.porChofer,
-        sinAsignar: estado.sinAsignar.length,
-        tope: estado.tope,
       ),
       // Un elegido pudo dejar de estar libre desde que se marcó.
       for (final Chofer c in choferes)
@@ -896,12 +888,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
       for (final String m in errores) (m, scheme.error),
       if (aviso != null) (aviso, context.eco.pendiente),
     ];
-    final minimo = estado.sinAsignar.isEmpty || estado.elegidos.isEmpty
-        ? null
-        : topeMinimo(
-            puntos: datos.puntos.length,
-            choferes: estado.elegidos.length,
-          );
     return Material(
       elevation: 3,
       child: Padding(
@@ -932,15 +918,6 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
                     ],
                   ),
                 ),
-              ),
-            if (minimo != null)
-              OutlinedButton.icon(
-                onPressed: () {
-                  _tope.text = '$minimo';
-                  _notifier.tope(minimo);
-                },
-                icon: const Icon(Icons.tune_rounded),
-                label: Text('Ajustar tope a $minimo'),
               ),
             FilledButton.icon(
               onPressed: _creando || errores.isNotEmpty
