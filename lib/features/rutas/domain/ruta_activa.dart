@@ -1,5 +1,4 @@
 import 'estado_llenado.dart';
-import 'reparto_rutas.dart' show Criterio;
 import 'trayecto.dart';
 
 /// Estados de una ruta (`rutas.estado`).
@@ -187,28 +186,6 @@ class Parada {
   };
 }
 
-/// `seleccion` de una ruta que elige sus puntos al conocerse el origen.
-class SeleccionRuta {
-  const SeleccionRuta({required this.criterio, required this.cantidad});
-
-  static SeleccionRuta? fromJson(Object? json) {
-    if (json case {
-      'criterio': final String criterio,
-      'cantidad': final int cantidad,
-    }) {
-      return SeleccionRuta(
-        criterio: Criterio.fromApi(criterio)?.etiqueta ?? criterio,
-        cantidad: cantidad,
-      );
-    }
-    return null;
-  }
-
-  /// Nombre visible del criterio.
-  final String criterio;
-  final int cantidad;
-}
-
 /// Ruta del día asignada al chofer (`GET /api/v1/chofer/ruta-activa`).
 class RutaActiva {
   const RutaActiva({
@@ -229,8 +206,6 @@ class RutaActiva {
     this.motivoCancelacion,
     this.origen,
     this.destino,
-    this.seleccion,
-    this.avisoSeleccion,
   });
 
   factory RutaActiva.fromJson(Map<String, dynamic> json) {
@@ -261,8 +236,6 @@ class RutaActiva {
       motivoCancelacion: json['motivo_cancelacion'] as String?,
       origen: ExtremoRuta.fromJson(json['origen']),
       destino: ExtremoRuta.fromJson(json['destino']),
-      seleccion: SeleccionRuta.fromJson(json['seleccion']),
-      avisoSeleccion: json['aviso_seleccion'] as String?,
     );
   }
 
@@ -289,11 +262,6 @@ class RutaActiva {
   /// De dónde sale y dónde termina (`null` en rutas antiguas).
   final ExtremoRuta? origen;
   final ExtremoRuta? destino;
-
-  /// Cómo elegirá sus puntos una ruta creada sin ellos, y el aviso si
-  /// faltaron.
-  final SeleccionRuta? seleccion;
-  final String? avisoSeleccion;
 
   int get recolectadas => paradas.where((Parada p) => p.recolectada).length;
 
@@ -335,8 +303,6 @@ class RutaActiva {
       motivoCancelacion: motivoCancelacion,
       origen: origen,
       destino: destino,
-      seleccion: seleccion,
-      avisoSeleccion: avisoSeleccion,
     );
   }
 

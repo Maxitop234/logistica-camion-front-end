@@ -9,14 +9,21 @@ import '../../../core/widgets/error_retry.dart';
 import '../../../core/widgets/motivo_dialog.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../../core/theme/eco_colors.dart';
+import '../../camiones/application/camiones_notifier.dart';
+import '../../camiones/domain/camion.dart';
+import '../../choferes/application/choferes_notifier.dart';
+import '../../choferes/domain/chofer.dart';
 import '../../desvios/presentation/calles_problematicas_card.dart';
 import '../application/ruta_resaltada_notifier.dart';
 import '../application/rutas_notifier.dart';
+import '../domain/pareja_asignacion.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
+import '../domain/trayecto.dart';
 import 'mapa_extremos.dart';
-import 'planificador_rutas_screen.dart';
 import 'ruta_detalle.dart';
+import 'rutas_multiples_screen.dart';
+import 'selector_chofer_camion.dart';
 import '../../../core/format/zona_horaria.dart';
 
 /// Sección "Rutas" del administrador: generador de rutas dinámicas y
@@ -41,11 +48,24 @@ class RutasSection extends StatelessWidget {
 
 String _fechaVisible(DateTime f) => fechaCorta(fechaApi(f));
 
-/// Fecha de la ruta nueva y acceso al planificador.
-class GeneradorRutaCard extends ConsumerWidget {
+/// Formulario para generar la ruta de un chofer y su camión.
+class GeneradorRutaCard extends ConsumerStatefulWidget {
   const GeneradorRutaCard({super.key});
 
-  Future<void> _elegirFecha(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<GeneradorRutaCard> createState() => _GeneradorRutaCardState();
+}
+
+class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
+  ModoSeleccion _modo = ModoSeleccion.chofer;
+  int? _principalId;
+  int? _secundarioId;
+  Trayecto _trayecto = const Trayecto();
+  bool _generando = false;
+  String? _error;
+  RutaActiva? _generada;
+
+  Future<void> _elegirFecha() async {
     final actual = ref.read(filtroRutasProvider).fecha;
     final hoy = hoyNegocio();
     final primera = DateTime(hoy.year, hoy.month, hoy.day);
@@ -58,36 +78,69 @@ class GeneradorRutaCard extends ConsumerWidget {
     );
     if (elegida != null) {
       ref.read(filtroRutasProvider.notifier).fecha(elegida);
+      setState(() => _generada = null);
     }
   }
 
-  Future<void> _planificar(
-    BuildContext context,
-    WidgetRef ref,
-    DateTime fecha,
+  Future<void> _generar(
+    ParejaAsignacion pareja,
+    List<Camion> camiones,
+    List<Chofer> choferes,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final resaltada = ref.read(rutaResaltadaProvider.notifier);
-    final creadas = await Navigator.of(context).push<List<int>>(
-      MaterialPageRoute<List<int>>(
-        builder: (_) => PlanificadorRutasScreen(fecha: fecha),
-      ),
-    );
-    if (creadas != null && creadas.isNotEmpty) {
-      resaltada.resaltar(creadas.first);
-      showEcoSnackBar(
-        messenger,
-        creadas.length == 1
-            ? 'Se creó la ruta #${creadas.first}.'
-            : 'Se crearon ${creadas.length} rutas.',
-      );
+    final camion = camiones.firstWhere((Camion c) => c.id == pareja.camionId);
+    final chofer = choferes.firstWhere((Chofer c) => c.id == pareja.choferId);
+    setState(() {
+      _generando = true;
+      _error = null;
+      _generada = null;
+    });
+    try {
+      final r = await ref
+          .read(rutasProvider.notifier)
+          .generar(
+            camionId: camion.id,
+            camionPatente: camion.patente,
+            choferId: chofer.id,
+            choferNombre: chofer.nombre,
+            trayecto: _trayecto,
+          );
+      ref.read(rutaResaltadaProvider.notifier).resaltar(r.datos.id);
+      if (mounted) {
+        setState(() {
+          _generada = r.datos;
+          _generando = false;
+          _principalId = null;
+          _secundarioId = null;
+          _trayecto = const Trayecto();
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _generando = false;
+        });
+      }
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final fecha = ref.watch(filtroRutasProvider).fecha;
+    final camionesAsync = ref.watch(camionesProvider);
+    final choferesAsync = ref.watch(choferesProvider);
+    final camiones = camionesAsync.value ?? const <Camion>[];
+    final choferes = choferesAsync.value ?? const <Chofer>[];
+    final pareja = ParejaAsignacion.calcular(
+      camiones: camiones,
+      choferes: choferes,
+      modo: _modo,
+      principalId: _principalId,
+      secundarioId: _secundarioId,
+    );
+    final errorCarga = camionesAsync.error ?? choferesAsync.error;
+
     return EcoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -106,21 +159,135 @@ class GeneradorRutaCard extends ConsumerWidget {
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
-            onPressed: () => _elegirFecha(context, ref),
+            onPressed: _elegirFecha,
             icon: const Icon(Icons.event_rounded),
             label: Text('Fecha de la ruta nueva: ${_fechaVisible(fecha)}'),
           ),
           const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: () => _planificar(context, ref, fecha),
-            icon: const Icon(Icons.alt_route_rounded),
-            label: const Text('Generar ruta'),
+          if (errorCarga != null)
+            Text(
+              errorCarga is ApiException
+                  ? errorCarga.message
+                  : 'No se pudieron cargar camiones y choferes.',
+              style: TextStyle(color: scheme.error),
+            )
+          else if (camionesAsync.isLoading || choferesAsync.isLoading)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: CircularProgressIndicator(),
+            )
+          else
+            SelectorChoferCamion(
+              modo: _modo,
+              pareja: pareja,
+              onModo: (ModoSeleccion m) => setState(() {
+                _modo = m;
+                _principalId = null;
+                _secundarioId = null;
+              }),
+              onChofer: (int? v) => setState(() {
+                if (_modo == ModoSeleccion.chofer) {
+                  _principalId = v;
+                  _secundarioId = null;
+                } else {
+                  _secundarioId = v;
+                }
+              }),
+              onCamion: (int? v) => setState(() {
+                if (_modo == ModoSeleccion.camion) {
+                  _principalId = v;
+                  _secundarioId = null;
+                } else {
+                  _secundarioId = v;
+                }
+              }),
+            ),
+          const SizedBox(height: 12),
+          SelectorTrayecto(
+            valor: _trayecto,
+            onCambio: (Trayecto t) => setState(() => _trayecto = t),
           ),
+          const SizedBox(height: 16),
+          if (_generando)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: CircularProgressIndicator(),
+            )
+          else
+            FilledButton.icon(
+              onPressed: pareja.completa
+                  ? () => _generar(pareja, camiones, choferes)
+                  : null,
+              icon: const Icon(Icons.alt_route_rounded),
+              label: const Text('Generar ruta'),
+            ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: () => _planificar(context, ref, fecha),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final creadas = await Navigator.of(context).push<int>(
+                MaterialPageRoute<int>(
+                  builder: (_) => RutasMultiplesScreen(fecha: fecha),
+                ),
+              );
+              if (creadas != null) {
+                showEcoSnackBar(messenger, 'Se crearon $creadas ruta(s).');
+              }
+            },
             icon: const Icon(Icons.groups_rounded),
             label: const Text('Generar rutas para varios choferes'),
+          ),
+          if (_error != null) ...<Widget>[
+            const SizedBox(height: 12),
+            Text(_error!, style: TextStyle(color: scheme.error)),
+          ],
+          if (_generada case final RutaActiva r?) ...<Widget>[
+            const SizedBox(height: 16),
+            _AvisoRutaGenerada(ruta: r),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Aviso de éxito (sin mapa): la ruta nueva aparece resaltada en el listado.
+class _AvisoRutaGenerada extends StatelessWidget {
+  const _AvisoRutaGenerada({required this.ruta});
+
+  final RutaActiva ruta;
+
+  @override
+  Widget build(BuildContext context) {
+    final eco = context.eco;
+    final distancia = ruta.distanciaKm == null
+        ? ''
+        : ' · ${ruta.distanciaKm!.toStringAsFixed(1)} km';
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: eco.exitoContenedor,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(Icons.check_circle_rounded, color: eco.onExitoContenedor),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              ruta.estado == EstadoRuta.pendienteUbicacion
+                  ? 'Ruta #${ruta.id} pendiente de ubicación: sus '
+                        '${ruta.totalParadas} puntos quedan reservados y se '
+                        'calculará cuando el chofer active su GPS.'
+                  : 'Ruta #${ruta.id} generada con ${ruta.totalParadas} paradas'
+                        '$distancia. Está en la lista de abajo; usa "Ver '
+                        'detalle" para ver el mapa.',
+              style: TextStyle(
+                color: eco.onExitoContenedor,
+                fontWeight: FontWeight.w700,
+                fontSize: 15,
+              ),
+            ),
           ),
         ],
       ),
@@ -440,23 +607,6 @@ class _RutaResumenCardState extends ConsumerState<_RutaResumenCard> {
               textoExtremos(ruta),
               style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
             ),
-            if (ruta.seleccion case final SeleccionRuta s
-                when ruta.estado == EstadoRuta.pendienteUbicacion &&
-                    ruta.totalParadas == 0) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                'Elegirá hasta ${s.cantidad} puntos '
-                '(${s.criterio.toLowerCase()}) cuando se conozca el origen.',
-                style: const TextStyle(fontSize: 14),
-              ),
-            ],
-            if (ruta.avisoSeleccion case final String aviso) ...<Widget>[
-              const SizedBox(height: 8),
-              Text(
-                aviso,
-                style: TextStyle(fontSize: 14, color: context.eco.pendiente),
-              ),
-            ],
             if (ruta.estado == EstadoRuta.cancelada &&
                 (ruta.motivoCancelacion ?? '').isNotEmpty) ...<Widget>[
               const SizedBox(height: 8),

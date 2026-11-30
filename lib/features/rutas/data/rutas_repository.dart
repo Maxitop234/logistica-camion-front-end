@@ -4,6 +4,7 @@ import '../../../core/api/api_client.dart';
 import '../../../core/format/zona_horaria.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
+import '../domain/trayecto.dart';
 import 'rutas_ejemplo.dart';
 
 /// Resultado de una consulta: los datos y si vienen del backend o son de
@@ -87,6 +88,48 @@ class RutasRepository {
       'longitud': origen.longitud,
     },
   );
+
+  /// Ejecuta el motor de optimización del backend (puntos `alto` y `lleno`).
+  /// Sin origen en el [trayecto] el backend parte del GPS reciente del chofer
+  /// o deja la ruta pendiente de ubicación.
+  Future<ConOrigen<RutaActiva>> generar({
+    required int camionId,
+    required String camionPatente,
+    required int choferId,
+    required String choferNombre,
+    required DateTime fecha,
+    Trayecto trayecto = const Trayecto(),
+  }) async {
+    try {
+      final json = await _api.send(
+        'POST',
+        '/rutas/generar',
+        body: <String, Object?>{
+          'camion_id': camionId,
+          'chofer_id': choferId,
+          'fecha_programada': fechaApi(fecha),
+          ...trayecto.toJson(),
+        },
+      );
+      return ConOrigen<RutaActiva>(
+        RutaActiva.fromJson(
+          (json as Map<String, dynamic>)['data'] as Map<String, dynamic>,
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!endpointNoImplementado(e)) {
+        rethrow;
+      }
+      return ConOrigen<RutaActiva>(
+        _ejemplo.generar(
+          fecha: fecha,
+          camion: (camionId, camionPatente),
+          chofer: (choferId, choferNombre),
+        ),
+        esEjemplo: true,
+      );
+    }
+  }
 }
 
 final rutasEjemploProvider = Provider<RutasEjemplo>(

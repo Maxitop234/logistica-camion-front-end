@@ -2,7 +2,7 @@ import '../domain/estado_llenado.dart';
 import '../domain/planta.dart';
 import '../domain/ruta_activa.dart';
 
-/// Datos de ejemplo del listado de rutas. Se usan solo mientras el backend
+/// Datos de ejemplo del generador de rutas. Se usan solo mientras el backend
 /// responde 404 en `/rutas` (endpoint aún no implementado); la interfaz lo
 /// indica con un aviso.
 
@@ -109,7 +109,8 @@ const List<_PuntoEjemplo> _puntos = <_PuntoEjemplo>[
   ),
 ];
 
-/// Almacén en memoria de las rutas de ejemplo.
+/// Almacén en memoria de las rutas de ejemplo (sobrevive mientras la app
+/// está abierta, para que una ruta "generada" aparezca en el listado).
 class RutasEjemplo {
   RutasEjemplo() {
     final hoy = DateTime.now();
@@ -137,6 +138,7 @@ class RutasEjemplo {
   }
 
   final List<RutaActiva> _rutas = <RutaActiva>[];
+  int _siguienteId = 103;
 
   List<RutaActiva> listar(DateTime fecha, EstadoRuta? estado) {
     final dia = fechaApi(fecha);
@@ -145,6 +147,22 @@ class RutasEjemplo {
         if (r.fechaProgramada == dia && (estado == null || r.estado == estado))
           r,
     ]..sort((RutaActiva a, RutaActiva b) => b.id.compareTo(a.id));
+  }
+
+  RutaActiva generar({
+    required DateTime fecha,
+    required (int, String) camion,
+    required (int, String) chofer,
+  }) {
+    final ruta = _construir(
+      id: _siguienteId++,
+      fecha: fecha,
+      camion: camion,
+      chofer: chofer,
+      estado: EstadoRuta.planificada,
+    );
+    _rutas.add(ruta);
+    return ruta;
   }
 
   /// Arma una ruta como lo haría el backend: separa los puntos listos (alto y

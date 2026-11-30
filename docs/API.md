@@ -46,7 +46,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 | Administración de GPS | — | `GET /gps/dispositivos` | ⏳ BE-08 | Sin pantalla | FE-07 |
 | Comunicaciones | — | `GET /comunicaciones/consumo` | ⏳ BE-09 | Sin pantalla | FE-08 |
 | Rutas (admin) | `rutas_repository.dart` | `GET /rutas?fecha_programada&estado` | ⏳ BE-10 | Con 404 **usa `RutasEjemplo`** | FE-04, FE-11 |
-| Planificador de rutas | `reparto_notifier.dart` | `/rutas/multiples/disponibles`, `/previsualizar`, `POST /rutas/multiples` | ✅ | Sin respaldo de ejemplo | FE-04, FE-11 |
+| Generar ruta | `rutas_repository.dart` | `POST /rutas/generar` | ⏳ BE-10 | Con 404 **genera una ruta de ejemplo** | FE-04, FE-11 |
 | Traza GPS | — | `GET /rutas/{id}/traza-gps` | ⏳ BE-07 | Sin uso | FE-11 |
 | Ruta del chofer | `ruta_chofer_repository.dart` | `GET /chofer/ruta-activa` | ⏳ BE-11 | Real; con 404 muestra "sin ruta" | — |
 | Iniciar / finalizar | `ruta_chofer_repository.dart` | `POST /rutas/{id}/iniciar\|finalizar` | ⏳ BE-11 | Real | — |
@@ -71,7 +71,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 
 ## Origen, destino y rutas pendientes de ubicación
 
-- «Generar ruta» y «Generar rutas para varios choferes» abren el mismo planificador, que usa `/rutas/multiples*`. `origen` y `destino` se envían solo si se eligieron en el mapa (`{tipo: "manual", latitud, longitud}`); por defecto, GPS del chofer y planta. La selección de puntos se calcula en el panel con distancias en línea recta (`reparto_rutas.dart`, mismas reglas que el servidor): cada ruta se envía con `punto_ids` o, si es automática y no se conoce el origen, con `seleccion`. `GET /rutas/multiples/disponibles` trae además `paradas_sugeridas` y `max_paradas`.
+- `POST /rutas/generar` y `/rutas/multiples*` envían `origen` y `destino` solo si se eligieron en el mapa (`{tipo: "manual", latitud, longitud}`); por defecto, GPS del chofer y planta. `GET /rutas/multiples/disponibles` trae `origenes_gps` para repartir según dónde está cada chofer.
 - Estado `pendiente_ubicacion`: el panel ofrece «Elegir origen manualmente» (`POST /rutas/{id}/origen`) y cancelar. La app del chofer muestra «Activa tu GPS para generar tu ruta» y envía su posición por `POST /gps/ping` (en cola si no hay señal) hasta que la ruta pasa a `planificada`.
 - `GET /rutas/avisos` alimenta la campana del administrador.
 
