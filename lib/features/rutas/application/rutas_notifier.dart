@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../camiones/application/camiones_notifier.dart';
 import '../../choferes/application/choferes_notifier.dart';
 import '../data/rutas_repository.dart';
+import '../domain/reparto_rutas.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
 import 'reparto_notifier.dart';
@@ -149,6 +150,9 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
     required String choferNombre,
     Trayecto trayecto = const Trayecto(),
     int? cantidad,
+    Criterio? criterio,
+    bool manual = false,
+    List<int>? puntoIds,
   }) async {
     final ruta = await ref
         .read(rutasRepositoryProvider)
@@ -160,6 +164,9 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
           fecha: ref.read(filtroRutasProvider).fecha,
           trayecto: trayecto,
           cantidad: cantidad,
+          criterio: criterio,
+          manual: manual,
+          puntoIds: puntoIds,
         );
     _recargar();
     return ruta;

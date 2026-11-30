@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/format/formatos.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/colores_chofer.dart';
 import '../../../core/widgets/eco_card.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/widgets/motivo_dialog.dart';
@@ -24,9 +25,11 @@ import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
 import 'control_cantidad.dart';
 import 'mapa_extremos.dart';
+import 'mapa_propuesta.dart';
 import 'ruta_detalle.dart';
 import 'rutas_multiples_screen.dart';
 import 'selector_chofer_camion.dart';
+import 'selector_criterio.dart';
 import '../../../core/format/zona_horaria.dart';
 
 /// Sección "Rutas" del administrador: generador de rutas dinámicas y
@@ -67,6 +70,10 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
 
   /// Puntos pedidos; null son todos los disponibles.
   int? _cantidad;
+  Criterio _criterio = Criterio.llenos;
+
+  /// Puntos elegidos a mano; null es la selección automática.
+  Set<int>? _manual;
   bool _generando = false;
   String? _error;
   RutaActiva? _generada;
@@ -92,7 +99,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
     ParejaAsignacion pareja,
     List<Camion> camiones,
     List<Chofer> choferes,
-    int cantidad,
+    _Seleccion seleccion,
   ) async {
     final camion = camiones.firstWhere((Camion c) => c.id == pareja.camionId);
     final chofer = choferes.firstWhere((Chofer c) => c.id == pareja.choferId);
@@ -110,7 +117,10 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             choferId: chofer.id,
             choferNombre: chofer.nombre,
             trayecto: _trayecto,
-            cantidad: cantidad,
+            cantidad: seleccion.puntos.length,
+            criterio: seleccion.criterio,
+            manual: _manual != null,
+            puntoIds: <int>[for (final p in seleccion.puntos) p.id],
           );
       ref.read(rutaResaltadaProvider.notifier).resaltar(r.datos.id);
       if (mounted) {
@@ -121,6 +131,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           _secundarioId = null;
           _trayecto = const Trayecto();
           _cantidad = null;
+          _criterio = Criterio.llenos;
+          _manual = null;
         });
       }
     } on ApiException catch (e) {
@@ -135,10 +147,56 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
     }
   }
 
+  /// Los puntos que llevaría la ruta con lo elegido en el formulario.
+  _Seleccion _seleccionar(PuntosParaRepartir? datos, int? choferId) {
+    final puntos = datos?.puntos ?? const <PuntoPropuesto>[];
+    final total = puntos.length;
+    final referencia = choferId == null
+        ? _trayecto.origen
+        : datos?.referencia(choferId, _trayecto.origen);
+    final criterio = referencia == null ? Criterio.llenos : _criterio;
+    final origen =
+        _trayecto.origen ?? (datos?.origenesGps ?? const {})[choferId];
+    final List<PuntoPropuesto> elegidos;
+    if (_manual case final Set<int> manual) {
+      elegidos = <PuntoPropuesto>[
+        for (final p in puntos)
+          if (manual.contains(p.id)) p,
+      ];
+    } else {
+      final cantidad = (_cantidad ?? total) > total
+          ? total
+          : _cantidad ?? total;
+      elegidos =
+          (criterio == Criterio.cercanos
+                  ? porCercania(puntos, referencia!)
+                  : porPrioridad(puntos))
+              .take(cantidad)
+              .toList();
+    }
+    return _Seleccion(
+      puntos: ordenarVisita(elegidos, origen ?? plantaTerranova),
+      criterio: criterio,
+      origen: origen,
+    );
+  }
+
+  /// Agrega o quita un punto tocado en el mapa.
+  void _alternarPunto(PuntoPropuesto punto, List<PuntoPropuesto> actuales) {
+    final ids = <int>{for (final p in actuales) p.id};
+    if (!ids.remove(punto.id)) {
+      ids.add(punto.id);
+    }
+    setState(() {
+      _manual = ids;
+      _generada = null;
+    });
+  }
+
   Widget _puntosDeLaRuta(
     AsyncValue<PuntosParaRepartir> disponibles,
-    List<PuntoPropuesto> puntos,
-    int cantidad,
+    _Seleccion seleccion,
+    int? choferId,
     String dia,
   ) {
     if (disponibles.error case final Object e when !disponibles.isLoading) {
@@ -147,15 +205,20 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
         onRetry: () => ref.invalidate(puntosParaRepartirProvider(dia)),
       );
     }
-    if (!disponibles.hasValue) {
+    final datos = disponibles.value;
+    if (datos == null) {
       return const LinearProgressIndicator(
         semanticsLabel: 'Cargando puntos disponibles',
       );
     }
-    final total = puntos.length;
-    final llenos = puntos.where((p) => p.lleno).length;
-    final entran = porPrioridad(puntos).take(cantidad);
-    final entranLlenos = entran.where((p) => p.lleno).length;
+    final total = datos.puntos.length;
+    final llenos = datos.puntos.where((p) => p.lleno).length;
+    final cantidad = seleccion.puntos.length;
+    final entranLlenos = seleccion.puntos.where((p) => p.lleno).length;
+    final manual = _manual != null;
+    final sinReferencia =
+        choferId != null &&
+        datos.referencia(choferId, _trayecto.origen) == null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 4,
@@ -168,8 +231,38 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           etiqueta: 'Cantidad',
           valor: cantidad,
           maximo: total,
-          onCambio: (int n) => setState(() => _cantidad = n),
+          onCambio: (int n) => setState(() {
+            _cantidad = n;
+            _manual = null;
+          }),
         ),
+        SelectorCriterio(
+          valor: seleccion.criterio,
+          personalizada: manual,
+          permiteCercanos:
+              !sinReferencia && (choferId != null || _trayecto.origen != null),
+          aviso: choferId == null && _trayecto.origen == null
+              ? 'Elige un chofer para usar la cercanía.'
+              : datos.avisoReferencia(
+                  choferId,
+                  _trayecto.origen,
+                  _criterio,
+                  DateTime.now(),
+                ),
+          onCambio: (Criterio c) => setState(() {
+            _criterio = c;
+            _manual = null;
+          }),
+        ),
+        if (manual)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _manual = null),
+              icon: const Icon(Icons.restart_alt_rounded),
+              label: const Text('Volver a selección automática'),
+            ),
+          ),
         if (total == 0)
           const Text('No hay puntos Alto ni Lleno disponibles para esta fecha.')
         else ...<Widget>[
@@ -180,6 +273,109 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           Text('Entran $entranLlenos Lleno y ${cantidad - entranLlenos} Alto.'),
           const Text(ayudaCantidad, style: TextStyle(fontSize: 14)),
         ],
+      ],
+    );
+  }
+
+  /// Mapa y resumen de la propuesta; con chofer y camión pide el recorrido
+  /// por calles.
+  Widget _vistaPrevia(
+    PuntosParaRepartir datos,
+    _Seleccion seleccion,
+    ParejaAsignacion pareja,
+    String dia,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    final calles = ref.watch(vistaRutaProvider(dia));
+    final choferId = pareja.choferId;
+    final origen = seleccion.origen;
+    final ids = <int>[for (final p in seleccion.puntos) p.id]..sort();
+    final clave = pareja.completa && origen != null && ids.isNotEmpty
+        ? '$choferId:${pareja.camionId}:${_trayecto.clave}:'
+              '${origen.latitud},${origen.longitud}:${ids.join(',')}'
+        : null;
+    ref.read(vistaRutaProvider(dia).notifier).pedir(clave, <String, Object?>{
+      'chofer_id': choferId,
+      'camion_id': pareja.camionId,
+      'manual': true,
+      'punto_ids': <int>[for (final p in seleccion.puntos) p.id],
+      ..._trayecto.toJson(),
+    });
+    final estimacion =
+        calles[clave] ??
+        (choferId != null && origen == null
+            ? const EstimacionRuta(km: 0, minutos: 0, pendiente: true)
+            : EstimacionRuta.local(
+                seleccion.puntos,
+                origen: origen ?? plantaTerranova,
+                destino: _trayecto.destino ?? plantaTerranova,
+              ));
+    final porId = <int, PuntoPropuesto>{
+      for (final p in seleccion.puntos) p.id: p,
+    };
+    final paradas = estimacion.puntoIds == null
+        ? seleccion.puntos
+        : <PuntoPropuesto>[for (final id in estimacion.puntoIds!) ?porId[id]];
+    final camion = pareja.camionId == null
+        ? null
+        : ref.watch(ultimasPosicionesProvider).value?[pareja.camionId];
+    final llenos = paradas.where((p) => p.lleno).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: <Widget>[
+        const Text('Toca un punto del mapa para agregarlo o quitarlo.'),
+        MapaPropuesta(
+          semanticLabel: 'Vista previa de la ruta',
+          claveEncuadre: '$choferId:${_trayecto.clave}',
+          origenGeneral: _trayecto.origen,
+          destinoGeneral: _trayecto.destino,
+          rutas: <RutaEnMapa>[
+            RutaEnMapa(
+              nombre: 'Parada de la ruta',
+              color: colorDeChofer(0),
+              puntos: paradas,
+              estimacion: estimacion,
+              origen: origen,
+              destino: _trayecto.destino,
+            ),
+          ],
+          sinAsignar: <PuntoPropuesto>[
+            for (final p in datos.puntos)
+              if (!porId.containsKey(p.id)) p,
+          ],
+          noDisponibles: datos.noDisponibles,
+          referencias: <CamionDeReferencia>[
+            if (camion?.posicion case final GeoPunto posicion)
+              CamionDeReferencia(
+                nombre: 'camión ${camion!.patente}',
+                posicion: posicion,
+                color: colorDeChofer(0),
+              ),
+          ],
+          accion: 'Toca para agregarlo o quitarlo',
+          onPunto: (PuntoPropuesto p) => _alternarPunto(p, seleccion.puntos),
+        ),
+        LeyendaPropuesta(
+          rutas: <(Widget, String)>[
+            (
+              NumeroEnColor(texto: '1', color: colorDeChofer(0)),
+              'En la ruta, en orden de visita',
+            ),
+          ],
+          sinAsignar: 'Disponibles (${datos.puntos.length - paradas.length})',
+          hayReferencias: camion != null,
+          hayNoDisponibles: datos.noDisponibles.isNotEmpty,
+        ),
+        Text(
+          '${paradas.length} puntos ($llenos Lleno, '
+          '${paradas.length - llenos} Alto) · '
+          '${choferId == null && origen == null ? 'Elige un chofer para estimar el recorrido' : medidasDeRuta(estimacion)}',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurface,
+          ),
+        ),
       ],
     );
   }
@@ -202,9 +398,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
     final errorCarga = camionesAsync.error ?? choferesAsync.error;
     final dia = fechaApi(fecha);
     final disponibles = ref.watch(puntosParaRepartirProvider(dia));
-    final puntos = disponibles.value?.puntos ?? const <PuntoPropuesto>[];
-    final total = puntos.length;
-    final cantidad = (_cantidad ?? total) > total ? total : _cantidad ?? total;
+    final datos = disponibles.value;
+    final seleccion = _seleccionar(datos, pareja.choferId);
 
     return EcoCard(
       child: Column(
@@ -273,7 +468,11 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             onCambio: (Trayecto t) => setState(() => _trayecto = t),
           ),
           const SizedBox(height: 16),
-          _puntosDeLaRuta(disponibles, puntos, cantidad, dia),
+          _puntosDeLaRuta(disponibles, seleccion, pareja.choferId, dia),
+          if (datos != null) ...<Widget>[
+            const SizedBox(height: 12),
+            _vistaPrevia(datos, seleccion, pareja, dia),
+          ],
           const SizedBox(height: 16),
           if (_generando)
             const Padding(
@@ -282,8 +481,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
             )
           else
             FilledButton.icon(
-              onPressed: pareja.completa && cantidad > 0
-                  ? () => _generar(pareja, camiones, choferes, cantidad)
+              onPressed: pareja.completa && seleccion.puntos.isNotEmpty
+                  ? () => _generar(pareja, camiones, choferes, seleccion)
                   : null,
               icon: const Icon(Icons.alt_route_rounded),
               label: const Text('Generar ruta'),
@@ -316,6 +515,17 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
       ),
     );
   }
+}
+
+/// Puntos que llevaría la ruta, el criterio aplicado y desde dónde parte.
+class _Seleccion {
+  const _Seleccion({required this.puntos, required this.criterio, this.origen});
+
+  final List<PuntoPropuesto> puntos;
+  final Criterio criterio;
+
+  /// Null mientras no se conozca el GPS del chofer.
+  final GeoPunto? origen;
 }
 
 /// Aviso de éxito (sin mapa): la ruta nueva aparece resaltada en el listado.

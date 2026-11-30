@@ -38,6 +38,66 @@ class PuntoPropuesto {
   final DateTime? lectura;
 }
 
+/// Con qué regla se eligen los puntos de una ruta.
+enum Criterio {
+  llenos('Más llenos'),
+  cercanos('Más cercanos al chofer');
+
+  const Criterio(this.etiqueta);
+
+  final String etiqueta;
+}
+
+/// Punto que no se puede agregar a una ruta, con el motivo.
+class PuntoNoDisponible {
+  const PuntoNoDisponible({
+    required this.id,
+    required this.nombre,
+    required this.posicion,
+    required this.motivo,
+  });
+
+  factory PuntoNoDisponible.fromJson(Map<String, dynamic> json) =>
+      PuntoNoDisponible(
+        id: json['id'] as int,
+        nombre: json['nombre'] as String? ?? '',
+        posicion: GeoPunto(
+          (json['latitud'] as num).toDouble(),
+          (json['longitud'] as num).toDouble(),
+        ),
+        motivo: json['motivo'] as String? ?? 'No está disponible',
+      );
+
+  final int id;
+  final String nombre;
+  final GeoPunto posicion;
+  final String motivo;
+}
+
+/// Última posición que se le conoce a un chofer.
+class PosicionConocida {
+  const PosicionConocida(this.posicion, this.capturada);
+
+  final GeoPunto posicion;
+  final DateTime? capturada;
+}
+
+/// Aviso cuando el chofer no tiene ninguna posición y el origen es su GPS.
+const String sinUbicacion =
+    'Este chofer no tiene ubicación; elige el origen en el mapa';
+
+/// «hace 5 min», «hace 3 h» o «hace 2 días».
+String hace(DateTime momento, DateTime ahora) {
+  final d = ahora.difference(momento);
+  if (d.inMinutes < 60) {
+    return 'hace ${math.max(1, d.inMinutes)} min';
+  }
+  if (d.inHours < 48) {
+    return 'hace ${d.inHours} h';
+  }
+  return 'hace ${d.inDays} días';
+}
+
 /// Cifras y puntos de `/rutas/multiples/disponibles` para una fecha.
 class PuntosParaRepartir {
   const PuntosParaRepartir({
@@ -47,6 +107,8 @@ class PuntosParaRepartir {
     required this.enOtraRuta,
     required this.puntos,
     this.origenesGps = const <int, GeoPunto>{},
+    this.ultimas = const <int, PosicionConocida>{},
+    this.noDisponibles = const <PuntoNoDisponible>[],
   });
 
   factory PuntosParaRepartir.fromJson(Map<String, dynamic> json) =>
@@ -69,6 +131,25 @@ class PuntosParaRepartir {
             })
               id: GeoPunto(lat.toDouble(), lng.toDouble()),
         },
+        ultimas: <int, PosicionConocida>{
+          for (final Object? o
+              in json['ultimas_posiciones'] as List<dynamic>? ?? <dynamic>[])
+            if (o case {
+              'chofer_id': final int id,
+              'latitud': final num lat,
+              'longitud': final num lng,
+              'capturado_en': final Object? en,
+            })
+              id: PosicionConocida(
+                GeoPunto(lat.toDouble(), lng.toDouble()),
+                en is String ? DateTime.tryParse(en) : null,
+              ),
+        },
+        noDisponibles: <PuntoNoDisponible>[
+          for (final Object? p
+              in json['no_disponibles'] as List<dynamic>? ?? <dynamic>[])
+            PuntoNoDisponible.fromJson(p! as Map<String, dynamic>),
+        ],
       );
 
   final int activos;
@@ -79,6 +160,36 @@ class PuntosParaRepartir {
 
   /// Choferes con una posición GPS reciente.
   final Map<int, GeoPunto> origenesGps;
+
+  /// Última posición de cada chofer, sea o no reciente.
+  final Map<int, PosicionConocida> ultimas;
+  final List<PuntoNoDisponible> noDisponibles;
+
+  /// Desde dónde se mide la cercanía: el origen elegido en el mapa o la
+  /// posición reciente o última conocida del chofer. Null si no hay ninguna.
+  GeoPunto? referencia(int? choferId, GeoPunto? origen) =>
+      origen ?? origenesGps[choferId] ?? ultimas[choferId]?.posicion;
+
+  /// Qué conviene saber sobre la referencia del chofer.
+  String? avisoReferencia(
+    int? choferId,
+    GeoPunto? origen,
+    Criterio elegido,
+    DateTime ahora,
+  ) {
+    if (choferId == null || origen != null) {
+      return null;
+    }
+    if (referencia(choferId, null) == null) {
+      return sinUbicacion;
+    }
+    final ultima = ultimas[choferId]?.capturada;
+    if (elegido != Criterio.cercanos || origenesGps.containsKey(choferId)) {
+      return null;
+    }
+    return 'Cercanía calculada desde la última posición conocida'
+        '${ultima == null ? '' : ' (${hace(ultima, ahora)})'}';
+  }
 }
 
 /// Por qué un camión (con su chofer) no puede entrar en el reparto.
@@ -147,6 +258,74 @@ List<PuntoPropuesto> porPrioridad(Iterable<PuntoPropuesto> puntos) =>
       );
       return lectura != 0 ? lectura : a.id.compareTo(b.id);
     });
+
+/// Los más cercanos a [referencia] en línea recta y, en empate, los más
+/// llenos. El servidor aplica la misma regla.
+List<PuntoPropuesto> porCercania(
+  Iterable<PuntoPropuesto> puntos,
+  GeoPunto referencia,
+) {
+  final orden = porPrioridad(puntos);
+  final lugar = <int, int>{
+    for (var i = 0; i < orden.length; i++) orden[i].id: i,
+  };
+  return orden..sort((a, b) {
+    final c = _km(
+      referencia,
+      a.posicion,
+    ).compareTo(_km(referencia, b.posicion));
+    return c != 0 ? c : lugar[a.id]!.compareTo(lugar[b.id]!);
+  });
+}
+
+/// Reparte según el criterio de cada chofer. Quien tiene [referencias] elige
+/// por cercanía: por turnos, en orden, cada uno toma su punto libre más
+/// cercano. Con lo que queda, los demás (referencia null) reciben los más
+/// llenos repartidos como en [repartir].
+Grupos repartirPorCriterio(
+  List<PuntoPropuesto> puntos,
+  List<int> cupos, {
+  required List<GeoPunto?> origenes,
+  required List<GeoPunto?> referencias,
+}) {
+  final libres = <PuntoPropuesto>[...puntos];
+  final rutas = List<List<PuntoPropuesto>>.generate(
+    cupos.length,
+    (_) => <PuntoPropuesto>[],
+  );
+  var tomo = true;
+  while (tomo) {
+    tomo = false;
+    for (var i = 0; i < cupos.length; i++) {
+      final referencia = referencias[i];
+      if (referencia == null || rutas[i].length >= cupos[i] || libres.isEmpty) {
+        continue;
+      }
+      final cercano = porCercania(libres, referencia).first;
+      libres.remove(cercano);
+      rutas[i].add(cercano);
+      tomo = true;
+    }
+  }
+  final porLlenado = <int>[
+    for (var i = 0; i < cupos.length; i++)
+      if (referencias[i] == null) i,
+  ];
+  final grupos = repartir(
+    libres,
+    <int>[for (final i in porLlenado) cupos[i]],
+    origenes: <GeoPunto?>[for (final i in porLlenado) origenes[i]],
+  );
+  for (var n = 0; n < porLlenado.length; n++) {
+    rutas[porLlenado[n]] = grupos.rutas[n];
+  }
+  for (var i = 0; i < cupos.length; i++) {
+    if (referencias[i] case final GeoPunto referencia) {
+      rutas[i] = ordenarVisita(rutas[i], origenes[i] ?? referencia);
+    }
+  }
+  return (rutas: rutas, sinAsignar: grupos.sinAsignar);
+}
 
 /// [total] puntos en [choferes] partes iguales; los primeros reciben el resto.
 List<int> partesIguales(int total, int choferes) => <int>[

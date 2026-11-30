@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/format/zona_horaria.dart';
 import '../domain/planta.dart';
+import '../domain/reparto_rutas.dart';
 import '../domain/ruta_activa.dart';
 import '../domain/trayecto.dart';
 import 'rutas_ejemplo.dart';
@@ -100,6 +101,9 @@ class RutasRepository {
     required DateTime fecha,
     Trayecto trayecto = const Trayecto(),
     int? cantidad,
+    Criterio? criterio,
+    bool manual = false,
+    List<int>? puntoIds,
   }) async {
     try {
       final json = await _api.send(
@@ -110,6 +114,9 @@ class RutasRepository {
           'chofer_id': choferId,
           'fecha_programada': fechaApi(fecha),
           'cantidad': ?cantidad,
+          'criterio': ?criterio?.name,
+          if (manual) 'manual': true,
+          'punto_ids': ?puntoIds,
           ...trayecto.toJson(),
         },
       );

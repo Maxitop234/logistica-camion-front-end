@@ -93,6 +93,7 @@ class MapaMarcador {
     this.destacado = false,
     this.seleccionado = false,
     this.punteado = false,
+    this.tenue = false,
     this.onTap,
   });
 
@@ -118,6 +119,9 @@ class MapaMarcador {
 
   /// Borde punteado: distingue lo que no está asignado sin depender del color.
   final bool punteado;
+
+  /// Marcador pequeño y atenuado: se muestra pero no se puede usar.
+  final bool tenue;
 
   /// Acción opcional al tocar o hacer clic en el marcador.
   final VoidCallback? onTap;
@@ -200,10 +204,16 @@ class EcoMap extends ConsumerStatefulWidget {
 
 class _EcoMapState extends ConsumerState<EcoMap> {
   final MapController _controller = MapController();
+  final ValueNotifier<int> _cambios = ValueNotifier<int>(0);
 
   @override
   void didUpdateWidget(EcoMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _cambios.value++;
+      }
+    });
     final primerCargaMarcadores =
         oldWidget.marcadores.isEmpty && widget.marcadores.isNotEmpty;
     if (primerCargaMarcadores ||
@@ -221,6 +231,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   @override
   void dispose() {
     _controller.dispose();
+    _cambios.dispose();
     super.dispose();
   }
 
@@ -357,20 +368,23 @@ class _EcoMapState extends ConsumerState<EcoMap> {
           ),
           body: SafeArea(
             top: false,
-            child: EcoMap(
-              marcadores: widget.marcadores,
-              trazado: widget.trazado,
-              trazadoReal: widget.trazadoReal,
-              trazadosTenues: widget.trazadosTenues,
-              capaRuta: widget.capaRuta,
-              marcadoresRuta: widget.marcadoresRuta,
-              marcadorFijo: widget.marcadorFijo,
-              semanticLabel: widget.semanticLabel,
-              mostrarFlechas: widget.mostrarFlechas,
-              permitirPantallaCompleta: false,
-              expandirAlto: true,
-              onSalirPantallaCompleta: () => Navigator.of(ctx).pop(),
-              onMapTap: widget.onMapTap,
+            child: ValueListenableBuilder<int>(
+              valueListenable: _cambios,
+              builder: (BuildContext _, int _, Widget? _) => EcoMap(
+                marcadores: widget.marcadores,
+                trazado: widget.trazado,
+                trazadoReal: widget.trazadoReal,
+                trazadosTenues: widget.trazadosTenues,
+                capaRuta: widget.capaRuta,
+                marcadoresRuta: widget.marcadoresRuta,
+                marcadorFijo: widget.marcadorFijo,
+                semanticLabel: widget.semanticLabel,
+                mostrarFlechas: widget.mostrarFlechas,
+                permitirPantallaCompleta: false,
+                expandirAlto: true,
+                onSalirPantallaCompleta: () => Navigator.of(ctx).pop(),
+                onMapTap: widget.onMapTap,
+              ),
             ),
           ),
         ),
@@ -620,7 +634,7 @@ class _EcoMapState extends ConsumerState<EcoMap> {
   }
 
   Marker _marcador(MapaMarcador m) {
-    final lado = m.destacado ? 40.0 : 32.0;
+    final lado = m.destacado ? 40.0 : (m.tenue ? 22.0 : 32.0);
     final relleno = DecoratedBox(
       decoration: BoxDecoration(
         color: m.fondo,
@@ -645,9 +659,10 @@ class _EcoMapState extends ConsumerState<EcoMap> {
               ),
       ),
     );
-    final circulo = m.punteado
+    final base = m.punteado
         ? CustomPaint(foregroundPainter: BordePunteado(m.borde), child: relleno)
         : relleno;
+    final circulo = m.tenue ? Opacity(opacity: 0.65, child: base) : base;
     // El anillo y el ícono distinguen lo seleccionado sin depender del color.
     final scheme = Theme.of(context).colorScheme;
     final contenido = !m.seleccionado

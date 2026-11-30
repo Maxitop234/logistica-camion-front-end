@@ -3,8 +3,9 @@ import 'package:flutter/services.dart';
 
 /// Explica qué puntos van primero cuando no entran todos.
 const String ayudaCantidad =
-    'Si pides menos que los disponibles, van primero los más llenos: Lleno '
-    'antes que Alto, mayor porcentaje y, en empate, la lectura más antigua.';
+    'Si pides menos que los disponibles, «Más llenos» toma Lleno antes que '
+    'Alto, mayor porcentaje y, en empate, la lectura más antigua; «Más '
+    'cercanos al chofer», los más próximos en línea recta.';
 
 /// Barra y campo numérico sincronizados para una cantidad entera entre 1 y
 /// [maximo]. Con [maximo] menor que 1 queda deshabilitado.

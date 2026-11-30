@@ -73,6 +73,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 
 - `POST /rutas/generar` y `/rutas/multiples*` envían `origen` y `destino` solo si se eligieron en el mapa (`{tipo: "manual", latitud, longitud}`); por defecto, GPS del chofer y planta. `GET /rutas/multiples/disponibles` trae `origenes_gps` para repartir según dónde está cada chofer.
 - Cantidad de puntos: `/rutas/generar` envía `cantidad`; `POST /rutas/multiples` envía `cantidad` y `punto_ids` por chofer. El servidor exige que sean los más llenos (Lleno antes que Alto, porcentaje, lectura más antigua con `lectura_en`); ante un `409` el panel actualiza los disponibles y conserva las cantidades.
+- Criterio y selección a mano: se envían `criterio` (`llenos` o `cercanos`), `cantidad` y `punto_ids` (lo que muestra la vista previa); el panel aplica las mismas reglas que el servidor (`reparto_rutas.dart`: cambiar ambos juntos). La cercanía se mide desde el origen del mapa, `origenes_gps` o `ultimas_posiciones`. Lo elegido a mano va con `manual: true`; en varias rutas, tras cualquier cambio a mano van así todas. `no_disponibles` trae el motivo de lo que no se puede agregar. La vista previa de una ruta usa `/rutas/multiples/previsualizar`.
 - Estado `pendiente_ubicacion`: el panel ofrece «Elegir origen manualmente» (`POST /rutas/{id}/origen`) y cancelar. La app del chofer muestra «Activa tu GPS para generar tu ruta» y envía su posición por `POST /gps/ping` (en cola si no hay señal) hasta que la ruta pasa a `planificada`.
 - `GET /rutas/avisos` alimenta la campana del administrador.
 
