@@ -175,6 +175,18 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     final puntosListos = puntosActivos
         .where((PuntoReciclaje p) => p.listoParaRecolectar)
         .length;
+    // ADR-0013: sin medición vigente entran a la ruta si su sector recolecta hoy.
+    final diasPorSector = <int, List<int>>{
+      for (final Sector s in sectores)
+        if (s.activo) s.id: s.diasRecoleccion,
+    };
+    final puntosPorCalendario = puntosActivos
+        .where(
+          (PuntoReciclaje p) =>
+              (p.sinMedicion || !p.estadoVigente) &&
+              (diasPorSector[p.sectorId]?.contains(diaIso) ?? false),
+        )
+        .length;
     final scheme = Theme.of(context).colorScheme;
     final eco = context.eco;
 
@@ -196,6 +208,12 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
               label:
                   'Listos para recolectar: $puntosListos / '
                   '${puntosActivos.length}',
+            ),
+            EcoInfoChip(
+              icon: Icons.event_available_outlined,
+              label:
+                  'Sin medición, toca hoy por calendario: '
+                  '$puntosPorCalendario',
             ),
             if (flota != null)
               EcoInfoChip(
@@ -1100,32 +1118,33 @@ class _ListaPuntos extends StatelessWidget {
                                 estado: p.estadoLlenado,
                                 sufijo: '· ${p.porcentajeLlenado} %',
                               ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.tieneSensor
-                                    ? eco.infoContenedor
-                                    : scheme.surfaceContainerHighest,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                p.tieneSensor
-                                    ? 'IoT · ${p.sensorCodigo ?? 'ESP32'}'
-                                    : etiquetaOrigenLectura(
-                                        p.origenActualizacion,
-                                      ),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                            if (!p.sinMedicion || p.tieneSensor)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
                                   color: p.tieneSensor
-                                      ? eco.onInfoContenedor
-                                      : scheme.onSurfaceVariant,
+                                      ? eco.infoContenedor
+                                      : scheme.surfaceContainerHighest,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  p.tieneSensor
+                                      ? 'IoT · ${p.sensorCodigo ?? 'ESP32'}'
+                                      : etiquetaOrigenLectura(
+                                          p.origenActualizacion,
+                                        ),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.tieneSensor
+                                        ? eco.onInfoContenedor
+                                        : scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
-                            ),
                             if (!p.activo)
                               const EcoStatusBadge(
                                 label: 'Inactivo',

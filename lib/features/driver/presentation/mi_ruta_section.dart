@@ -619,7 +619,8 @@ class _DetallesRuta extends StatelessWidget {
                 'puntos excluidos (${ruta.porcentajeExcluidos.toStringAsFixed(0)} %)',
           ),
         Text(
-          'La ruta solo incluye contenedores con llenado Alto y Lleno.',
+          'La ruta incluye contenedores con llenado Alto y Lleno, y los sin '
+          'medición cuyo sector recolecta ese día.',
           style: TextStyle(
             fontSize: 14,
             color: Theme.of(context).colorScheme.onSurfaceVariant,

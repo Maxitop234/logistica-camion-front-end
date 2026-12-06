@@ -60,13 +60,11 @@ class ListadoRutasDatos {
     required this.activas,
     required this.cerradas,
     required this.hayMasCerradas,
-    this.esEjemplo = false,
   });
 
   final List<RutaActiva> activas;
   final List<RutaActiva> cerradas;
   final bool hayMasCerradas;
-  final bool esEjemplo;
 
   bool get vacio => activas.isEmpty && cerradas.isEmpty;
 }
@@ -124,8 +122,6 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
       ],
       cerradas: listaCerradas.take(limite).toList(),
       hayMasCerradas: listaCerradas.length > limite,
-      esEjemplo:
-          (activas?.esEjemplo ?? false) || (cerradas?.esEjemplo ?? false),
     );
   }
 
@@ -145,9 +141,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
   /// la rechaza (p. ej. no hay puntos listos o el camión no está disponible).
   Future<ConOrigen<RutaActiva>> generar({
     required int camionId,
-    required String camionPatente,
     required int choferId,
-    required String choferNombre,
     Trayecto trayecto = const Trayecto(),
     int? cantidad,
     Criterio? criterio,
@@ -158,9 +152,7 @@ class RutasNotifier extends AsyncNotifier<ListadoRutasDatos> {
         .read(rutasRepositoryProvider)
         .generar(
           camionId: camionId,
-          camionPatente: camionPatente,
           choferId: choferId,
-          choferNombre: choferNombre,
           fecha: ref.read(filtroRutasProvider).fecha,
           trayecto: trayecto,
           cantidad: cantidad,

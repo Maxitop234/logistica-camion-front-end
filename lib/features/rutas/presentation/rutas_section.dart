@@ -113,9 +113,7 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           .read(rutasProvider.notifier)
           .generar(
             camionId: camion.id,
-            camionPatente: camion.patente,
             choferId: chofer.id,
-            choferNombre: chofer.nombre,
             trayecto: _trayecto,
             cantidad: seleccion.puntos.length,
             criterio: seleccion.criterio,
@@ -412,7 +410,8 @@ class _GeneradorRutaCardState extends ConsumerState<GeneradorRutaCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Solo se incluyen puntos con llenado Alto y Lleno; el orden y el '
+            'Se incluyen los puntos con llenado Alto y Lleno y los puntos sin '
+            'medición cuyo sector recolecta ese día; el orden y el '
             'recorrido por calles se optimizan con OpenStreetMap (OSRM). Sin '
             'GPS reciente del chofer, la ruta queda pendiente de ubicación.',
             style: TextStyle(color: scheme.onSurfaceVariant),

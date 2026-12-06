@@ -357,4 +357,39 @@ void main() {
     expect(grupos.rutas[0].every((p) => p.id.isOdd), isTrue);
     expect(grupos.rutas[1].every((p) => p.id.isEven), isTrue);
   });
+
+  test('los puntos sin medición que tocan por calendario van al final', () {
+    PuntoPropuesto.fromJson(<String, dynamic>{
+      'id': 9,
+      'latitud': -38.7,
+      'longitud': -72.6,
+      'motivo': 'calendario',
+      'estado_llenado': null,
+      'porcentaje_llenado': null,
+      'lectura_en': null,
+    });
+    final calendario = PuntoPropuesto.fromJson(<String, dynamic>{
+      'id': 1,
+      'latitud': -38.7,
+      'longitud': -72.6,
+      'motivo': 'calendario',
+      'estado_llenado': 'medio',
+      'porcentaje_llenado': 50,
+    });
+    final alto = PuntoPropuesto.fromJson(<String, dynamic>{
+      'id': 2,
+      'latitud': -38.7,
+      'longitud': -72.6,
+      'motivo': 'medicion',
+      'estado_llenado': 'alto',
+      'porcentaje_llenado': 75,
+    });
+
+    expect(calendario.porCalendario, isTrue);
+    expect(calendario.porcentaje, 0);
+    expect(
+      porPrioridad(<PuntoPropuesto>[calendario, alto]).map((p) => p.id),
+      <int>[2, 1],
+    );
+  });
 }

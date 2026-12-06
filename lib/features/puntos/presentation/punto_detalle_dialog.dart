@@ -270,6 +270,8 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
             posicion: _punto.posicion,
             porcentajeLlenado: _punto.porcentajeLlenado,
             estadoLlenado: _punto.estadoLlenado,
+            sinMedicion: _punto.sinMedicion,
+            estadoVigente: _punto.estadoVigente,
             origenActualizacion: _punto.origenActualizacion,
             ultimaActualizacion: _punto.ultimaActualizacion,
             alturaContenedorCm: _punto.alturaContenedorCm,
@@ -438,41 +440,65 @@ class _PuntoDetalleDialogState extends ConsumerState<_PuntoDetalleDialog> {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              EstadoLlenadoBadge(
-                                estado: _punto.estadoLlenado,
-                                sufijo: '· ${_punto.porcentajeLlenado} %',
-                              ),
+                              if (_punto.sinMedicion)
+                                const Text(
+                                  'Sin medición',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                )
+                              else
+                                EstadoLlenadoBadge(
+                                  estado: _punto.estadoLlenado,
+                                  sufijo: '· ${_punto.porcentajeLlenado} %',
+                                ),
                             ],
                           ),
                           const SizedBox(height: 10),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: _punto.porcentajeLlenado / 100,
-                              minHeight: 10,
-                              color: colores.borde,
-                              backgroundColor: scheme.surfaceContainerHighest,
+                          if (_punto.sinMedicion)
+                            Text(
+                              'Este punto no tiene sensor ni medición. Entra '
+                              'a las rutas los días de recolección de su '
+                              'sector.',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            )
+                          else ...<Widget>[
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: _punto.porcentajeLlenado / 100,
+                                minHeight: 10,
+                                color: colores.borde,
+                                backgroundColor: scheme.surfaceContainerHighest,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Origen: ${etiquetaOrigenLectura(_punto.origenActualizacion)}'
-                            '${_punto.ultimaActualizacion != null ? ' · ${fechaHoraLocal(_punto.ultimaActualizacion!)}' : ''}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: scheme.onSurfaceVariant,
+                            const SizedBox(height: 10),
+                            Text(
+                              'Origen: ${etiquetaOrigenLectura(_punto.origenActualizacion)}'
+                              '${_punto.ultimaActualizacion != null ? ' · ${fechaHoraLocal(_punto.ultimaActualizacion!)}' : ''}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Altura calibrada: ${_punto.alturaContenedorCm.toStringAsFixed(0)} cm'
-                            '${_punto.bateriaVoltaje != null ? ' · Batería ${_punto.bateriaVoltaje!.toStringAsFixed(2)} V' : ''}'
-                            '${_punto.ultimoHeartbeatIot != null ? ' · Último IoT ${fechaHoraLocal(_punto.ultimoHeartbeatIot!)}' : ''}',
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: scheme.onSurfaceVariant,
+                          ],
+                          if (!_punto.sinMedicion ||
+                              _punto.tieneSensor) ...<Widget>[
+                            const SizedBox(height: 4),
+                            Text(
+                              'Altura calibrada: ${_punto.alturaContenedorCm.toStringAsFixed(0)} cm'
+                              '${_punto.bateriaVoltaje != null ? ' · Batería ${_punto.bateriaVoltaje!.toStringAsFixed(2)} V' : ''}'
+                              '${_punto.ultimoHeartbeatIot != null ? ' · Último IoT ${fechaHoraLocal(_punto.ultimoHeartbeatIot!)}' : ''}',
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),

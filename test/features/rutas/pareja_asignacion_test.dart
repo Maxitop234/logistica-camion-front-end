@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logistica_camion_front_end/features/camiones/domain/camion.dart';
 import 'package:logistica_camion_front_end/features/choferes/domain/chofer.dart';
+import 'package:logistica_camion_front_end/features/licencia/domain/licencia_chofer.dart';
 import 'package:logistica_camion_front_end/features/rutas/domain/pareja_asignacion.dart';
 
 Camion _camion(int id, {String estado = 'disponible', int? chofer}) => Camion(
@@ -19,6 +20,7 @@ Chofer _chofer(
   bool activo = true,
   bool disponible = true,
   int? camion,
+  String licencia = 'verificada',
 }) => Chofer(
   id: id,
   email: 'c$id@test',
@@ -27,6 +29,7 @@ Chofer _chofer(
   licenciaClase: 'A4',
   disponible: disponible,
   camionId: camion,
+  licencia: LicenciaChofer(estado: licencia, tieneArchivo: true),
 );
 
 void main() {
@@ -106,4 +109,24 @@ void main() {
     expect(libre.choferId, 11);
     expect(libre.completa, isTrue);
   });
+
+  test(
+    'un chofer con la licencia sin verificar no se puede elegir y dice por qué',
+    () {
+      final p = ParejaAsignacion.calcular(
+        camiones: <Camion>[_camion(2)],
+        choferes: <Chofer>[
+          _chofer(11),
+          _chofer(14, licencia: 'pendiente'),
+        ],
+        modo: ModoSeleccion.chofer,
+      );
+
+      expect(p.choferes.map((Chofer h) => h.id), <int>[11]);
+      expect(p.choferesOcupados.map(((Chofer, String) t) => t.$1.id), <int>[
+        14,
+      ]);
+      expect(p.choferesOcupados.single.$2, contains('Licencia sin verificar'));
+    },
+  );
 }

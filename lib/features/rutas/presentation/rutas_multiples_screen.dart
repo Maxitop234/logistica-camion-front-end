@@ -24,7 +24,7 @@ import 'mapa_extremos.dart';
 import 'mapa_propuesta.dart';
 import 'selector_criterio.dart';
 
-/// «Rutas para varios choferes»: al elegir choferes los puntos Alto y Lleno se
+/// «Rutas para varios choferes»: al elegir choferes los puntos Alto y Lleno, y los sin medición que tocan por calendario, se
 /// reparten al instante; la propuesta se puede ajustar y recién entonces crear.
 class RutasMultiplesScreen extends ConsumerStatefulWidget {
   const RutasMultiplesScreen({super.key, required this.fecha});
@@ -266,6 +266,10 @@ class _RutasMultiplesScreenState extends ConsumerState<RutasMultiplesScreen> {
             'Alto y Lleno',
             '${datos.alto + datos.lleno} '
                 '(${datos.alto} Alto, ${datos.lleno} Lleno)',
+          ),
+          cifra(
+            'Sin medición, toca por calendario',
+            '${datos.sinMedicionPorCalendario}',
           ),
           cifra('En otra ruta', '${datos.enOtraRuta}'),
           cifra('Por repartir', '${datos.puntos.length}'),

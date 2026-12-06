@@ -39,6 +39,7 @@ Map<String, Object?> _chofer(
   'is_active': activo,
   'nombre': nombre,
   'licencia_clase': 'A4',
+  'licencia': <String, Object?>{'estado': 'verificada', 'tiene_archivo': true},
   'disponible': true,
   'camion_actual': camion == null
       ? null
@@ -326,33 +327,5 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No hay puntos en estado alto o lleno.'), findsOneWidget);
-  });
-
-  testWidgets('sin endpoint en el backend usa datos de ejemplo', (
-    tester,
-  ) async {
-    await pumpAdminSection(
-      tester,
-      'Rutas',
-      _backend(
-        (_, _) => jsonResponse(<String, Object?>{
-          'message': 'The route api/v1/rutas could not be found.',
-        }, 404),
-      ),
-      size: _alto,
-    );
-
-    // Se muestran las rutas de ejemplo, sin aviso.
-    expect(find.textContaining('Datos de ejemplo'), findsNothing);
-    expect(find.text('Ruta #101'), findsOneWidget);
-    expect(find.text('Ruta #102'), findsOneWidget);
-
-    await _elegir(tester, 'Selecciona un chofer', 'Pedro Soto');
-    await tester.tap(find.text('Generar ruta'));
-    await tester.pumpAndSettle();
-
-    expect(find.textContaining('Ruta #103 generada'), findsOneWidget);
-    // Y aparece en el listado.
-    expect(find.text('Ruta #103'), findsOneWidget);
   });
 }

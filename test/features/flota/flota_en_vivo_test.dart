@@ -269,7 +269,7 @@ void main() {
         tester,
         'Mapa',
         _handlerMapa,
-        size: const Size(1280, 720),
+        size: const Size(1280, 800),
       );
 
       double zoomMapa() => tester

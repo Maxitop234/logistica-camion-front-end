@@ -297,7 +297,12 @@ http.Response _datos(String metodo, String ruta) {
       },
     });
   }
-  // Rutas aún no usan mock completo aquí: se ven con datos de ejemplo.
+  if (ruta == '/rutas') {
+    final detalle = rutaActivaJson()['data']!;
+    return jsonResponse(<String, Object?>{
+      'data': <Object?>[detalle],
+    });
+  }
   if (ruta.startsWith('/rutas')) {
     return jsonResponse(<String, Object?>{'message': 'Not found'}, 404);
   }

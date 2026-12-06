@@ -5,7 +5,8 @@ import '../../choferes/domain/chofer.dart';
 import 'planta.dart';
 import 'ruta_activa.dart';
 
-/// Punto Alto o Lleno que se puede repartir entre choferes.
+/// Punto que se puede repartir entre choferes: Alto o Lleno con medición
+/// vigente, o sin medición cuyo sector recolecta ese día (ADR-0013).
 class PuntoPropuesto {
   const PuntoPropuesto({
     required this.id,
@@ -14,6 +15,7 @@ class PuntoPropuesto {
     required this.porcentaje,
     required this.lleno,
     this.lectura,
+    this.porCalendario = false,
   });
 
   factory PuntoPropuesto.fromJson(Map<String, dynamic> json) => PuntoPropuesto(
@@ -23,9 +25,12 @@ class PuntoPropuesto {
       (json['latitud'] as num).toDouble(),
       (json['longitud'] as num).toDouble(),
     ),
-    porcentaje: (json['porcentaje_llenado'] as num?)?.toInt() ?? 0,
-    lleno: json['estado_llenado'] == 'lleno',
+    porcentaje: json['motivo'] == 'calendario'
+        ? 0
+        : (json['porcentaje_llenado'] as num?)?.toInt() ?? 0,
+    lleno: json['motivo'] != 'calendario' && json['estado_llenado'] == 'lleno',
     lectura: DateTime.tryParse(json['lectura_en'] as String? ?? ''),
+    porCalendario: json['motivo'] == 'calendario',
   );
 
   final int id;
@@ -33,6 +38,9 @@ class PuntoPropuesto {
   final GeoPunto posicion;
   final int porcentaje;
   final bool lleno;
+
+  /// Entra por el calendario de su sector, sin medición vigente.
+  final bool porCalendario;
 
   /// Cuándo se leyó el nivel.
   final DateTime? lectura;
@@ -106,6 +114,7 @@ class PuntosParaRepartir {
     required this.lleno,
     required this.enOtraRuta,
     required this.puntos,
+    this.sinMedicionPorCalendario = 0,
     this.origenesGps = const <int, GeoPunto>{},
     this.ultimas = const <int, PosicionConocida>{},
     this.noDisponibles = const <PuntoNoDisponible>[],
@@ -117,6 +126,8 @@ class PuntosParaRepartir {
         alto: json['alto'] as int,
         lleno: json['lleno'] as int,
         enOtraRuta: json['en_otra_ruta'] as int,
+        sinMedicionPorCalendario:
+            (json['sin_medicion_por_calendario'] as num?)?.toInt() ?? 0,
         puntos: <PuntoPropuesto>[
           for (final Object? p in json['puntos'] as List<dynamic>)
             PuntoPropuesto.fromJson(p! as Map<String, dynamic>),
@@ -156,6 +167,9 @@ class PuntosParaRepartir {
   final int alto;
   final int lleno;
   final int enOtraRuta;
+
+  /// Puntos sin medición que entran porque su sector recolecta ese día.
+  final int sinMedicionPorCalendario;
   final List<PuntoPropuesto> puntos;
 
   /// Choferes con una posición GPS reciente.
@@ -242,12 +256,13 @@ String? motivoNoElegible(Chofer chofer, List<Camion> camiones) {
 }
 
 /// Los más llenos primero: Lleno antes que Alto, dentro del mismo nivel el
-/// mayor porcentaje y, en empate, la lectura más antigua. El servidor aplica la
-/// misma regla.
+/// mayor porcentaje y, en empate, la lectura más antigua; los que entran por
+/// calendario (sin medición) van al final. El servidor aplica la misma regla.
 List<PuntoPropuesto> porPrioridad(Iterable<PuntoPropuesto> puntos) =>
     <PuntoPropuesto>[...puntos]..sort((a, b) {
-      if (a.lleno != b.lleno) {
-        return a.lleno ? -1 : 1;
+      int rango(PuntoPropuesto p) => p.porCalendario ? 2 : (p.lleno ? 0 : 1);
+      if (rango(a) != rango(b)) {
+        return rango(a).compareTo(rango(b));
       }
       final porcentaje = b.porcentaje.compareTo(a.porcentaje);
       if (porcentaje != 0) {

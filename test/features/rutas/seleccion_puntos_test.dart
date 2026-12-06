@@ -79,6 +79,10 @@ Future<RequestLog> _abrir(
           'email': 'c$id@ecoruta.test',
           'is_active': true,
           'nombre': 'Chofer $id',
+          'licencia': <String, Object?>{
+            'estado': 'verificada',
+            'tiene_archivo': true,
+          },
           'disponible': true,
           'camion_actual': <String, Object?>{'id': id, 'patente': 'AA111$id'},
         },

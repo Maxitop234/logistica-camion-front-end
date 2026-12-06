@@ -37,7 +37,11 @@ class ParejaAsignacion {
     ];
     final choferesOk = <Chofer>[
       for (final Chofer c in choferes)
-        if (c.isActive && c.disponible && c.rutaActiva == null) c,
+        if (c.isActive &&
+            c.disponible &&
+            c.licencia.estado == 'verificada' &&
+            c.rutaActiva == null)
+          c,
     ];
     final camionesOcupados = <(Camion, String)>[
       for (final Camion c in camiones)
@@ -128,9 +132,12 @@ class ParejaAsignacion {
     );
   }
 
-  /// Por qué un chofer activo y disponible no se puede elegir por una ruta
-  /// activa suya o de su camión (null si no es por eso).
+  /// Por qué un chofer activo y disponible no se puede elegir: licencia sin
+  /// verificar, o una ruta activa suya o de su camión (null si está libre).
   static String? _motivoChoferOcupado(Chofer h, List<Camion> camiones) {
+    if (h.licencia.estado != 'verificada') {
+      return 'Licencia sin verificar: sube y verifica su PDF en Choferes';
+    }
     if (h.rutaActiva case final RutaQueOcupa r) {
       return 'Tiene ${r.descripcion}';
     }
