@@ -129,6 +129,17 @@ class ResponsiveShellScaffold extends StatelessWidget {
               : NavigationBar(
                   selectedIndex: selectedIndex,
                   onDestinationSelected: onDestinationSelected,
+                  labelBehavior:
+                      etiquetasCabenEnBarra(
+                        context,
+                        etiquetas: <String>[
+                          for (final ShellDestination d in destinations)
+                            d.label,
+                        ],
+                        ancho: constraints.maxWidth,
+                      )
+                      ? NavigationDestinationLabelBehavior.alwaysShow
+                      : NavigationDestinationLabelBehavior.alwaysHide,
                   destinations: <Widget>[
                     for (final ShellDestination d in destinations)
                       NavigationDestination(
@@ -210,4 +221,42 @@ class _MenuPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Si la etiqueta más larga cabe entera (en una línea) en el ancho que le
+/// toca a cada destino de la barra inferior. Si no cabe, la barra muestra
+/// solo íconos: la etiqueta sigue como tooltip y para lectores de pantalla,
+/// y el título de la sección se ve en el contenido. Así no se parten palabras
+/// («Camion-es») en celulares angostos con muchas secciones.
+bool etiquetasCabenEnBarra(
+  BuildContext context, {
+  required List<String> etiquetas,
+  required double ancho,
+}) {
+  if (etiquetas.isEmpty) {
+    return true;
+  }
+  final tema = Theme.of(context);
+  final estilo =
+      tema.navigationBarTheme.labelTextStyle?.resolve(<WidgetState>{}) ??
+      tema.textTheme.labelMedium ??
+      const TextStyle(fontSize: 14);
+  // Margen a cada lado del texto dentro de su destino.
+  const margen = 8.0;
+  final disponible = ancho / etiquetas.length - 2 * margen;
+  final escala = MediaQuery.textScalerOf(context);
+  for (final String etiqueta in etiquetas) {
+    final medida = TextPainter(
+      text: TextSpan(text: etiqueta, style: estilo),
+      textDirection: TextDirection.ltr,
+      textScaler: escala,
+      maxLines: 1,
+    )..layout();
+    final cabe = medida.width <= disponible;
+    medida.dispose();
+    if (!cabe) {
+      return false;
+    }
+  }
+  return true;
 }

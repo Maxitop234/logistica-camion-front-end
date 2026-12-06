@@ -56,6 +56,7 @@ Leyenda del estado en el back-end: ✅ implementado · ⏳ pendiente (tarea BE).
 | Metas KPI | — | `GET/PUT /kpis/metas` | ⏳ BE-13 | Sin pantalla | FE-10 |
 | Alertas | `alertas_repository.dart` | `GET /kpis/alertas` | ⏳ BE-14 | Revisar si también cae a datos de ejemplo | FE-04, FE-10 |
 | Exportar | `kpis_repository.dart` | `GET /kpis/exportar?formato=pdf\|csv` | ⏳ BE-14 | Real (falla con 404) | FE-10 |
+| Reportes | `reportes_repository.dart` | `GET /reportes`, `GET /reportes/{tabla}?…&pagina=1&por_pagina=20`, `GET /exportaciones?tabla=…&formato=xlsx\|csv`, `GET /importaciones/{tipo}/plantilla` | ✅ BE-20 | Real. Vista previa de 20 filas con filtros y orden; «Descargar» baja la tabla completa con los mismos filtros; «Importar» usa el diálogo de importación y ofrece las plantillas | — |
 
 ## 3. Reglas para consumir la API
 

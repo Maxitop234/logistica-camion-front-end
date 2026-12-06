@@ -14,12 +14,13 @@ import '../../flota/presentation/flota_en_vivo_section.dart';
 import '../../kpis/presentation/kpis_section.dart';
 import '../../licencia/presentation/notificaciones_licencia_dialog.dart';
 import '../../sensores/presentation/sensores_screen.dart';
+import '../../reportes/presentation/reportes_screen.dart';
 import '../../rutas/presentation/rutas_section.dart';
 import '../../settings/presentation/settings_screen.dart';
 
 /// Vista base (Shell) para el rol `administrador`.
 /// Incluye secciones para Mapa GPS de Flota en Vivo, Generador de Rutas
-/// Dinámicas, Analítica y los mantenedores de camiones y choferes, con
+/// Dinámicas, Analítica, los mantenedores de camiones y choferes y Reportes, con
 /// configuración y cierre de sesión en la cabecera.
 class AdminShellScreen extends ConsumerStatefulWidget {
   const AdminShellScreen({super.key});
@@ -74,6 +75,13 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
       icon: Icons.sensors_outlined,
       activeIcon: Icons.sensors,
       subtitle: 'Sensores de llenado: estado, vinculación, calibración y diagnóstico.',
+    ),
+    _AdminSectionMeta(
+      title: 'Reportes',
+      shortLabel: 'Reportes',
+      icon: Icons.table_chart_outlined,
+      activeIcon: Icons.table_chart,
+      subtitle: 'Tablas del sistema con filtros, descarga a Excel e importación de planillas.',
     ),
   ];
 
@@ -145,6 +153,7 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
                       3 => const CamionesScreen(),
                       4 => const ChoferesScreen(),
                       5 => const SensoresScreen(),
+                      6 => const ReportesScreen(),
                       _ => const AdministradoresScreen(),
                     },
                   ),
