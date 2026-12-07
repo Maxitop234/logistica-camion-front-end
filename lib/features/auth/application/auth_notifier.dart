@@ -6,7 +6,6 @@ import '../../choferes/domain/avatar_config.dart';
 import '../data/auth_repository.dart';
 import '../domain/auth_session.dart';
 
-const String _tokenKey = 'auth_token';
 const String _roleKey = 'auth_role';
 const String _emailKey = 'auth_email';
 const String _nombreKey = 'auth_nombre';
@@ -21,7 +20,8 @@ final authRepositoryProvider = Provider<AuthRepository>(
   (Ref ref) => AuthRepository(ref.watch(httpClientProvider)),
 );
 
-/// Sesión actual (`null` si no hay sesión), persistida en SharedPreferences.
+/// Sesión actual (`null` si no hay sesión). El token vive en almacenamiento
+/// seguro (`almacenSesionProvider`); el resto, en SharedPreferences.
 final authProvider = NotifierProvider<AuthNotifier, AuthSession?>(
   AuthNotifier.new,
 );
@@ -44,7 +44,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
   @override
   AuthSession? build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final token = prefs.getString(_tokenKey);
+    final token = ref.watch(almacenSesionProvider).token;
     final role = UserRole.fromApi(prefs.getString(_roleKey));
     final email = prefs.getString(_emailKey);
     if (token == null || role == null || email == null) {
@@ -134,7 +134,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
   Future<void> _guardarSesion(AuthSession session) async {
     ref.read(sesionVencidaProvider.notifier).marcar(vencida: false);
     final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(_tokenKey, session.token);
+    await ref.read(almacenSesionProvider).guardarToken(session.token);
     await prefs.setString(_roleKey, session.role.name);
     await prefs.setString(_emailKey, session.email);
     await prefs.setBool(_isActiveKey, session.isActive);
@@ -202,7 +202,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
     }
     ref.read(sesionVencidaProvider.notifier).marcar(vencida: vencida);
     final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.remove(_tokenKey);
+    await ref.read(almacenSesionProvider).borrarToken();
     await prefs.remove(_roleKey);
     await prefs.remove(_emailKey);
     await prefs.remove(_nombreKey);

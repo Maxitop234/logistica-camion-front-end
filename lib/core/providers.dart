@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../features/auth/data/almacen_sesion.dart';
 import '../features/driver/data/gps_location_source.dart';
 import 'config/app_config.dart';
 
@@ -41,6 +42,12 @@ typedef AbrirGpsExterno = Future<bool> Function(
 final sharedPreferencesProvider = Provider<SharedPreferences>(
   (Ref ref) =>
       throw UnimplementedError('sharedPreferencesProvider sin override'),
+);
+
+/// Token de sesión en almacenamiento seguro; se carga en `main()` (asíncrono)
+/// y se inyecta con `overrideWithValue`. Las pruebas usan [AlmacenSeguroMemoria].
+final almacenSesionProvider = Provider<AlmacenSesion>(
+  (Ref ref) => throw UnimplementedError('almacenSesionProvider sin override'),
 );
 
 /// Cliente HTTP compartido; los tests lo reemplazan por un `MockClient`.

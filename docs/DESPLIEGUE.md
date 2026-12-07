@@ -39,6 +39,8 @@ Para compilar y publicar en un sitio propio de Netlify: copiar `scripts/publicar
 
 **Nueva versión.** Subir `version:` en `pubspec.yaml`: el nombre `X.Y.Z` (lo compara el aviso de la app) y el número tras `+` (`versionCode`, siempre mayor que el anterior; nunca se repite). Ejemplo: `1.0.0+1` → `1.0.1+2`. El `applicationId` es `cl.ecoruta.temuco` y no debe cambiar.
 
+**Respaldos.** El manifiesto fija `allowBackup=false` y las reglas `res/xml/backup_rules.xml` y `data_extraction_rules.xml` excluyen todo: el token de sesión (almacenamiento seguro) y su llave no se copian a respaldos ni a otro teléfono. Tras restaurar o clonar el teléfono, la app pide iniciar sesión de nuevo.
+
 **Publicar.** Escribir las notas en `scripts/notas-version.md` (ignorado por git) y ejecutar `scripts/publicar-apk.sh`: crea el release `vX.Y.Z` en el repositorio público `nelsonpt-sys/ecoruta-releases`, que solo contiene instaladores. La app del chofer lo consulta al abrirse (máximo una vez al día) y ofrece la descarga.
 
 **Instalar.** Abrir en el celular el enlace del APK y permitir al navegador «instalar apps desconocidas» cuando Android lo pida.

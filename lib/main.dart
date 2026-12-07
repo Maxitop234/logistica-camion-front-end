@@ -11,6 +11,7 @@ import 'core/widgets/gradient_background.dart';
 import 'core/zoom/eco_scale.dart';
 import 'features/admin/presentation/admin_shell_screen.dart';
 import 'features/auth/application/auth_notifier.dart';
+import 'features/auth/data/almacen_sesion.dart';
 import 'features/auth/domain/auth_session.dart';
 import 'features/auth/presentation/cambiar_password_screen.dart';
 import 'features/auth/presentation/login_screen.dart';
@@ -27,9 +28,18 @@ Future<void> main() async {
     );
   }
   final prefs = await SharedPreferences.getInstance();
+  // El token está en almacenamiento seguro (asíncrono): se lee y se migra
+  // antes del primer cuadro para que no aparezca el login un instante.
+  final sesion = await AlmacenSesion.cargar(
+    almacen: const AlmacenSeguroPlataforma(),
+    prefs: prefs,
+  );
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        almacenSesionProvider.overrideWithValue(sesion),
+      ],
       child: const EcoRutaApp(),
     ),
   );

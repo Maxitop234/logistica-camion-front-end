@@ -47,7 +47,8 @@ Pendiente (FE-03): una cola `PendingGpsPings` para guardar las posiciones captur
 
 | Clave | Contenido | Dónde |
 |---|---|---|
-| `auth_token`, `auth_role`, `auth_email`, `auth_nombre` | Sesión | `auth_notifier.dart` (ver SECURITY: el token debería ir a almacenamiento seguro en móvil, FE-12) |
+| `auth_role`, `auth_email`, `auth_nombre` y banderas `auth_*` | Sesión (sin el token) | `auth_notifier.dart` |
+| `auth_token` (almacenamiento seguro, no SharedPreferences) | Token de sesión; solo se lee de SharedPreferences para migrar el de la 1.2.0 | `almacen_sesion.dart` (ADR-0009) |
 | `theme_mode` | `light` \| `dark` \| `system` | `theme_mode_notifier.dart` |
 | `zoom_menu`, `zoom_contenido` | Niveles de zoom | `zoom_providers.dart` |
 | `mapa_lista` | Pestaña de la lista del mapa (camiones o contenedores) | `lista_mapa_notifier.dart` |

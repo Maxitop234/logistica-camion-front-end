@@ -12,6 +12,7 @@ import 'package:logistica_camion_front_end/features/driver/application/sync_outb
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/pump_app.dart';
+import '../../support/sesion_prueba.dart';
 
 /// Servidor falso: responde [respuesta] a `sincronizar-lote` y registra el
 /// token con que llegó cada envío.
@@ -69,6 +70,7 @@ Future<_Entorno> _entorno({int? userId = 1, String token = '1|abc'}) async {
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),
+      almacenSesionProvider.overrideWithValue(await sesionDePrueba(prefs)),
       appDatabaseProvider.overrideWithValue(db),
       httpClientProvider.overrideWithValue(servidor.client),
     ],
@@ -349,6 +351,7 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          almacenSesionProvider.overrideWithValue(await sesionDePrueba(prefs)),
           httpClientProvider.overrideWithValue(
             MockClient((http.Request r) async {
               expect(r.url.path, endsWith('/auth/me'));

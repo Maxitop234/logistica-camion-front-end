@@ -13,6 +13,7 @@ import 'package:logistica_camion_front_end/features/rutas/domain/ruta_activa.dar
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'osrm_fixture.dart';
+import '../../support/sesion_prueba.dart';
 
 class _RutaFalsa extends RutaActivaNotifier {
   @override
@@ -66,6 +67,7 @@ void main() {
     final c = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        almacenSesionProvider.overrideWithValue(await sesionDePrueba(prefs)),
         httpClientProvider.overrideWithValue(OsrmFalso().cliente),
         rutaActivaProvider.overrideWith(_RutaFalsa.new),
         locationBroadcasterProvider.overrideWith(_GpsFalso.new),

@@ -17,6 +17,8 @@ import 'package:logistica_camion_front_end/features/driver/data/gps_location_sou
 import 'package:logistica_camion_front_end/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'sesion_prueba.dart';
+
 /// Fuente de ubicación GPS determinista para pruebas sin canales nativos.
 class FakeGpsLocationSource implements GpsLocationSource {
   FakeGpsLocationSource({
@@ -124,6 +126,7 @@ Future<void> pumpApp(
     ...prefs,
   });
   final sharedPrefs = await SharedPreferences.getInstance();
+  final sesion = await sesionDePrueba(sharedPrefs);
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   // Las flechas animadas del mapa se repiten sin fin: se apagan para que
@@ -135,6 +138,7 @@ Future<void> pumpApp(
     ProviderScope(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(sharedPrefs),
+        almacenSesionProvider.overrideWithValue(sesion),
         httpClientProvider.overrideWithValue(client),
         mapTileProviderProvider.overrideWithValue(_MemoriaTileProvider()),
         intervaloPollingRutaChoferProvider.overrideWithValue(

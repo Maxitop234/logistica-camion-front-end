@@ -14,6 +14,7 @@ Mismo formato y reglas que en el back-end ([`../../../logistica-camion-back-end/
 | [0006](0006-sin-datos-simulados-en-la-app.md) | Sin datos simulados ni de ejemplo en la app | Aceptada | 2026-11-18 |
 | [0007](0007-arquitectura-por-funcionalidades.md) | Organización por funcionalidades y capas | Aceptada | 2026-10-28 |
 | [0008](0008-configuracion-por-entorno-con-dart-define.md) | Configuración por entorno con `--dart-define` | Aceptada | 2026-10-28 |
+| [0009](0009-token-de-sesion-en-almacenamiento-seguro.md) | Token de sesión en almacenamiento seguro | Aceptada | 2026-12-07 |
 
 ## Decisiones del back-end que afectan al cliente
 

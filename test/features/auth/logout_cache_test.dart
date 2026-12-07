@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
 
 import '../../support/pump_app.dart';
+import '../../support/sesion_prueba.dart';
 
 void main() {
   test('cerrar sesión borra la ruta guardada y conserva la cola', () async {
@@ -35,6 +36,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
+        almacenSesionProvider.overrideWithValue(await sesionDePrueba(prefs)),
         appDatabaseProvider.overrideWithValue(db),
         httpClientProvider.overrideWithValue(
           MockClient((http.Request _) async => http.Response('{}', 200)),

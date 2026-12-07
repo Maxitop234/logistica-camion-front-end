@@ -32,7 +32,7 @@ Cada carpeta de `lib/features/<feature>/` sigue la misma división:
 ## 3. Estado y dependencias (Riverpod)
 
 - Providers de infraestructura en `lib/core/providers.dart` (`httpClientProvider`, `sharedPreferencesProvider`, base de datos). En las pruebas se sobrescriben (`MockClient`, Drift en memoria).
-- `authProvider` mantiene la sesión (token, rol, correo, nombre) y la persiste en SharedPreferences.
+- `authProvider` mantiene la sesión (token, rol, correo, nombre): el token va en almacenamiento seguro (`almacenSesionProvider`, ADR-0009) y el resto en SharedPreferences.
 - `apiClientProvider` inyecta el token y cierra la sesión ante un 401.
 - Los notifiers con timers (polling, GPS) son `autoDispose` y cancelan el timer en `ref.onDispose` ([ADR-0003](ADR/0003-riverpod-para-estado.md)).
 

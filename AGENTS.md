@@ -15,7 +15,7 @@ Instrucciones para agentes de IA (Claude Code, OpenCode, Antigravity, etc.) que 
   - **`administrador`** → panel responsivo (web de escritorio y móvil): flota en vivo, puntos, sensores, rutas, choferes y licencias, administración de GPS, comunicaciones, KPI;
   - **`chofer`** → app Android/iOS: ruta del día, transmisión GPS, registro de recolecciones offline-first.
 - **API:** Laravel REST en el repo hermano `../logistica-camion-back-end` (`/api/v1`, token Bearer de Sanctum).
-- **Stack:** Flutter (Dart ≥ 3.13, análisis estricto) · Riverpod 3 · Drift · SharedPreferences · http · `flutter_map` + OpenStreetMap (FE-01) · geolocator (FE-03).
+- **Stack:** Flutter (Dart ≥ 3.13, análisis estricto) · Riverpod 3 · Drift · SharedPreferences · flutter_secure_storage (token) · http · `flutter_map` + OpenStreetMap (FE-01) · geolocator (FE-03).
 - **Plazo:** entrega final el 11-12-2026, con una demo del sistema funcionando. **Regla de oro: nada de datos simulados en la demo.**
 
 ## 2. Fuentes de verdad

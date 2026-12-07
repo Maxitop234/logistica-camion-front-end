@@ -12,6 +12,7 @@ import 'package:logistica_camion_front_end/features/actualizaciones/domain/versi
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../support/pump_app.dart';
+import '../../support/sesion_prueba.dart';
 
 const String _enlace =
     'https://github.com/nelsonpt-sys/ecoruta-releases/releases/download';
@@ -38,6 +39,9 @@ Future<ProviderContainer> _contenedor(http.Client cliente) async {
     overrides: [
       sharedPreferencesProvider.overrideWithValue(
         await SharedPreferences.getInstance(),
+      ),
+      almacenSesionProvider.overrideWithValue(
+        await sesionDePrueba(await SharedPreferences.getInstance()),
       ),
       httpClientProvider.overrideWithValue(cliente),
       versionInstaladaProvider.overrideWithValue('1.2.0'),
