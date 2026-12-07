@@ -287,6 +287,9 @@ void main() {
           )
           .position;
 
+      await tester.ensureVisible(find.byType(EcoMap));
+      await tester.pumpAndSettle();
+
       final zoomInicial = zoomMapa();
       final scrollInicial = scrollPagina().pixels;
       final puntoEnMapa =

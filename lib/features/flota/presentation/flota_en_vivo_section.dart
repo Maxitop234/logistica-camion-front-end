@@ -11,6 +11,7 @@ import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/widgets/eco_map.dart';
 import '../../../core/widgets/error_retry.dart';
 import '../../../core/zoom/eco_overlays.dart';
+import '../../../core/zoom/eco_scale.dart';
 import '../../importaciones/data/importaciones_repository.dart';
 import '../../importaciones/presentation/importar_dialog.dart';
 import '../../importaciones/presentation/sin_ubicacion_card.dart';
@@ -193,101 +194,107 @@ class _FlotaEnVivoSectionState extends ConsumerState<FlotaEnVivoSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            EcoInfoChip(
-              icon: Icons.local_shipping_outlined,
-              label: 'En ruta: $camionesEnRuta / ${camiones.length}',
-            ),
-            EcoInfoChip(
-              icon: Icons.delete_outline_rounded,
-              label:
-                  'Listos para recolectar: $puntosListos / '
-                  '${puntosActivos.length}',
-            ),
-            EcoInfoChip(
-              icon: Icons.event_available_outlined,
-              label:
-                  'Sin medición, toca hoy por calendario: '
-                  '$puntosPorCalendario',
-            ),
-            if (flota != null)
-              EcoInfoChip(
-                icon: Icons.timer_outlined,
-                label:
-                    'Actualizado ${horaLarga(flota.actualizadoEn)} · cada '
-                    '${intervaloPollingFlota.inSeconds} s',
-              ),
-            OutlinedButton.icon(
-              onPressed: _actualizarTodo,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Actualizar'),
-            ),
-            OutlinedButton.icon(
-              onPressed: () async {
-                if (await showImportarDialog(
-                  context,
-                  tipo: TipoImportacion.puntos,
-                )) {
-                  ref.invalidate(sectoresProvider);
-                  ref.invalidate(puntosSinUbicacionProvider);
-                  _actualizarTodo();
-                }
-              },
-              icon: const Icon(Icons.upload_file_rounded),
-              label: const Text('Importar puntos'),
-            ),
-            OutlinedButton.icon(
-              onPressed: _alternarModoSeleccion,
-              icon: Icon(
-                seleccion.activa
-                    ? Icons.close_rounded
-                    : Icons.checklist_rounded,
-              ),
-              label: Text(
-                seleccion.activa ? 'Terminar selección' : 'Seleccionar',
-              ),
-            ),
-            if (_modoNuevoPunto)
-              OutlinedButton.icon(
-                onPressed: _alternarModoNuevoPunto,
-                icon: const Icon(Icons.close_rounded),
-                label: const Text('Cancelar'),
-              )
-            else
-              FilledButton.icon(
-                onPressed: _alternarModoNuevoPunto,
-                icon: const Icon(Icons.add_location_alt_rounded),
-                label: const Text('Nuevo punto'),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 12,
-            runSpacing: 12,
+        EcoCard(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              if (sectores.isNotEmpty)
-                _SelectorSector(
-                  filtro: filtro,
-                  sectores: sectores,
-                  puntos: <PuntoReciclaje>[
-                    for (final PuntoReciclaje p in todosLosPuntos)
-                      if (p.activo) p,
-                  ],
-                  diaIso: diaIso,
-                ),
-              const _SelectorTipo(),
+              _GrillaPareja(
+                anchoMinimo: 240,
+                children: <Widget>[
+                  EcoInfoChip(
+                    icon: Icons.local_shipping_outlined,
+                    label: 'En ruta: $camionesEnRuta / ${camiones.length}',
+                  ),
+                  EcoInfoChip(
+                    icon: Icons.delete_outline_rounded,
+                    label:
+                        'Listos para recolectar: $puntosListos / '
+                        '${puntosActivos.length}',
+                  ),
+                  EcoInfoChip(
+                    icon: Icons.event_available_outlined,
+                    label:
+                        'Sin medición, toca hoy por calendario: '
+                        '$puntosPorCalendario',
+                  ),
+                  if (flota != null)
+                    Tooltip(
+                      message:
+                          'Se actualiza cada ${intervaloPollingFlota.inSeconds} segundos',
+                      child: EcoInfoChip(
+                        icon: Icons.timer_outlined,
+                        label: 'Actualizado ${horaLarga(flota.actualizadoEn)}',
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _GrillaPareja(
+                anchoMinimo: 170,
+                children: <Widget>[
+                  OutlinedButton.icon(
+                    onPressed: _actualizarTodo,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Actualizar'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      if (await showImportarDialog(
+                        context,
+                        tipo: TipoImportacion.puntos,
+                      )) {
+                        ref.invalidate(sectoresProvider);
+                        ref.invalidate(puntosSinUbicacionProvider);
+                        _actualizarTodo();
+                      }
+                    },
+                    icon: const Icon(Icons.upload_file_rounded),
+                    label: const Text('Importar puntos'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: _alternarModoSeleccion,
+                    icon: Icon(
+                      seleccion.activa
+                          ? Icons.close_rounded
+                          : Icons.checklist_rounded,
+                    ),
+                    label: Text(
+                      seleccion.activa ? 'Terminar selección' : 'Seleccionar',
+                    ),
+                  ),
+                  if (_modoNuevoPunto)
+                    OutlinedButton.icon(
+                      onPressed: _alternarModoNuevoPunto,
+                      icon: const Icon(Icons.close_rounded),
+                      label: const Text('Cancelar'),
+                    )
+                  else
+                    FilledButton.icon(
+                      onPressed: _alternarModoNuevoPunto,
+                      icon: const Icon(Icons.add_location_alt_rounded),
+                      label: const Text('Nuevo punto'),
+                    ),
+                ],
+              ),
+              const Divider(height: 28),
+              _FiltrosMapa(
+                selectorSector: sectores.isEmpty
+                    ? null
+                    : _SelectorSector(
+                        filtro: filtro,
+                        sectores: sectores,
+                        puntos: <PuntoReciclaje>[
+                          for (final PuntoReciclaje p in todosLosPuntos)
+                            if (p.activo) p,
+                        ],
+                        diaIso: diaIso,
+                      ),
+              ),
+              FiltroEnRutaChips(choferes: enRuta),
             ],
           ),
         ),
-        FiltroEnRutaChips(choferes: enRuta),
         const SizedBox(height: 16),
         EcoCard(
           child: Column(
@@ -683,6 +690,95 @@ class _LeyendaChip extends StatelessWidget {
   }
 }
 
+/// Grilla de columnas del mismo ancho para los indicadores y las acciones.
+///
+/// Usa la mayor cantidad de columnas que cabe con [anchoMinimo] por celda y
+/// que reparte los elementos en filas completas (4 → 2 → 1, 3 → 1), para que
+/// ninguno quede solo y disparejo en la última fila.
+class _GrillaPareja extends StatelessWidget {
+  const _GrillaPareja({required this.anchoMinimo, required this.children});
+
+  final double anchoMinimo;
+  final List<Widget> children;
+
+  static const double _espacio = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final n = children.length;
+        final caben =
+            ((constraints.maxWidth + _espacio) / (anchoMinimo + _espacio))
+                .floor()
+                .clamp(1, n);
+        var columnas = caben;
+        while (columnas > 1 && n % columnas != 0) {
+          columnas--;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            for (var i = 0; i < n; i += columnas) ...<Widget>[
+              if (i > 0) const SizedBox(height: _espacio),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    for (var j = i; j < i + columnas && j < n; j++) ...<Widget>[
+                      if (j > i) const SizedBox(width: _espacio),
+                      Expanded(child: children[j]),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Filtros del mapa: sector y tipo lado a lado en pantallas anchas, uno bajo
+/// el otro en celular.
+class _FiltrosMapa extends StatelessWidget {
+  const _FiltrosMapa({required this.selectorSector});
+
+  final Widget? selectorSector;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final sector = selectorSector;
+        if (!isWideLayout(context, constraints.maxWidth)) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              if (sector != null) ...<Widget>[
+                sector,
+                const SizedBox(height: 12),
+              ],
+              const _SelectorTipo(),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (sector != null) ...<Widget>[
+              Expanded(flex: 3, child: sector),
+              const SizedBox(width: 12),
+            ],
+            const Expanded(flex: 2, child: _SelectorTipo()),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// Selector de los puntos que dibuja el mapa: sectores de hoy, uno o todos.
 class _SelectorSector extends ConsumerWidget {
   const _SelectorSector({
@@ -729,40 +825,37 @@ class _SelectorSector extends ConsumerWidget {
       (const FiltroTodos(), conPuntos('Todos los sectores', puntos.length)),
     ];
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 560),
-      child: DropdownButtonFormField<String>(
-        initialValue: filtro.clave,
-        isExpanded: true,
-        // Altura libre: los nombres largos de sector pasan a dos líneas en
-        // celular en vez de cortarse.
-        itemHeight: null,
-        decoration: const InputDecoration(
-          labelText: 'Puntos en el mapa',
-          prefixIcon: Icon(Icons.layers_outlined),
-        ),
-        selectedItemBuilder: (BuildContext context) => <Widget>[
-          for (final (FiltroSectorMapa _, String etiqueta) in opciones)
-            Align(alignment: Alignment.centerLeft, child: Text(etiqueta)),
-        ],
-        items: <DropdownMenuItem<String>>[
-          for (final (FiltroSectorMapa f, String etiqueta) in opciones)
-            DropdownMenuItem<String>(
-              value: f.clave,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(etiqueta),
-              ),
-            ),
-        ],
-        onChanged: (String? clave) {
-          if (clave != null) {
-            ref
-                .read(filtroSectorMapaProvider.notifier)
-                .elegir(FiltroSectorMapa.desdeClave(clave));
-          }
-        },
+    return DropdownButtonFormField<String>(
+      initialValue: filtro.clave,
+      isExpanded: true,
+      // Altura libre: los nombres largos de sector pasan a dos líneas en
+      // celular en vez de cortarse.
+      itemHeight: null,
+      decoration: const InputDecoration(
+        labelText: 'Puntos en el mapa',
+        prefixIcon: Icon(Icons.layers_outlined),
       ),
+      selectedItemBuilder: (BuildContext context) => <Widget>[
+        for (final (FiltroSectorMapa _, String etiqueta) in opciones)
+          Align(alignment: Alignment.centerLeft, child: Text(etiqueta)),
+      ],
+      items: <DropdownMenuItem<String>>[
+        for (final (FiltroSectorMapa f, String etiqueta) in opciones)
+          DropdownMenuItem<String>(
+            value: f.clave,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(etiqueta),
+            ),
+          ),
+      ],
+      onChanged: (String? clave) {
+        if (clave != null) {
+          ref
+              .read(filtroSectorMapaProvider.notifier)
+              .elegir(FiltroSectorMapa.desdeClave(clave));
+        }
+      },
     );
   }
 }
@@ -773,32 +866,33 @@ class _SelectorTipo extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 260),
-      child: DropdownButtonFormField<FiltroTipoMapa>(
-        initialValue: ref.watch(filtroTipoMapaProvider),
-        isExpanded: true,
-        itemHeight: null,
-        decoration: const InputDecoration(
-          labelText: 'Tipo de punto',
-          prefixIcon: Icon(Icons.apartment_rounded),
-        ),
-        items: <DropdownMenuItem<FiltroTipoMapa>>[
-          for (final FiltroTipoMapa f in FiltroTipoMapa.values)
-            DropdownMenuItem<FiltroTipoMapa>(
-              value: f,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text(f.etiqueta),
-              ),
-            ),
-        ],
-        onChanged: (FiltroTipoMapa? f) {
-          if (f != null) {
-            ref.read(filtroTipoMapaProvider.notifier).elegir(f);
-          }
-        },
+    return DropdownButtonFormField<FiltroTipoMapa>(
+      initialValue: ref.watch(filtroTipoMapaProvider),
+      isExpanded: true,
+      itemHeight: null,
+      decoration: const InputDecoration(
+        labelText: 'Tipo de punto',
+        prefixIcon: Icon(Icons.apartment_rounded),
       ),
+      selectedItemBuilder: (BuildContext context) => <Widget>[
+        for (final FiltroTipoMapa f in FiltroTipoMapa.values)
+          Align(alignment: Alignment.centerLeft, child: Text(f.etiqueta)),
+      ],
+      items: <DropdownMenuItem<FiltroTipoMapa>>[
+        for (final FiltroTipoMapa f in FiltroTipoMapa.values)
+          DropdownMenuItem<FiltroTipoMapa>(
+            value: f,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text(f.etiqueta),
+            ),
+          ),
+      ],
+      onChanged: (FiltroTipoMapa? f) {
+        if (f != null) {
+          ref.read(filtroTipoMapaProvider.notifier).elegir(f);
+        }
+      },
     );
   }
 }

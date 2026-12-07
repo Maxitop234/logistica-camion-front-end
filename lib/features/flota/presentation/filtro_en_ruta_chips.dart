@@ -34,7 +34,7 @@ class FiltroEnRutaChips extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.only(top: 16),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
