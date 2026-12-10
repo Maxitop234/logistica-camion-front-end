@@ -395,4 +395,95 @@ void main() {
     expect(log.lines, contains('POST /dispositivos/1/desactivar'));
     expect(find.text('Reactivar'), findsOneWidget);
   });
+
+  testWidgets('mover: busca el punto destino por nombre o dirección', (
+    tester,
+  ) async {
+    Map<String, Object?> punto(
+      int id,
+      String nombre,
+      String direccion, {
+      bool tieneSensor = false,
+    }) => <String, Object?>{
+      'id': id,
+      'nombre': nombre,
+      'direccion': direccion,
+      'tipo_punto': 'calle',
+      'latitud': -38.74,
+      'longitud': -72.57,
+      'activo': true,
+      'tiene_sensor': tieneSensor,
+      'estado_llenado': null,
+    };
+
+    final log = await pumpAdminSection(tester, 'Sensores', (metodo, ruta) {
+      if (ruta == '/puntos') {
+        return jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            punto(9, 'Feria Pinto', 'Barros Arana 1150', tieneSensor: true),
+            punto(10, 'Plaza Aníbal Pinto', 'Arturo Prat 600'),
+            punto(11, 'Condominio Núñez', 'Av. Alemania 0450'),
+            punto(12, 'Mall Mirador', 'Av. Alemania 0671'),
+          ],
+        });
+      }
+      if (ruta.startsWith('/dispositivos/1')) {
+        return jsonResponse(<String, Object?>{
+          'data': _sensor(lecturas: <Object?>[]),
+        });
+      }
+      return jsonResponse(<String, Object?>{
+        'data': <Object?>[_sensor()],
+      });
+    });
+
+    await tester.tap(find.text('ECO-0001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Mover'));
+    await tester.pumpAndSettle();
+
+    // Solo los puntos libres: el punto con sensor no aparece.
+    expect(find.text('3 de 3 puntos'), findsOneWidget);
+    expect(find.text('Plaza Aníbal Pinto'), findsOneWidget);
+    expect(find.text('Condominio Núñez'), findsOneWidget);
+    expect(find.text('Mall Mirador'), findsOneWidget);
+
+    final buscador = find.widgetWithText(
+      TextField,
+      'Buscar por nombre o dirección',
+    );
+
+    // Busca también en la dirección.
+    await tester.enterText(buscador, 'alemania');
+    await tester.pump();
+    expect(find.text('2 de 3 puntos'), findsOneWidget);
+    expect(find.text('Plaza Aníbal Pinto'), findsNothing);
+
+    // Sin importar mayúsculas ni tildes, y con varias palabras.
+    await tester.enterText(buscador, 'NUNEZ alemania');
+    await tester.pump();
+    expect(find.text('1 de 3 puntos'), findsOneWidget);
+    expect(find.text('Condominio Núñez'), findsOneWidget);
+    expect(find.text('Mall Mirador'), findsNothing);
+
+    await tester.enterText(buscador, 'xyz');
+    await tester.pump();
+    expect(find.text('Ningún punto coincide.'), findsOneWidget);
+
+    // Limpiar vuelve a mostrar todos.
+    await tester.tap(find.byTooltip('Limpiar búsqueda'));
+    await tester.pump();
+    expect(find.text('3 de 3 puntos'), findsOneWidget);
+
+    await tester.enterText(buscador, 'mirador');
+    await tester.pump();
+    await tester.tap(find.text('Mall Mirador'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('a «Mall Mirador»'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Mover'));
+    await tester.pumpAndSettle();
+
+    expect(log.lines, contains('POST /dispositivos/1/mover'));
+    expect(log.bodies.last, <String, Object?>{'punto_id': 12});
+  });
 }

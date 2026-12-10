@@ -153,22 +153,7 @@ class _SensorDetalleDialogState extends ConsumerState<_SensorDetalleDialog> {
         .toList();
     final elegido = await showEcoDialog<int>(
       context: context,
-      builder: (BuildContext ctx) => SimpleDialog(
-        title: const Text('Mover a otro punto'),
-        children: <Widget>[
-          if (libres.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('No hay puntos activos sin sensor.'),
-            ),
-          for (final PuntoReciclaje p in libres)
-            ListTile(
-              title: Text(p.nombre),
-              subtitle: Text(p.direccion),
-              onTap: () => Navigator.of(ctx).pop(p.id),
-            ),
-        ],
-      ),
+      builder: (BuildContext ctx) => _ElegirPuntoDialog(puntos: libres),
     );
     if (elegido == null || !mounted) {
       return;
@@ -757,6 +742,114 @@ class _EditarCalibracionDialogState extends State<_EditarCalibracionDialog> {
             });
           },
           child: const Text('Guardar'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Lista de puntos libres con búsqueda por nombre o dirección.
+class _ElegirPuntoDialog extends StatefulWidget {
+  const _ElegirPuntoDialog({required this.puntos});
+
+  final List<PuntoReciclaje> puntos;
+
+  @override
+  State<_ElegirPuntoDialog> createState() => _ElegirPuntoDialogState();
+}
+
+class _ElegirPuntoDialogState extends State<_ElegirPuntoDialog> {
+  final TextEditingController _buscador = TextEditingController();
+  String _consulta = '';
+
+  @override
+  void dispose() {
+    _buscador.dispose();
+    super.dispose();
+  }
+
+  static String _normalizar(String texto) {
+    const conTilde = 'áéíóúüñ';
+    const sinTilde = 'aeiouun';
+    final buffer = StringBuffer();
+    for (final rune in texto.toLowerCase().runes) {
+      final c = String.fromCharCode(rune);
+      final i = conTilde.indexOf(c);
+      buffer.write(i >= 0 ? sinTilde[i] : c);
+    }
+    return buffer.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palabras = _normalizar(_consulta)
+        .split(RegExp(r'\s+'))
+        .where((String s) => s.isNotEmpty)
+        .toList();
+    final filtrados = widget.puntos.where((PuntoReciclaje p) {
+      final texto = _normalizar('${p.nombre} ${p.direccion}');
+      return palabras.every(texto.contains);
+    }).toList();
+
+    return AlertDialog(
+      title: const Text('Mover a otro punto'),
+      contentPadding: const EdgeInsets.fromLTRB(0, 16, 0, 0),
+      content: SizedBox(
+        width: 480,
+        height: 480,
+        child: Column(
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: TextField(
+                autofocus: true,
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  labelText: 'Buscar por nombre o dirección',
+                  helperText:
+                      '${filtrados.length} de ${widget.puntos.length} puntos',
+                  suffixIcon: _consulta.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpiar búsqueda',
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            _buscador.clear();
+                            setState(() => _consulta = '');
+                          },
+                        ),
+                ),
+                controller: _buscador,
+                onChanged: (String v) => setState(() => _consulta = v),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: widget.puntos.isEmpty
+                  ? const Center(
+                      child: Text('No hay puntos activos sin sensor.'),
+                    )
+                  : filtrados.isEmpty
+                  ? const Center(child: Text('Ningún punto coincide.'))
+                  : ListView.builder(
+                      itemCount: filtrados.length,
+                      itemBuilder: (BuildContext ctx, int i) {
+                        final p = filtrados[i];
+                        return ListTile(
+                          title: Text(p.nombre),
+                          subtitle: Text(p.direccion),
+                          onTap: () => Navigator.of(context).pop(p.id),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
         ),
       ],
     );
