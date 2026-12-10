@@ -11,6 +11,7 @@ import '../../../core/zoom/eco_scale.dart';
 import '../../driver/presentation/cola_offline_widgets.dart';
 import '../../driver/presentation/notificaciones_chofer_dialog.dart';
 import '../../licencia/domain/licencia_chofer.dart';
+import '../../privacidad/presentation/aviso_privacidad_widgets.dart';
 import '../application/reactivacion_notifiers.dart';
 import '../domain/estado_cuenta_chofer.dart';
 
@@ -332,6 +333,7 @@ class _CuentaDesactivadaScreenState
                                   icon: const Icon(Icons.refresh_rounded),
                                   label: const Text('Actualizar estado'),
                                 ),
+                                const BotonDescargarMisDatos(),
                                 OutlinedButton.icon(
                                   onPressed: () =>
                                       cerrarSesionChofer(context, ref),

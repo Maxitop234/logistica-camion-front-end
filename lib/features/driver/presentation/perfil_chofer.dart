@@ -5,6 +5,7 @@ import '../../../core/widgets/eco_chofer_avatar.dart';
 import '../../../core/zoom/eco_overlays.dart';
 import '../../auth/application/auth_notifier.dart';
 import '../../choferes/domain/avatar_config.dart';
+import '../../privacidad/presentation/aviso_privacidad_widgets.dart';
 import '../application/ruta_activa_notifier.dart';
 import 'personalizar_avatar_dialog.dart';
 
@@ -202,6 +203,19 @@ class PerfilChoferHeader extends ConsumerWidget {
                         Icons.local_shipping_outlined,
                         'Camión de la ruta de hoy',
                         patente ?? 'Sin ruta asignada',
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          const BotonDescargarMisDatos(),
+                          TextButton.icon(
+                            onPressed: () => showAvisoPrivacidadDialog(ctx),
+                            icon: const Icon(Icons.privacy_tip_outlined),
+                            label: const Text('Aviso de privacidad'),
+                          ),
+                        ],
                       ),
                     ],
                   ),

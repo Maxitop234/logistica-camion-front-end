@@ -28,6 +28,7 @@ class AuthSession {
     this.debeCambiarPassword = false,
     this.cuentaProtegida = false,
     this.dosPasosActivo = false,
+    this.avisoPrivacidadPendiente = false,
   });
 
   final String token;
@@ -50,6 +51,9 @@ class AuthSession {
   /// El administrador tiene la verificación en dos pasos activa.
   final bool dosPasosActivo;
 
+  /// Falta acusar recibo de la versión vigente del aviso de privacidad.
+  final bool avisoPrivacidadPendiente;
+
   AuthSession copyWith({
     bool? isActive,
     AvatarConfig? avatar,
@@ -57,6 +61,7 @@ class AuthSession {
     bool? debeCambiarPassword,
     bool? dosPasosActivo,
     String? nombre,
+    bool? avisoPrivacidadPendiente,
   }) => AuthSession(
     token: token,
     role: role,
@@ -68,6 +73,8 @@ class AuthSession {
     debeCambiarPassword: debeCambiarPassword ?? this.debeCambiarPassword,
     cuentaProtegida: cuentaProtegida,
     dosPasosActivo: dosPasosActivo ?? this.dosPasosActivo,
+    avisoPrivacidadPendiente:
+        avisoPrivacidadPendiente ?? this.avisoPrivacidadPendiente,
   );
 }
 

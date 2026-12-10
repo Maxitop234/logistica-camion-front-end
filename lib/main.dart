@@ -18,6 +18,7 @@ import 'features/auth/presentation/login_screen.dart';
 import 'features/auth/presentation/recuperacion_screens.dart';
 import 'features/driver/presentation/driver_shell_screen.dart';
 import 'features/reactivacion/presentation/cuenta_desactivada_screen.dart';
+import 'features/privacidad/presentation/aviso_privacidad_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -91,6 +92,9 @@ class AuthGate extends ConsumerWidget {
     });
     if (session != null && session.debeCambiarPassword) {
       return const CambiarPasswordScreen();
+    }
+    if (session != null && session.avisoPrivacidadPendiente) {
+      return const AvisoPrivacidadScreen();
     }
     final enlace = session == null ? enlaceDeRecuperacion(Uri.base) : null;
     if (enlace != null) {

@@ -18,6 +18,7 @@ import '../../importaciones/data/importaciones_repository.dart';
 import '../../importaciones/presentation/importar_dialog.dart';
 import 'chofer_licencia_dialog.dart';
 import 'desactivar_chofer_dialog.dart';
+import '../../privacidad/presentation/anonimizar_chofer_dialog.dart';
 
 /// Mantenedor de choferes en grilla responsiva: listar, crear, editar, revisar
 /// licencia, alternar disponibilidad operativa, dar de baja con motivos
@@ -68,6 +69,26 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
       await ref
           .read(choferesProvider.notifier)
           .desactivar(chofer.id, motivo: motivo);
+    } on ApiException catch (e) {
+      showEcoSnackBar(messenger, e.message, zoom: zoom);
+    }
+  }
+
+  Future<void> _anonimizar(Chofer chofer) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final zoom = EcoZoomScope.of(context);
+    final motivo = await pedirConfirmacionAnonimizar(
+      context,
+      nombreChofer: chofer.nombre,
+    );
+    if (motivo == null) {
+      return;
+    }
+    try {
+      await ref
+          .read(choferesProvider.notifier)
+          .anonimizar(chofer.id, motivo: motivo);
+      showEcoSnackBar(messenger, 'Datos del chofer anonimizados.', zoom: zoom);
     } on ApiException catch (e) {
       showEcoSnackBar(messenger, e.message, zoom: zoom);
     }
@@ -166,6 +187,7 @@ class _ChoferesScreenState extends ConsumerState<ChoferesScreen> {
                               _cambiarDisponibilidad(chofer, disponible),
                           onDarDeBaja: () => _desactivar(chofer),
                           onReactivar: () => _reactivar(chofer),
+                          onAnonimizar: () => _anonimizar(chofer),
                           onRevisarLicencia: () =>
                               showChoferLicenciaDialog(context, chofer),
                           onEdit: () =>
@@ -186,6 +208,7 @@ class _ChoferCard extends StatelessWidget {
     required this.onToggleDisponible,
     required this.onDarDeBaja,
     required this.onReactivar,
+    required this.onAnonimizar,
     required this.onRevisarLicencia,
     required this.onEdit,
   });
@@ -195,6 +218,7 @@ class _ChoferCard extends StatelessWidget {
   final ValueChanged<bool> onToggleDisponible;
   final VoidCallback onDarDeBaja;
   final VoidCallback onReactivar;
+  final VoidCallback onAnonimizar;
   final VoidCallback onRevisarLicencia;
   final VoidCallback onEdit;
 
@@ -291,7 +315,7 @@ class _ChoferCard extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (!esInactivo)
+                    if (!chofer.anonimizado)
                       PopupMenuButton<String>(
                         tooltip: 'Más acciones ${chofer.nombre}',
                         icon: const Icon(Icons.more_vert_rounded),
@@ -301,31 +325,56 @@ class _ChoferCard extends StatelessWidget {
                         onSelected: (String accion) {
                           if (accion == 'baja') {
                             onDarDeBaja();
+                          } else if (accion == 'anonimizar') {
+                            onAnonimizar();
                           }
                         },
                         itemBuilder: (BuildContext ctx) =>
                             <PopupMenuEntry<String>>[
-                              PopupMenuItem<String>(
-                                value: 'baja',
-                                child: Row(
-                                  children: <Widget>[
-                                    Icon(
-                                      Icons.person_off_outlined,
-                                      color: scheme.error,
-                                      size: 20,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Text(
-                                      'Dar de baja',
-                                      style: TextStyle(
+                              if (esInactivo)
+                                PopupMenuItem<String>(
+                                  value: 'anonimizar',
+                                  child: Row(
+                                    children: <Widget>[
+                                      Icon(
+                                        Icons.no_accounts_outlined,
                                         color: scheme.error,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
+                                        size: 20,
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'Anonimizar datos',
+                                        style: TextStyle(
+                                          color: scheme.error,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
+                              if (!esInactivo)
+                                PopupMenuItem<String>(
+                                  value: 'baja',
+                                  child: Row(
+                                    children: <Widget>[
+                                      Icon(
+                                        Icons.person_off_outlined,
+                                        color: scheme.error,
+                                        size: 20,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'Dar de baja',
+                                        style: TextStyle(
+                                          color: scheme.error,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                             ],
                       ),
                   ],
@@ -418,7 +467,7 @@ class _ChoferCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  if (esInactivo)
+                  if (esInactivo && !chofer.anonimizado)
                     FilledButton.icon(
                       onPressed: onReactivar,
                       icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -428,14 +477,15 @@ class _ChoferCard extends StatelessWidget {
                     licencia: lic,
                     onPressed: onRevisarLicencia,
                   ),
-                  Tooltip(
-                    message: 'Editar ${chofer.nombre}',
-                    child: FilledButton.tonalIcon(
-                      onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Editar'),
+                  if (!chofer.anonimizado)
+                    Tooltip(
+                      message: 'Editar ${chofer.nombre}',
+                      child: FilledButton.tonalIcon(
+                        onPressed: onEdit,
+                        icon: const Icon(Icons.edit_outlined),
+                        label: const Text('Editar'),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),

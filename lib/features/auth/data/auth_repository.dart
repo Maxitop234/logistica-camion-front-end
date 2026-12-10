@@ -230,9 +230,17 @@ class AuthRepository {
     }
   }
 
-  /// Id y nombre del perfil del dueño del [token] (`GET /auth/me`); null si no
-  /// se pudo consultar (sin red, token inválido o respuesta inesperada).
-  Future<({int? id, String? nombre})?> datosDeUsuario(String token) async {
+  /// `aviso_privacidad.pendiente` del usuario; `false` si el backend no lo envía.
+  static bool avisoPrivacidadPendiente(Map<String, dynamic> user) {
+    final aviso = user['aviso_privacidad'];
+    return aviso is Map<String, dynamic> && aviso['pendiente'] == true;
+  }
+
+  /// Id, nombre y aviso pendiente del dueño del [token] (`GET /auth/me`); null
+  /// si no se pudo consultar (sin red, token inválido o respuesta inesperada).
+  Future<({int? id, String? nombre, bool avisoPendiente})?> datosDeUsuario(
+    String token,
+  ) async {
     try {
       final response = await _client.get(
         _uri('/auth/me'),
@@ -254,6 +262,7 @@ class AuthRepository {
       return (
         id: (data['id'] as num?)?.toInt(),
         nombre: nombre is String && nombre.trim().isNotEmpty ? nombre : null,
+        avisoPendiente: avisoPrivacidadPendiente(data),
       );
     } on http.ClientException {
       return null;
@@ -284,6 +293,7 @@ class AuthRepository {
       debeCambiarPassword: (user['debe_cambiar_password'] as bool?) ?? false,
       cuentaProtegida: (user['cuenta_protegida'] as bool?) ?? false,
       dosPasosActivo: (user['dos_pasos_activo'] as bool?) ?? false,
+      avisoPrivacidadPendiente: avisoPrivacidadPendiente(user),
     );
   }
 }

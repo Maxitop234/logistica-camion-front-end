@@ -345,6 +345,47 @@ void main() {
   );
 
   testWidgets(
+    'un chofer inactivo se anonimiza con motivo y confirmación escrita',
+    (tester) async {
+      var anonimizado = false;
+      final log = await pumpAdminSection(tester, 'Choferes', (metodo, ruta) {
+        if (ruta == '/choferes/7/anonimizar' && metodo == 'POST') {
+          anonimizado = true;
+          return jsonResponse(<String, Object?>{
+            'data': _chofer(activo: false),
+          });
+        }
+        return jsonResponse(<String, Object?>{
+          'data': <Object?>[
+            <String, Object?>{
+              ..._chofer(activo: false, disponible: false),
+              if (anonimizado) 'nombre': 'Chofer anonimizado',
+              if (anonimizado) 'anonimizado_en': '2026-12-10T12:00:00Z',
+            },
+          ],
+        });
+      });
+
+      await tester.tap(find.byTooltip('Más acciones Pedro Soto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Anonimizar datos'));
+      await tester.pumpAndSettle();
+
+      final boton = find.widgetWithText(FilledButton, 'Anonimizar');
+      expect(tester.widget<FilledButton>(boton).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).last, 'ANONIMIZAR');
+      await tester.pumpAndSettle();
+      await tester.tap(boton);
+      await tester.pumpAndSettle();
+
+      expect(log.lines, contains('POST /choferes/7/anonimizar'));
+      expect(find.text('Chofer anonimizado'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Reactivar'), findsNothing);
+      expect(find.byTooltip('Más acciones Chofer anonimizado'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'muestra los 4 estados de licencia con su texto, ícono y botón siempre rotulado Licencia',
     (tester) async {
       await pumpAdminSection(

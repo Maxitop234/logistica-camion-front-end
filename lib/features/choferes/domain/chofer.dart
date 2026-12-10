@@ -17,6 +17,7 @@ class Chofer {
     this.camionPatente,
     this.motivoDesactivacion,
     this.desactivadoEn,
+    this.anonimizado = false,
     this.licencia = const LicenciaChofer.pendienteSinArchivo(),
     this.avatar = AvatarConfig.predeterminado,
     this.rutaActiva,
@@ -46,6 +47,7 @@ class Chofer {
           ? const LicenciaChofer.pendienteSinArchivo()
           : LicenciaChofer.fromJson(licenciaJson),
       avatar: AvatarConfig.fromJson(avatarJson),
+      anonimizado: json['anonimizado_en'] is String,
       rutaActiva: RutaQueOcupa.fromJson(json['ruta_activa']),
     );
   }
@@ -68,6 +70,9 @@ class Chofer {
   final String? camionPatente;
   final String? motivoDesactivacion;
   final DateTime? desactivadoEn;
+
+  /// Sus datos personales fueron suprimidos (Ley 21.719); ya no se edita.
+  final bool anonimizado;
   final LicenciaChofer licencia;
   final AvatarConfig avatar;
 

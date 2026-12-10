@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../reactivacion/application/reactivacion_notifiers.dart';
 import '../data/choferes_repository.dart';
 import '../domain/chofer.dart';
+import '../../privacidad/data/privacidad_repository.dart';
 
 final choferesProvider =
     AsyncNotifierProvider.autoDispose<ChoferesNotifier, List<Chofer>>(
@@ -47,6 +48,14 @@ class ChoferesNotifier extends AsyncNotifier<List<Chofer>> {
         .restablecerPassword(id);
     ref.invalidateSelf();
     return password;
+  }
+
+  /// Suprime los datos personales de un chofer desactivado (irreversible).
+  Future<void> anonimizar(int id, {required String motivo}) async {
+    await ref
+        .read(privacidadRepositoryProvider)
+        .anonimizarChofer(id, motivo: motivo);
+    ref.invalidateSelf();
   }
 
   /// Reactiva manualmente al chofer y refresca notificaciones pendientes.

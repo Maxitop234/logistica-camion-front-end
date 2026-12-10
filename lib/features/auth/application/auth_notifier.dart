@@ -15,6 +15,7 @@ const String _userIdKey = 'auth_user_id';
 const String _debeCambiarKey = 'auth_debe_cambiar_password';
 const String _protegidaKey = 'auth_cuenta_protegida';
 const String _dosPasosKey = 'auth_dos_pasos';
+const String _avisoPrivacidadKey = 'auth_aviso_privacidad_pendiente';
 
 final authRepositoryProvider = Provider<AuthRepository>(
   (Ref ref) => AuthRepository(ref.watch(httpClientProvider)),
@@ -65,6 +66,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
       debeCambiarPassword: prefs.getBool(_debeCambiarKey) ?? false,
       cuentaProtegida: prefs.getBool(_protegidaKey) ?? false,
       dosPasosActivo: prefs.getBool(_dosPasosKey) ?? false,
+      avisoPrivacidadPendiente: prefs.getBool(_avisoPrivacidadKey) ?? false,
     );
   }
 
@@ -81,10 +83,14 @@ class AuthNotifier extends Notifier<AuthSession?> {
     }
     final id = state!.userId ?? datos.id;
     final nombre = datos.nombre ?? state!.nombre;
-    if (id == state!.userId && nombre == state!.nombre) {
+    final avisoPendiente = datos.avisoPendiente;
+    if (id == state!.userId &&
+        nombre == state!.nombre &&
+        avisoPendiente == state!.avisoPrivacidadPendiente) {
       return;
     }
     final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_avisoPrivacidadKey, avisoPendiente);
     if (id != null) {
       await prefs.setInt(_userIdKey, id);
     }
@@ -92,7 +98,11 @@ class AuthNotifier extends Notifier<AuthSession?> {
       await prefs.setString(_nombreKey, nombre);
     }
     if (ref.mounted && state?.token == actual.token) {
-      state = state!.copyWith(userId: id, nombre: nombre);
+      state = state!.copyWith(
+        userId: id,
+        nombre: nombre,
+        avisoPrivacidadPendiente: avisoPendiente,
+      );
     }
   }
 
@@ -142,6 +152,7 @@ class AuthNotifier extends Notifier<AuthSession?> {
     await prefs.setBool(_debeCambiarKey, session.debeCambiarPassword);
     await prefs.setBool(_protegidaKey, session.cuentaProtegida);
     await prefs.setBool(_dosPasosKey, session.dosPasosActivo);
+    await prefs.setBool(_avisoPrivacidadKey, session.avisoPrivacidadPendiente);
     if (session.userId != null) {
       await prefs.setInt(_userIdKey, session.userId!);
     }
@@ -170,6 +181,18 @@ class AuthNotifier extends Notifier<AuthSession?> {
     }
     await ref.read(sharedPreferencesProvider).setBool(_debeCambiarKey, false);
     state = actual.copyWith(debeCambiarPassword: false);
+  }
+
+  /// Tras acusar recibo del aviso de privacidad, deja entrar a la app.
+  Future<void> avisoPrivacidadAcusado() async {
+    final actual = state;
+    if (actual == null) {
+      return;
+    }
+    await ref
+        .read(sharedPreferencesProvider)
+        .setBool(_avisoPrivacidadKey, false);
+    state = actual.copyWith(avisoPrivacidadPendiente: false);
   }
 
   /// Refleja si la verificación en dos pasos quedó activa o no.
